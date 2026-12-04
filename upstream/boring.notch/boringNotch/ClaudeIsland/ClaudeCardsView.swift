@@ -1,0 +1,425 @@
+//
+//  ClaudeCardsView.swift
+//  boringNotch
+//
+//  kxisland: the open-notch "Claude" view: permission / question / completion
+//  cards, or a short session list when nothing needs you.
+//
+
+import OpenIslandCore
+import SwiftUI
+
+struct ClaudeNotchView: View {
+    @ObservedObject private var model = ClaudeIslandModel.shared
+    @ObservedObject private var popout = ClaudePopoutController.shared
+
+    var body: some View {
+        Group {
+            if let session = popout.displayedRequest(in: model.state) {
+                let pendingCount = ClaudePopoutController.pendingSessions(in: model.state).count
+                if let request = session.permissionRequest {
+                    ClaudePermissionCard(session: session, request: request, pendingCount: pendingCount)
+                        .id(ClaudePopoutController.requestKey(for: session))
+                } else if let prompt = session.questionPrompt {
+                    ClaudeQuestionCard(session: session, prompt: prompt, pendingCount: pendingCount)
+                        .id(ClaudePopoutController.requestKey(for: session))
+                }
+            } else if case let .completion(notice) = popout.presentation {
+                ClaudeCompletionCard(notice: notice)
+            } else {
+                ClaudeSessionList(sessions: model.sessions, isBridgeReady: model.isBridgeReady)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.horizontal, 4)
+        .transition(.opacity)
+    }
+}
+
+// MARK: - Shared pieces
+
+private struct ClaudeCardHeader: View {
+    let icon: String
+    let iconColor: Color
+    let title: String
+    let session: String
+    let directory: String?
+    var trailing: String? = nil
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+                .foregroundStyle(iconColor)
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(.white)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Text(subtitle)
+                .font(.caption)
+                .foregroundStyle(.gray)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            if let trailing {
+                Text(trailing)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background(Capsule().fill(ClaudeIslandStyle.attention))
+            }
+        }
+    }
+
+    private var subtitle: String {
+        guard let directory, !directory.isEmpty else { return session }
+        let folder = (directory as NSString).lastPathComponent
+        return session.contains(folder) ? session : "\(session) · \(folder)"
+    }
+}
+
+private struct ClaudeCardButtonStyle: ButtonStyle {
+    var fill: Color
+    var foreground: Color = .white
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(foreground)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(fill.opacity(configuration.isPressed ? 0.7 : 1)))
+            .contentShape(Capsule())
+    }
+}
+
+private func sessionDirectory(_ session: AgentSession) -> String? {
+    session.jumpTarget?.workingDirectory
+}
+
+// MARK: - Permission
+
+struct ClaudePermissionCard: View {
+    let session: AgentSession
+    let request: PermissionRequest
+    let pendingCount: Int
+    @ObservedObject private var popout = ClaudePopoutController.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ClaudeCardHeader(
+                icon: "hand.raised.fill",
+                iconColor: ClaudeIslandStyle.attention,
+                title: request.title,
+                session: session.title,
+                directory: sessionDirectory(session),
+                trailing: pendingCount > 1 ? "\(pendingCount) waiting" : nil
+            )
+
+            if !request.summary.isEmpty {
+                Text(request.summary)
+                    .font(.callout)
+                    .foregroundStyle(.gray)
+                    .lineLimit(2)
+            }
+
+            if !request.affectedPath.isEmpty {
+                ScrollView {
+                    Text(request.affectedPath)
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                }
+                .scrollIndicators(.never)
+                .frame(maxHeight: 44)
+                .padding(6)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.08)))
+            }
+
+            Spacer(minLength: 0)
+
+            HStack(spacing: 8) {
+                Button("Later") { popout.snoozeCurrentRequest() }
+                    .buttonStyle(.plain)
+                    .font(.callout)
+                    .foregroundStyle(.gray)
+                Spacer()
+                if request.requiresTerminalApproval {
+                    Text("Approve this one in the terminal")
+                        .font(.callout)
+                        .foregroundStyle(.gray)
+                } else {
+                    Button(request.secondaryActionTitle.isEmpty ? "Deny" : request.secondaryActionTitle) {
+                        ClaudeIslandModel.shared.deny(sessionID: session.id)
+                    }
+                    .buttonStyle(ClaudeCardButtonStyle(fill: Color.white.opacity(0.15)))
+                    Button(request.primaryActionTitle.isEmpty ? "Allow" : request.primaryActionTitle) {
+                        ClaudeIslandModel.shared.approve(sessionID: session.id)
+                    }
+                    .buttonStyle(ClaudeCardButtonStyle(fill: ClaudeIslandStyle.accent))
+                    .keyboardShortcut(.defaultAction)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Question
+
+struct ClaudeQuestionCard: View {
+    let session: AgentSession
+    let prompt: QuestionPrompt
+    let pendingCount: Int
+    @ObservedObject private var popout = ClaudePopoutController.shared
+    @State private var selections: [String: [String]] = [:]
+    @State private var freeform: [String: String] = [:]
+
+    private var questions: [QuestionPromptItem] {
+        ClaudeQuestionAnswerBuilder.questions(for: prompt)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ClaudeCardHeader(
+                icon: "questionmark.bubble.fill",
+                iconColor: ClaudeIslandStyle.attention,
+                title: questions.count == 1 ? (questions[0].header.isEmpty ? "Question" : questions[0].header) : "\(questions.count) questions",
+                session: session.title,
+                directory: sessionDirectory(session),
+                trailing: pendingCount > 1 ? "\(pendingCount) waiting" : nil
+            )
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(questions.enumerated()), id: \.offset) { _, item in
+                        questionView(item)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.never)
+
+            HStack(spacing: 8) {
+                Button("Later") { popout.snoozeCurrentRequest() }
+                    .buttonStyle(.plain)
+                    .font(.callout)
+                    .foregroundStyle(.gray)
+                Spacer()
+                Button("Submit") { submit() }
+                    .buttonStyle(ClaudeCardButtonStyle(fill: isComplete ? ClaudeIslandStyle.accent : Color.white.opacity(0.1),
+                                                       foreground: isComplete ? .white : .gray))
+                    .disabled(!isComplete)
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func questionView(_ item: QuestionPromptItem) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(item.question)
+                .font(.callout)
+                .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(item.options) { option in
+                        optionChip(option, in: item)
+                    }
+                }
+            }
+            .scrollIndicators(.never)
+            if let other = item.options.first(where: \.allowsFreeform),
+               selected(item).contains(other.label) {
+                TextField("Your answer", text: Binding(
+                    get: { freeform[item.question] ?? "" },
+                    set: { freeform[item.question] = $0 }
+                ))
+                .textFieldStyle(.roundedBorder)
+                .font(.callout)
+                .onSubmit { if isComplete { submit() } }
+            }
+        }
+    }
+
+    private func optionChip(_ option: QuestionOption, in item: QuestionPromptItem) -> some View {
+        let isSelected = selected(item).contains(option.label)
+        return Button {
+            toggle(option.label, in: item)
+        } label: {
+            HStack(spacing: 4) {
+                if item.multiSelect {
+                    Image(systemName: isSelected ? "checkmark.square.fill" : "square")
+                }
+                Text(option.label)
+            }
+            .font(.callout)
+            .foregroundStyle(isSelected ? .black : .white)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(isSelected ? ClaudeIslandStyle.attention : Color.white.opacity(0.12)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(option.description)
+    }
+
+    private func selected(_ item: QuestionPromptItem) -> [String] {
+        selections[item.question] ?? []
+    }
+
+    private func toggle(_ label: String, in item: QuestionPromptItem) {
+        var current = selected(item)
+        if item.multiSelect {
+            if let index = current.firstIndex(of: label) { current.remove(at: index) } else { current.append(label) }
+        } else {
+            current = current == [label] ? [] : [label]
+        }
+        selections[item.question] = current
+    }
+
+    /// Selections with the free-form option replaced by the typed text.
+    private var resolvedSelections: [String: [String]] {
+        var result: [String: [String]] = [:]
+        for item in questions {
+            let freeformLabels = Set(item.options.filter(\.allowsFreeform).map(\.label))
+            result[item.question] = selected(item).compactMap { label in
+                guard freeformLabels.contains(label) else { return label }
+                let text = (freeform[item.question] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                return text.isEmpty ? nil : text
+            }
+        }
+        return result
+    }
+
+    private var isComplete: Bool {
+        let resolved = resolvedSelections
+        return !questions.isEmpty && questions.allSatisfy { !(resolved[$0.question] ?? []).isEmpty }
+    }
+
+    private func submit() {
+        guard isComplete else { return }
+        let response = ClaudeQuestionAnswerBuilder.response(questions: questions, selections: resolvedSelections)
+        ClaudeIslandModel.shared.answer(sessionID: session.id, response: response)
+    }
+}
+
+// MARK: - Completion
+
+struct ClaudeCompletionCard: View {
+    let notice: ClaudeCompletionNotice
+    @ObservedObject private var popout = ClaudePopoutController.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                ClaudeCardHeader(
+                    icon: "checkmark.circle.fill",
+                    iconColor: .green,
+                    title: "Done",
+                    session: notice.title,
+                    directory: notice.workingDirectory
+                )
+                Button {
+                    popout.dismissCompletion()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.gray)
+                }
+                .buttonStyle(.plain)
+            }
+
+            ScrollView {
+                Text(Self.render(message))
+                    .font(.callout)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+            }
+            .scrollIndicators(.never)
+        }
+    }
+
+    private var message: String {
+        let text = (notice.lastAssistantMessage ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? notice.summary : text
+    }
+
+    static func render(_ markdown: String) -> AttributedString {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        return (try? AttributedString(markdown: markdown, options: options)) ?? AttributedString(markdown)
+    }
+}
+
+// MARK: - Session list
+
+struct ClaudeSessionList: View {
+    let sessions: [AgentSession]
+    let isBridgeReady: Bool
+
+    private var visible: [AgentSession] {
+        Array(sessions.filter { !$0.isSessionEnded }.prefix(20))
+    }
+
+    var body: some View {
+        if visible.isEmpty {
+            VStack(spacing: 6) {
+                Image(systemName: "sparkle")
+                    .font(.title2)
+                    .foregroundStyle(ClaudeIslandStyle.accent)
+                Text(isBridgeReady ? "No Claude sessions" : "Not connected to Claude hooks")
+                    .font(.callout)
+                    .foregroundStyle(.gray)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(visible) { session in
+                        row(session)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.never)
+        }
+    }
+
+    private func row(_ session: AgentSession) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Circle()
+                .fill(color(for: session.phase))
+                .frame(width: 7, height: 7)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack {
+                    Text(session.title)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Text(session.phase.displayName)
+                        .font(.caption)
+                        .foregroundStyle(color(for: session.phase))
+                    Spacer()
+                    Text(session.updatedAt, style: .relative)
+                        .font(.caption)
+                        .foregroundStyle(.gray)
+                }
+                if !session.summary.isEmpty {
+                    Text(session.summary)
+                        .font(.caption)
+                        .foregroundStyle(.gray)
+                        .lineLimit(1)
+                }
+            }
+        }
+    }
+
+    private func color(for phase: SessionPhase) -> Color {
+        switch phase {
+        case .running: return ClaudeIslandStyle.accent
+        case .waitingForApproval, .waitingForAnswer: return ClaudeIslandStyle.attention
+        case .completed: return .green
+        }
+    }
+}

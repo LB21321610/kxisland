@@ -10,11 +10,11 @@
 | 1 工程接线 | 完成，已合并 `main` | merge `7bd34f7d` |
 | 2 Claude 状态模型 | 完成，已合并 `main` | merge `31446068` |
 | 修复：展开后刘海内容为空/位置偏下 | 完成，在 `main` | `55d594e6` |
-| 3 收起状态指示 | 代码写完、编译通过，**未做视觉验证，未合并** | 分支 `feat/phase3-indicator`（`409731d6`） |
-| 4 自动弹出卡片 | 未开始 | - |
+| 3 收起状态指示 | 完成，已合并 `main`（音量 HUD 未测，需用户按键） | merge `6deec65d` |
+| 4 自动弹出卡片 | 完成，已合并 `main`。真实 Claude（桌面 app，default 权限模式）验收通过：允许/拒绝/问题/完成卡片、鼠标移进移出卡片不关；多屏未测 | 分支 `feat/phase4-popout` |
 | 5 启动恢复与稳定性 | 未开始 | - |
 
-新对话从 `feat/phase3-indicator` 继续：先验证阶段 3，再合并到 `main`，然后做阶段 4。
+新对话从阶段 5 继续。
 
 ## 与计划不同的地方（已经处理）
 
@@ -40,8 +40,10 @@
 - `ClaudeHookSetup.swift` + `ClaudeSettingsView.swift`：设置 → Claude Code 分区（安装/卸载 hooks、状态、阶段 3 的指示开关）。
 - `ClaudeQuestionAnswerBuilder.swift`：把选择转成 `QuestionPromptResponse`（按问题文本为键，多选用 ", " 连接，和 Open Island 一致）。阶段 4 的问题卡片直接用。
 - `ClaudeNotchRegistry.swift`：所有 `BoringViewModel` 的弱引用列表（在 `BoringViewModel.init` 里注册），`selectedViewModel` 返回当前选中屏幕的那个。阶段 4 弹出时用它调 `open()/close()`。
-- `ClaudeIslandDebugControl.swift`（仅 DEBUG，且需 `kxislandDebugControl`）：分布式通知 `kxisland.debug.resolve`，object 字符串为 `approve` / `deny` / `answer:<文本>` / `open` / `close` / `snapshot:<目录>` / `dump`。
+- `ClaudeIslandDebugControl.swift`（仅 DEBUG，且需 `kxislandDebugControl`）：分布式通知 `kxisland.debug.resolve`，object 字符串为 `approve` / `deny` / `answer:<文本>` / `open` / `close` / `snapshot:<目录>` / `dump` / `later`（暂缓当前弹出卡片）/ `popstate`（日志打印弹出状态）/ `tab:home|shelf|claude`。注意 `approve`/`deny` 处理的是最新的待处理会话，不一定是正在显示的那张。
 - `SandboxPreferencesImport.swift`：见上面第 3 点。
+- 阶段 4：`ClaudePopoutController.swift`（单例，监听 `model.$state` / `$lastCompletion`；按 `updatedAt` 从旧到新排队；弹出时记住原标签和是否原本收起，处理完恢复；待处理期间用 `SharingStateManager.beginInteraction()` 阻止关闭，结束时 `endInteraction()`；"Later" 把该请求记入 snoozed，不再自动弹出，收起时仍显示需要处理的指示，手动打开 Claude 标签可处理；完成卡片 N 秒后收起，悬停时暂停；用户自己收起刘海时停止弹出状态）和 `ClaudeCardsView.swift`（`ClaudeNotchView`：权限卡片 / 问题卡片（含 "Other" 自由输入）/ 完成卡片 / 会话列表）。设置键 `kxisland.claudePopoutRequests`、`kxisland.claudePopoutCompletion`、`kxisland.claudeCompletionSeconds`（默认 5）。上游小改：`NotchViews.claude`、`tabs` 加 Claude 标签、`ContentView` 的 `case .claude`、AppDelegate 启动控制器。
+- 拒绝后的完成卡片：本地 `deny` 已把会话置为 completed，所以 BridgeServer 随后的 `sessionCompleted` 和紧接的 Stop 都被去重，不弹完成卡片（已验证）。
 - 阶段 3 分支：`ClaudeLiveActivity.swift`（指示视图、`closedActivityMode`、开关键 `kxisland.claudeLiveActivityEnabled`）和 `ContentView.swift` 的改动（`showsClaudeActivity(attention:)`，优先级：电池通知 > inline HUD > Claude 需要处理 > 音乐 > Claude 运行中 > 空闲脸；`computedChinWidth` 同步）。
 
 上游文件的改动（都很小）：`boringNotchApp.swift`（启动/停止模型、导入设置、Sparkle）、`components/Settings/SettingsView.swift`（加 Claude 分区）、`models/BoringViewModel.swift`（注册）、`ContentView.swift`（阶段 3）、`Info.plist`、`boringNotch.entitlements`、`project.pbxproj`、`Package.resolved`。
@@ -55,7 +57,8 @@ bash tools/dev/build-tools.sh        # 编译到 tools/dev/.out/
 - `.out/post <命令>`：发调试命令，例如 `post open`、`post "snapshot:/某目录"`、`post approve`。
 - `hooktest.sh approve|deny|answer`：模拟一个 Claude 会话（SessionStart → UserPromptSubmit → PermissionRequest），2 秒后通过调试控制处理，打印 hook 返回给 Claude 的 JSON，最后发 Stop。`HOLD=10` 改等待秒数；`NOPOST=1` 不自动处理（用于在刘海上手动点按钮测试，hook 会一直等）；`STOP=0` 不发 Stop。
 - `.out/wins`：列出 "Boring Notch" 的窗口位置（不需要屏幕录制权限）。
-- `.out/wr <key> [1|0]`：读写开发版自己的偏好。
+- `.out/wr <key> [1|0]`：写开发版自己的偏好。**不带值会删除该键**（不是读取）；读取用 `defaults read ~/Library/Preferences/theboringteam.boringnotch.plist`。
+- 阶段 3 验证技巧：音乐在播放时收起状态显示音乐；要看"运行中"指示可临时 `wr musicLiveActivityEnabled 0` 后重启 app，测完 `wr musicLiveActivityEnabled` 删除恢复默认。
 - 日志：`/usr/bin/log show --last 2m --predicate 'category == "ClaudeIsland"' --info --style compact`
 
 已验证的往返（阶段 2）：允许 → `{"behavior":"allow",...}`；拒绝 → `{"behavior":"deny","message":"Permission denied in the notch."}`；问题 → `updatedInput.answers = {"Which colour?":"Blue"}`。
@@ -74,9 +77,10 @@ osascript -e 'tell application id "theboringteam.boringnotch" to quit'; open "bu
 
 ## 下一步
 
-1. **阶段 3 验证**（分支 `feat/phase3-indicator`）：编译运行；让 Claude 运行（当前会话就在跑；或 `STOP=0 tools/dev/hooktest.sh approve`），暂停音乐后用 `post "snapshot:..."` 看收起状态是否出现 Claude 指示；播放音乐时应显示音乐（运行中优先级低于音乐）；`NOPOST=1 HOLD=30 tools/dev/hooktest.sh approve` 期间应显示"需要处理"指示且优先于音乐。音量 HUD 需要用户按键测试。通过后合并到 `main`。
-   - 已知小问题：`runningCount` 的 15 分钟过期只在界面重绘时重新计算，没有定时刷新。
-2. **阶段 4**：按计划。可直接复用 `ClaudeNotchRegistry.shared.selectedViewModel`、`ClaudeQuestionAnswerBuilder`、`model.lastCompletion`。注意：拒绝权限后 BridgeServer 会立刻发一次 `sessionCompleted`（然后 Stop 再发一次），所以拒绝后可能弹出完成卡片，阶段 4 要决定是否过滤。
-3. **最终验收要用户参与**：用户在终端 `claude` 里先 `/login`；点刘海按钮必须用户自己点（工具看不到这个窗口）。
-4. 安装 hooks 按钮：按之前先问用户。
-5. 阶段 1 要求的沙盒回归（日历权限、音乐控制、XPC helper 亮度/键盘背光 HUD、文件架、摄像头）只确认了进程都起来了（XPC helper、mediaremote-adapter）、展开后音乐和日历能显示；HUD、文件架、摄像头未测，需要用户手动试。
+1. **阶段 4 真实验收（需要用户）**：用户在终端 `claude` 里 `/login`；让 Claude 执行需要权限的命令 → 刘海自动展开权限卡片 → 用户亲手点"Allow Once" → 终端里命令执行 → 刘海收起；再试"Deny"、一个 AskUserQuestion、完成卡片自动收起；弹出期间把鼠标移进再移出刘海，卡片不应关闭。外接显示器时只在选中屏幕弹出（本机目前只有内建屏，未测）。通过后合并 `feat/phase4-popout` 到 `main`。
+   - 已用模拟 hook 验证：权限允许/拒绝、问题回答的 hook 返回值；自动展开和处理后收起并恢复标签；两个请求排队、"Later"、请求在终端侧消失（杀掉 hook 进程 → `actionableStateResolved`）后切到下一张；原本已展开时处理后不强制收起；完成卡片 5 秒后收起；之后音乐指示恢复。
+   - 已知：处理请求后如果马上收到 Stop，会先收起再弹出完成卡片（约 0.2 秒），真实使用中两者一般间隔较长。
+   - 已知小问题（阶段 3 留下）：`runningCount` 的 15 分钟过期只在界面重绘时重新计算。
+2. **阶段 5**：按计划。
+3. 安装 hooks 按钮：按之前先问用户。
+4. 阶段 1 要求的沙盒回归（HUD、文件架、摄像头）和阶段 3 的音量 HUD 仍需用户手动试。

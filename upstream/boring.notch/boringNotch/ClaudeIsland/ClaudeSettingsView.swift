@@ -12,6 +12,9 @@ struct ClaudeSettingsView: View {
     @ObservedObject private var model = ClaudeIslandModel.shared
     @State private var confirmInstall = false
     @AppStorage(ClaudeLiveActivitySettings.enabledKey) private var liveActivityEnabled = true
+    @AppStorage(ClaudePopoutSettings.requestsEnabledKey) private var popoutRequests = true
+    @AppStorage(ClaudePopoutSettings.completionEnabledKey) private var popoutCompletion = true
+    @AppStorage(ClaudePopoutSettings.completionSecondsKey) private var completionSeconds = 5
 
     var body: some View {
         Form {
@@ -33,6 +36,10 @@ struct ClaudeSettingsView: View {
                     .onChange(of: liveActivityEnabled) { _, _ in
                         model.objectWillChange.send()
                     }
+                Toggle("Open the notch when Claude asks for permission or a reply", isOn: $popoutRequests)
+                Toggle("Show a card when Claude finishes", isOn: $popoutCompletion)
+                Stepper("Hide the finished card after \(completionSeconds) s", value: $completionSeconds, in: 2...30)
+                    .disabled(!popoutCompletion)
             } header: {
                 Text("Notch")
             }
