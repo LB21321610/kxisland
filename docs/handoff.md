@@ -12,9 +12,9 @@
 | 修复：展开后刘海内容为空/位置偏下 | 完成，在 `main` | `55d594e6` |
 | 3 收起状态指示 | 完成，已合并 `main`（音量 HUD 未测，需用户按键） | merge `6deec65d` |
 | 4 自动弹出卡片 | 完成，已合并 `main`。真实 Claude（桌面 app，default 权限模式）验收通过：允许/拒绝/问题/完成卡片、鼠标移进移出卡片不关；多屏未测 | merge `716d0fe2` |
-| 5 启动恢复与稳定性 | 未开始 | - |
+| 5 启动恢复与稳定性 | 完成，已合并 `main`。启动恢复、hooks fail open（模拟 + 真实 Claude）、Core 测试通过；见"阶段 5 验证记录" | 分支 `feat/phase5-restore` |
 
-新对话从阶段 5 继续（在 `main` 上新建 `feat/phase5-restore`；上一个对话只做了阶段 5 的调研，没有改代码，调研结果见"下一步"第 1 条）。
+阶段 1–5 都已完成。下一步见"下一步"（阶段 6 或用户手动回归）。
 
 ## 与计划不同的地方（已经处理）
 
@@ -30,7 +30,8 @@
 - 已安装的 Open Island 已退出（`/Applications/Open Island.app`）。两者共用 socket `~/Library/Application Support/OpenIsland/bridge.sock`，不能同时运行。
 - `~/.claude/settings.json` **未改动**。里面已有 Open Island 装的 hooks，指向 `~/Library/Application Support/OpenIsland/bin/OpenIslandHooks --source claude`，同一个 socket，所以本 app 不用重新安装 hooks 也能收到事件。备份：`~/.claude/settings.json.kxisland-backup-20261204-165651`。
 - 设置里"Claude Code"分区的"Install hooks"按钮**还没按过**（计划要求先问用户）。按了会用 app 自带的 helper 覆盖上面的 bin 路径并改 settings.json（会先备份）。
-- 当前这个 Claude Code 会话本身也走这些 hooks，所以 app 里会一直看到它（session id 以 `9ac8d52e` 开头）。
+- 正在开发本项目的 Claude Code 会话本身也走这些 hooks，所以 app 里会一直看到它。
+- **`~/Library/Application Support/open-island/` 下的 5 个注册表文件在 2026-12-04 17:42 被清空成 `[]`**（`claude-`/`cursor-`/`opencode-`/`pi-session-registry.json`、`session-terminals.json`）。原因：阶段 5 跑了 open-vibe-island 的完整 `swift test`，`OpenIslandAppTests` 里的 `AppModel()` 会写真实的默认目录。这是官方 Open Island 的最近会话缓存；Claude 那 2 条记录的转录还在，可被重新发现；其他 4 个文件原内容未知，无备份。**以后只跑 Core 测试**（见"测试工具"）。
 - 开发版偏好里设了 `kxislandDebugControl = true`（开启调试控制）。
 - 屏幕截图：shell 没有屏幕录制权限，computer-use 工具也看不到这个 app 的窗口（不在可授权 app 列表里）。用 app 自己的 `snapshot` 调试命令渲染窗口（见下）。
 
@@ -42,6 +43,7 @@
 - `ClaudeNotchRegistry.swift`：所有 `BoringViewModel` 的弱引用列表（在 `BoringViewModel.init` 里注册），`selectedViewModel` 返回当前选中屏幕的那个。阶段 4 弹出时用它调 `open()/close()`。
 - `ClaudeIslandDebugControl.swift`（仅 DEBUG，且需 `kxislandDebugControl`）：分布式通知 `kxisland.debug.resolve`，object 字符串为 `approve` / `deny` / `answer:<文本>` / `open` / `close` / `snapshot:<目录>` / `dump` / `later`（暂缓当前弹出卡片）/ `popstate`（日志打印弹出状态）/ `tab:home|shelf|claude`。注意 `approve`/`deny` 处理的是最新的待处理会话，不一定是正在显示的那张。
 - `SandboxPreferencesImport.swift`：见上面第 3 点。
+- 阶段 5：`ClaudeSessionRestore.swift`（Open Island `SessionDiscoveryCoordinator` 启动恢复的 Claude 精简版）。`load()` 在后台读 `ClaudeSessionRegistry`（只读，**从不写**，因为和官方 Open Island 共用目录）和 `ClaudeTranscriptDiscovery().discoverRecentSessions()`；`normalized` 把恢复的会话一律设为 `completed` + `stale`，清掉 `permissionRequest/questionPrompt`（磁盘数据不能触发运行中指示或弹出无法回答的卡片）；`merge` 先按 id 再按 `claudeMetadata.transcriptPath` 合并，已被实时 hook 事件 attach 的会话只补元数据、不改 phase/请求。`ClaudeIslandModel.start()` 在 bridge 启动后调 `restoreRecentSessions()`（`Task.detached` 读盘，回主线程 `applyRestored` 合并当前 state 后 `commit`）。日志 `restore: registry=N transcripts=M sessions a->b in Xs`。调试控制新增 `sessions`（日志打印所有会话的 phase/attach/更新时间/标题）。
 - 阶段 4：`ClaudePopoutController.swift`（单例，监听 `model.$state` / `$lastCompletion`；按 `updatedAt` 从旧到新排队；弹出时记住原标签和是否原本收起，处理完恢复；待处理期间用 `SharingStateManager.beginInteraction()` 阻止关闭，结束时 `endInteraction()`；"Later" 把该请求记入 snoozed，不再自动弹出，收起时仍显示需要处理的指示，手动打开 Claude 标签可处理；完成卡片 N 秒后收起，悬停时暂停；用户自己收起刘海时停止弹出状态）和 `ClaudeCardsView.swift`（`ClaudeNotchView`：权限卡片 / 问题卡片（含 "Other" 自由输入）/ 完成卡片 / 会话列表）。设置键 `kxisland.claudePopoutRequests`、`kxisland.claudePopoutCompletion`、`kxisland.claudeCompletionSeconds`（默认 5）。上游小改：`NotchViews.claude`、`tabs` 加 Claude 标签、`ContentView` 的 `case .claude`、AppDelegate 启动控制器。
 - 拒绝后的完成卡片：本地 `deny` 已把会话置为 completed，所以 BridgeServer 随后的 `sessionCompleted` 和紧接的 Stop 都被去重，不弹完成卡片（已验证）。
 - 阶段 3 分支：`ClaudeLiveActivity.swift`（指示视图、`closedActivityMode`、开关键 `kxisland.claudeLiveActivityEnabled`）和 `ContentView.swift` 的改动（`showsClaudeActivity(attention:)`，优先级：电池通知 > inline HUD > Claude 需要处理 > 音乐 > Claude 运行中 > 空闲脸；`computedChinWidth` 同步）。
@@ -60,6 +62,8 @@ bash tools/dev/build-tools.sh        # 编译到 tools/dev/.out/
 - `.out/wr <key> [1|0]`：写开发版自己的偏好。**不带值会删除该键**（不是读取）；读取用 `defaults read ~/Library/Preferences/theboringteam.boringnotch.plist`。
 - 阶段 3 验证技巧：音乐在播放时收起状态显示音乐；要看"运行中"指示可临时 `wr musicLiveActivityEnabled 0` 后重启 app，测完 `wr musicLiveActivityEnabled` 删除恢复默认。
 - 日志：`/usr/bin/log show --last 2m --predicate 'category == "ClaudeIsland"' --info --style compact`
+- `failopen.sh [quit|stale|midwait]`：fail open 检查。`quit`（app 须已退出）：对 app 自带和已安装的两个 `OpenIslandHooks` 各发 8 种 hook 事件，要求 exit 0、无输出、<2s；`stale`：先在 socket 路径放一个没人监听的 socket 文件再跑 `quit`；`midwait`（app 须在运行）：PermissionRequest 等待中退出 app，要求 hook 5 秒内 exit 0 且无输出（脚本会退出 app）。
+- **open-vibe-island 测试**：这台机器（Swift 6.2.4）上 `swift test` 编译失败：`Tests/OpenIslandAppTests/TerminalJumpServiceTests.swift` 79/84 行用了更新版 Swift Testing 才有的 `Test.cancel`（上游问题，我们没改过这个目录）。而且 `OpenIslandAppTests` 会写真实的 `~/Library/Application Support/open-island/`（见"关键现状"），**不要跑完整测试**。只跑 Core：把包复制到临时目录（排除 `.build`），在副本里把这两行 `try Test.cancel(...)` 换成 `return`，然后 `swift test --filter OpenIslandCoreTests`。Core 测试不引用默认路径（已 grep 确认）。
 
 已验证的往返（阶段 2）：允许 → `{"behavior":"allow",...}`；拒绝 → `{"behavior":"deny","message":"Permission denied in the notch."}`；问题 → `updatedInput.answers = {"Which colour?":"Blue"}`。
 
@@ -84,21 +88,24 @@ osascript -e 'tell application id "theboringteam.boringnotch" to quit'; open "bu
 
 ## 下一步
 
-1. **阶段 5：启动恢复与稳定性**（计划第 5 节）。上一个对话的调研结果：
-   - Open Island 的启动恢复在 `upstream/open-vibe-island/Sources/OpenIslandApp/SessionDiscoveryCoordinator.swift`（`loadStartupDiscoveryPayload()` 约 94 行、`applyStartupDiscoveryPayload` 约 138 行、`mergeDiscoveredSessions` 约 214 行、`scheduleClaudeSessionPersistence` 约 574 行）。它在 `OpenIslandApp` target 里，本 app 没有链接，需要在 `boringNotch/ClaudeIsland/` 里写一个精简版，只处理 Claude。
-   - Core 里能直接用的：`ClaudeTranscriptDiscovery().discoverRecentSessions()`（扫 `~/.claude/projects` 下 24 小时内最多 40 个 `.jsonl`，逐块读，跳过 `/subagents/`；返回的会话 `phase = .completed`、`attachmentState = .stale`、标题 `"Claude · <工作区>"`，桌面 app 会话的 `jumpTarget.terminalApp = "Claude.app"`）；`ClaudeSessionRegistry`（`load()/save()`，文件 `~/Library/Application Support/open-island/claude-session-registry.json`，**和官方 Open Island 共用这个目录**；记录用 `restorableSession` 转回会话）。
-   - 合并规则（要照抄）：先按会话 id 合并，再按 `claudeMetadata.transcriptPath` 合并；Open Island 的 `merge(discovered:into:)` 和 `mergeClaudeMetadata` 是 private 的，需要复制逻辑。
-   - 要给 `ClaudeIslandModel` 加一个方法：在后台线程读完后，回到主线程把恢复的会话并入 `state`（`SessionState(sessions:)`），并调 `bridgeServer.updateStateSnapshot`。注意别覆盖启动后已经从 bridge 收到的实时事件（先合并已有 state）。
-   - 恢复的会话都是 completed，不会影响收起指示和 `runningCount`；但会出现在 Claude 标签的会话列表里（`ClaudeSessionList` 目前只过滤 `isSessionEnded`、最多 20 条），可能需要只显示最近的几条。
-   - 是否写回 registry 要决定：写会和官方 Open Island 共用文件，阶段 6 改名前建议只读，或换成本 app 自己的文件。
-   - Fail open 验证：退出 app（`osascript -e 'tell application id "theboringteam.boringnotch" to quit'`），用 `tools/dev/hooktest.sh`（或直接把 PermissionRequest payload 喂给 `Helpers/OpenIslandHooks --source claude`）确认 hook 立刻退出、不输出决定；再请用户在 default 权限模式下跑一次真实 Claude 命令确认照常工作。
-   - `cd upstream/open-vibe-island && swift test`，确认 Core 没被改坏。
+1. 阶段 6（计划第 5 节）：改名去冲突（app 名、bundle id、socket 目录、hooks 文件名和识别规则），之后才可以考虑写自己的会话注册表、和官方 Open Island 共存。
 2. 安装 hooks 按钮：按之前先问用户。
 3. 仍需用户手动试：阶段 1 的沙盒回归（亮度/键盘背光 HUD、文件架、摄像头）、阶段 3 的音量 HUD、阶段 4 的外接显示器（本机只有内建屏）。
 4. 已知小问题：
    - `runningCount` 的 15 分钟过期只在界面重绘时重新计算，没有定时刷新。
    - 处理请求后如果马上收到 Stop，刘海会先收起再弹出完成卡片（约 0.2 秒）。
    - 拒绝后不弹完成卡片：本地 `deny` 已把会话置为 completed，BridgeServer 随后的 `sessionCompleted` 和 Stop 都被去重（真实验证过）。
+   - 启动恢复每次读最多 40 个转录，本机约 2.4–4.2 秒（后台线程，不卡界面）；Claude 标签列表因此会显示最近 24 小时的会话（最多 20 条，按更新时间排序）。
+   - 关 app 后 `bridge.sock` 文件留在原处（没人监听）；hooks 照样 fail open，下次启动 BridgeServer 能正常重建（已验证）。
+
+## 阶段 5 验证记录
+
+- 编译：Debug `xcodebuild` 成功（新文件在同步组里，pbxproj 未改）。
+- 启动恢复（开发版 app 实际运行）：`registry=2 transcripts=25 sessions 0->25`，全部 `completed/stale`，`running=0 attention=0`，没有弹卡片；本会话随后的 hook 事件把它变回 `running`；Claude 标签按时间显示恢复的会话（snapshot 确认）。用 `hooktest.sh approve` 回归阶段 4 往返正常。
+- Fail open（模拟，`failopen.sh`）：app 退出后两个 hooks 可执行文件 × 8 种事件全部 exit 0、无输出、约 150–165ms；没人监听的 socket 文件同样通过；PermissionRequest 等待中退出 app，hook 1 秒内 exit 0、无输出。
+- Fail open（真实 Claude，桌面 app Code 标签页，default 模式，会话 `e8d0a30b`，2026-12-04 17:50–17:51）：app 退出时，hooks 每次约 150ms、exit 0、stderr `bridge unavailable`；Claude 自己弹权限询问，用户点允许，`failopen-real.txt` 创建。
+- 重新接管（同一会话，17:53）：app 启动时从转录恢复了该会话；随后真实 `permissionRequested` → 刘海弹权限卡片 → 用户在刘海上点允许（`resolvePermission approved=true`，非调试命令）→ `notch-real.txt` 创建 → 完成卡片 → 自动收起。
+- Core 测试：在临时副本（只改那两行 `Test.cancel`）里 `swift test`：559 个测试 / 62 个套件全部通过。副作用见"关键现状"（注册表被清空）。
 
 ## 阶段 4 验证记录
 

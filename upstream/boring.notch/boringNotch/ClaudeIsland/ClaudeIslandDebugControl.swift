@@ -68,6 +68,10 @@ enum ClaudeIslandDebugControl {
             dumpWindows()
             return
         }
+        if command == "sessions" {
+            dumpSessions()
+            return
+        }
         let model = ClaudeIslandModel.shared
         guard let session = model.activeActionableSession else {
             ClaudeIslandModel.logger.notice("debug \(command, privacy: .public): no actionable session")
@@ -93,6 +97,14 @@ enum ClaudeIslandDebugControl {
             let url = URL(fileURLWithPath: directory).appendingPathComponent("window-\(index).png")
             try? rep.representation(using: .png, properties: [:])?.write(to: url)
             ClaudeIslandModel.logger.notice("snapshot \(url.path, privacy: .public) frame=\(NSStringFromRect(window.frame), privacy: .public) level=\(window.level.rawValue, privacy: .public)")
+        }
+    }
+
+    private static func dumpSessions() {
+        let model = ClaudeIslandModel.shared
+        ClaudeIslandModel.logger.notice("sessions count=\(model.sessions.count, privacy: .public) running=\(model.runningCount, privacy: .public) attention=\(model.attentionCount, privacy: .public)")
+        for session in model.sessions {
+            ClaudeIslandModel.logger.notice("session \(session.id.prefix(8), privacy: .public) phase=\(session.phase.rawValue, privacy: .public) attach=\(String(describing: session.attachmentState), privacy: .public) ended=\(session.isSessionEnded, privacy: .public) updated=\(session.updatedAt.formatted(date: .omitted, time: .standard), privacy: .public) title=\(session.title, privacy: .public)")
         }
     }
 

@@ -84,6 +84,7 @@ final class ClaudeIslandModel: ObservableObject {
             Self.logger.notice("Bridge server listening at \(BridgeSocketLocation.defaultURL.path, privacy: .public)")
             bridgeError = nil
             connectObserver()
+            restoreRecentSessions()
         } catch {
             isStarted = false
             bridgeError = "Failed to start bridge: \(error.localizedDescription)"
@@ -101,6 +102,31 @@ final class ClaudeIslandModel: ObservableObject {
         isBridgeReady = false
         isStarted = false
         Self.logger.notice("Bridge stopped")
+    }
+
+    // MARK: - Launch restore
+
+    /// Reads recent Claude sessions from disk off the main thread, then merges
+    /// them into the live state without overriding events already received.
+    private func restoreRecentSessions() {
+        Task.detached(priority: .utility) {
+            let started = Date()
+            let payload = ClaudeSessionRestore.load()
+            let elapsed = Date().timeIntervalSince(started)
+            await ClaudeIslandModel.shared.applyRestored(payload, elapsed: elapsed)
+        }
+    }
+
+    private func applyRestored(_ payload: ClaudeSessionRestore.Payload, elapsed: TimeInterval) {
+        guard !payload.isEmpty else {
+            Self.logger.notice("restore: nothing to restore (\(String(format: "%.2f", elapsed), privacy: .public)s)")
+            return
+        }
+        var sessions = ClaudeSessionRestore.merge(payload.registrySessions, into: state.sessions)
+        sessions = ClaudeSessionRestore.merge(payload.discoveredSessions, into: sessions)
+        let before = state.sessions.count
+        commit(SessionState(sessions: sessions))
+        Self.logger.notice("restore: registry=\(payload.registrySessions.count, privacy: .public) transcripts=\(payload.discoveredSessions.count, privacy: .public) sessions \(before, privacy: .public)->\(self.state.sessions.count, privacy: .public) in \(String(format: "%.2f", elapsed), privacy: .public)s")
     }
 
     // MARK: - User actions
