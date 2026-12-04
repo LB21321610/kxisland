@@ -1,0 +1,278 @@
+//
+//  ClaudeIslandModel.swift
+//  boringNotch
+//
+//  kxisland: owns the Open Island bridge (Unix socket server + observer client)
+//  and the Claude session state shared by every notch window.
+//
+
+import Combine
+import Foundation
+import OpenIslandCore
+import os
+
+/// A finished Claude turn, kept so the notch can show a completion card.
+struct ClaudeCompletionNotice: Equatable, Identifiable {
+    let id = UUID()
+    let sessionID: String
+    let title: String
+    let summary: String
+    let lastAssistantMessage: String?
+    let workingDirectory: String?
+    let timestamp: Date
+}
+
+@MainActor
+final class ClaudeIslandModel: ObservableObject {
+    static let shared = ClaudeIslandModel()
+
+    nonisolated static let logger = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "kxisland",
+        category: "ClaudeIsland"
+    )
+
+    /// Running sessions that have not produced any event for this long are
+    /// treated as stale (for example the terminal was closed without SessionEnd).
+    static let runningStalenessWindow: TimeInterval = 15 * 60
+
+    private static let reconnectDelay: Duration = .seconds(2)
+    private static let maxReconnectDelay: Duration = .seconds(30)
+
+    @Published private(set) var state = SessionState()
+    @Published private(set) var isBridgeReady = false
+    @Published private(set) var bridgeError: String?
+    /// Most recent completed turn (Stop hook). Not set for SessionEnd or interrupts.
+    @Published private(set) var lastCompletion: ClaudeCompletionNotice?
+
+    private let bridgeServer = BridgeServer()
+    private var bridgeClient = LocalBridgeClient()
+    private var bridgeTask: Task<Void, Never>?
+    private var reconnectTask: Task<Void, Never>?
+    private var isStarted = false
+
+    private init() {}
+
+    // MARK: - Derived state
+
+    var sessions: [AgentSession] { state.sessions }
+
+    var activeActionableSession: AgentSession? { state.activeActionableSession }
+
+    /// Sessions currently running (excludes stale ones and ended sessions).
+    var runningSessions: [AgentSession] {
+        let cutoff = Date().addingTimeInterval(-Self.runningStalenessWindow)
+        return state.sessions.filter { session in
+            session.phase == .running && !session.isSessionEnded && session.updatedAt >= cutoff
+        }
+    }
+
+    var runningCount: Int { runningSessions.count }
+
+    var attentionCount: Int { state.attentionCount }
+
+    // MARK: - Lifecycle
+
+    func start() {
+        guard !isStarted else { return }
+        isStarted = true
+        #if DEBUG
+        ClaudeIslandDebugControl.installIfEnabled()
+        #endif
+
+        do {
+            try bridgeServer.start()
+            Self.logger.notice("Bridge server listening at \(BridgeSocketLocation.defaultURL.path, privacy: .public)")
+            bridgeError = nil
+            connectObserver()
+        } catch {
+            isStarted = false
+            bridgeError = "Failed to start bridge: \(error.localizedDescription)"
+            Self.logger.error("Failed to start bridge: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    func stop() {
+        reconnectTask?.cancel()
+        reconnectTask = nil
+        bridgeTask?.cancel()
+        bridgeTask = nil
+        bridgeClient.disconnect()
+        bridgeServer.stop()
+        isBridgeReady = false
+        isStarted = false
+        Self.logger.notice("Bridge stopped")
+    }
+
+    // MARK: - User actions
+
+    func approve(sessionID: String) {
+        resolvePermission(sessionID: sessionID, resolution: .allowOnce())
+    }
+
+    func deny(sessionID: String) {
+        resolvePermission(
+            sessionID: sessionID,
+            resolution: .deny(message: "Permission denied in the notch.", interrupt: false)
+        )
+    }
+
+    func answer(sessionID: String, response: QuestionPromptResponse) {
+        guard state.session(id: sessionID)?.questionPrompt != nil else {
+            Self.logger.notice("answer ignored: session \(sessionID, privacy: .public) has no question")
+            return
+        }
+        Self.logger.notice("answer session=\(sessionID, privacy: .public)")
+        var newState = state
+        newState.answerQuestion(sessionID: sessionID, response: response)
+        commit(newState)
+        send(.answerQuestion(sessionID: sessionID, response: response))
+    }
+
+    func dismissCompletion() {
+        lastCompletion = nil
+    }
+
+    private func resolvePermission(sessionID: String, resolution: PermissionResolution) {
+        guard state.session(id: sessionID)?.permissionRequest != nil else {
+            Self.logger.notice("permission resolution ignored: session \(sessionID, privacy: .public) has no request")
+            return
+        }
+        Self.logger.notice("resolvePermission session=\(sessionID, privacy: .public) approved=\(resolution.isApproved, privacy: .public)")
+        var newState = state
+        newState.resolvePermission(sessionID: sessionID, resolution: resolution)
+        commit(newState)
+        send(.resolvePermission(sessionID: sessionID, resolution: resolution))
+    }
+
+    private func send(_ command: BridgeCommand) {
+        let client = bridgeClient
+        Task {
+            do {
+                try await client.send(command)
+            } catch {
+                Self.logger.error("Failed to send bridge command: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    // MARK: - Bridge observer
+
+    private func connectObserver() {
+        bridgeTask?.cancel()
+        reconnectTask?.cancel()
+        bridgeClient.disconnect()
+
+        let client = LocalBridgeClient()
+        bridgeClient = client
+
+        let stream: AsyncThrowingStream<AgentEvent, Error>
+        do {
+            stream = try client.connect()
+        } catch {
+            isBridgeReady = false
+            Self.logger.error("Observer connect failed: \(error.localizedDescription, privacy: .public)")
+            scheduleReconnect()
+            return
+        }
+
+        bridgeTask = Task { [weak self] in
+            do {
+                try await client.send(.registerClient(role: .observer))
+                guard let self else { return }
+                self.isBridgeReady = true
+                Self.logger.notice("Bridge observer registered")
+            } catch {
+                guard let self, !Task.isCancelled else { return }
+                self.isBridgeReady = false
+                Self.logger.error("Observer registration failed: \(error.localizedDescription, privacy: .public)")
+                self.scheduleReconnect()
+                return
+            }
+
+            do {
+                for try await event in stream {
+                    self?.handle(event)
+                }
+            } catch {}
+
+            guard let self, !Task.isCancelled else { return }
+            self.isBridgeReady = false
+            Self.logger.notice("Bridge observer disconnected; reconnecting")
+            self.scheduleReconnect()
+        }
+    }
+
+    private func scheduleReconnect() {
+        reconnectTask?.cancel()
+        reconnectTask = Task { [weak self] in
+            var delay = Self.reconnectDelay
+            while !Task.isCancelled {
+                try? await Task.sleep(for: delay)
+                guard let self, !Task.isCancelled, self.isStarted else { return }
+                self.connectObserver()
+                if self.isBridgeReady { return }
+                delay = min(delay * 2, Self.maxReconnectDelay)
+            }
+        }
+    }
+
+    private func handle(_ event: AgentEvent) {
+        if case .sessionHeartbeat = event {
+            var newState = state
+            newState.apply(event)
+            commit(newState)
+            return
+        }
+
+        let wasAlreadyCompleted: Bool = {
+            guard case let .sessionCompleted(payload) = event else { return false }
+            return state.session(id: payload.sessionID)?.phase == .completed
+        }()
+
+        var newState = state
+        newState.apply(event)
+        commit(newState)
+
+        Self.logger.notice("event \(Self.describe(event), privacy: .public)")
+
+        if case let .sessionCompleted(payload) = event,
+           !wasAlreadyCompleted,
+           payload.isSessionEnd != true,
+           payload.isInterrupt != true,
+           let session = state.session(id: payload.sessionID) {
+            lastCompletion = ClaudeCompletionNotice(
+                sessionID: session.id,
+                title: session.title,
+                summary: payload.summary,
+                lastAssistantMessage: session.claudeMetadata?.lastAssistantMessage,
+                workingDirectory: session.jumpTarget?.workingDirectory,
+                timestamp: payload.timestamp
+            )
+        }
+    }
+
+    private func commit(_ newState: SessionState) {
+        state = newState
+        bridgeServer.updateStateSnapshot(newState)
+    }
+
+    nonisolated static func describe(_ event: AgentEvent) -> String {
+        switch event {
+        case let .sessionStarted(p): return "sessionStarted session=\(p.sessionID) tool=\(p.tool.rawValue)"
+        case let .activityUpdated(p): return "activityUpdated session=\(p.sessionID) phase=\(p.phase.rawValue)"
+        case let .permissionRequested(p): return "permissionRequested session=\(p.sessionID) tool=\(p.request.toolName ?? "?")"
+        case let .questionAsked(p): return "questionAsked session=\(p.sessionID)"
+        case let .sessionCompleted(p): return "sessionCompleted session=\(p.sessionID) end=\(p.isSessionEnd ?? false) interrupt=\(p.isInterrupt ?? false)"
+        case let .jumpTargetUpdated(p): return "jumpTargetUpdated session=\(p.sessionID)"
+        case let .sessionMetadataUpdated(p): return "sessionMetadataUpdated session=\(p.sessionID)"
+        case let .claudeSessionMetadataUpdated(p): return "claudeSessionMetadataUpdated session=\(p.sessionID)"
+        case let .geminiSessionMetadataUpdated(p): return "geminiSessionMetadataUpdated session=\(p.sessionID)"
+        case let .openCodeSessionMetadataUpdated(p): return "openCodeSessionMetadataUpdated session=\(p.sessionID)"
+        case let .cursorSessionMetadataUpdated(p): return "cursorSessionMetadataUpdated session=\(p.sessionID)"
+        case let .piSessionMetadataUpdated(p): return "piSessionMetadataUpdated session=\(p.sessionID)"
+        case let .hermesSessionMetadataUpdated(p): return "hermesSessionMetadataUpdated session=\(p.sessionID)"
+        case let .sessionHeartbeat(p): return "sessionHeartbeat session=\(p.sessionID)"
+        case let .actionableStateResolved(p): return "actionableStateResolved session=\(p.sessionID)"
+        }
+    }
+}
