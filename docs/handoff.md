@@ -14,7 +14,7 @@
 | 4 自动弹出卡片 | 完成，已合并 `main`。真实 Claude（桌面 app，default 权限模式）验收通过：允许/拒绝/问题/完成卡片、鼠标移进移出卡片不关；多屏未测 | merge `716d0fe2` |
 | 5 启动恢复与稳定性 | 完成，已合并 `main`。启动恢复、hooks fail open（模拟 + 真实 Claude）、Core 测试通过；见"阶段 5 验证记录" | merge `9394f138` |
 
-阶段 1–5 都已完成，并已打包安装到 `/Applications/Boring Notch.app`（见"安装版"）。用户决定**暂不做阶段 6**，自己使用时不开官方版。下一步见"下一步"。
+阶段 1–5 都已完成，并已打包安装到 `/Applications/Boring Notch.app`（见"安装版"）。用户决定**暂不做阶段 6**，两个官方 app 已移到废纸篓（2026-12-04）。下一步见"下一步"。
 
 ## 与计划不同的地方（已经处理）
 
@@ -28,9 +28,10 @@
 ## 安装版（2026-12-04）
 
 - 用户日常用的是 `/Applications/Boring Notch.app`：Release 构建，ad-hoc 签名，**关闭 hardened runtime**，从 commit `69931b89` 的源码打包（之后的提交只改了脚本和文档，app 源码没变）。安装包：`build/dist/kxisland-2.7.3-69931b89.dmg`（`build/` 不进 git）。
-- 重新打包：`bash tools/dev/package.sh`（编 Release → 检查 Helpers/OpenIslandHooks、签名、hardened runtime 已关 → `build/dist/kxisland-<版本>-<commit>.dmg`）。`SKIP_BUILD=1` 复用上次构建。更新安装版：退出 app → 从 DMG 把 `Boring Notch.app` 复制到 `/Applications` 覆盖 → `open "/Applications/Boring Notch.app"`（按路径打开，不要用 bundle id，以免打开官方版）。
+- 重新打包：`bash tools/dev/package.sh`（编 Release → 检查 Helpers/OpenIslandHooks、签名、hardened runtime 已关 → `build/dist/kxisland-<版本>-<commit>.dmg`）。`SKIP_BUILD=1` 复用上次构建。更新安装版：退出 app → 从 DMG 把 `Boring Notch.app` 复制到 `/Applications` 覆盖 → `open "/Applications/Boring Notch.app"`（按路径打开最稳妥；官方版已删，用 bundle id 现在也只会找到它，但开发版 `build/DerivedData/...` 也是同一个 bundle id）。
 - **为什么关 hardened runtime**：开着时 ad-hoc 签名的主程序加载内置的 `MediaRemoteAdapter.framework` 会被 Library Validation 拒绝（"different Team IDs"），app 一启动就退出。Debug 构建本来就没开 runtime，所以开发版没这个问题。只有苹果公证才需要 hardened runtime。
-- **不能同时运行**：官方 Open Island（同一个 socket）、官方 boringNotch（`/Applications/boringNotch.app`，和我们同一个 bundle id `theboringteam.boringnotch`，偏好设置也共用）、开发版（`build/DerivedData/...`，同一个 bundle id）。两个官方 app 都还在 `/Applications`，没删，用户不打开它们。系统登录项里没有它们。
+- **官方版已删除（移到废纸篓，2026-12-04）**：`/Applications/Open Island.app`（1.3.3）和 `/Applications/boringNotch.app`（2.7.3）都在 `~/.Trash`，可"放回原处"，清空后不可恢复。删除前确认过：Claude hooks 指向的 `~/Library/Application Support/OpenIsland/bin/OpenIslandHooks` 是独立文件（不是指向 app 包的链接），状态栏脚本 `~/.open-island/bin/open-island-statusline` 也是独立脚本，所以删 app 不影响 Claude；删后 bundle id 只解析到 `/Applications/Boring Notch.app`，实时 hook 事件照常到达。官方 app 的设置和 `~/Library/Application Support/OpenIsland/`、`open-island/` 目录都保留。
+- **不能同时运行**（如果以后重装官方版）：官方 Open Island（同一个 socket）、官方 boringNotch（同一个 bundle id `theboringteam.boringnotch`，偏好设置也共用）。开发版（`build/DerivedData/...`）和安装版也是同一个 bundle id，同时只能开一个。
 - **开发测试流程**：先退出安装版 → 运行开发版测试 → 测完退出开发版 → `open "/Applications/Boring Notch.app"` 恢复。`osascript -e 'tell application id "theboringteam.boringnotch" to quit'` 会退出正在运行的那个，不管是哪份。
 - "开机启动"设置会注册当时运行的那份 app，要在安装版里打开。
 - Release 版没有调试控制（`post approve` 等无效），`hooktest.sh` 的自动处理只对开发版有效。
@@ -38,7 +39,7 @@
 
 ## 关键现状
 
-- 已安装的 Open Island 已退出（`/Applications/Open Island.app`）。两者共用 socket `~/Library/Application Support/OpenIsland/bridge.sock`，不能同时运行。
+- 官方 Open Island 已删除（见"安装版"）。它和本 app 共用 socket `~/Library/Application Support/OpenIsland/bridge.sock`，重装的话不能同时运行。
 - `~/.claude/settings.json` **未改动**。里面已有 Open Island 装的 hooks，指向 `~/Library/Application Support/OpenIsland/bin/OpenIslandHooks --source claude`，同一个 socket，所以本 app 不用重新安装 hooks 也能收到事件。备份：`~/.claude/settings.json.kxisland-backup-20261204-165651`。
 - 设置里"Claude Code"分区的"Install hooks"按钮**还没按过**（计划要求先问用户）。按了会用 app 自带的 helper 覆盖上面的 bin 路径并改 settings.json（会先备份）。
 - 正在开发本项目的 Claude Code 会话本身也走这些 hooks，所以 app 里会一直看到它。
