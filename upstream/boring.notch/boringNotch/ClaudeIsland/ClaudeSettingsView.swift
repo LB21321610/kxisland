@@ -11,6 +11,7 @@ struct ClaudeSettingsView: View {
     @ObservedObject private var setup = ClaudeHookSetup.shared
     @ObservedObject private var model = ClaudeIslandModel.shared
     @State private var confirmInstall = false
+    @AppStorage(ClaudeLiveActivitySettings.enabledKey) private var liveActivityEnabled = true
 
     var body: some View {
         Form {
@@ -25,6 +26,15 @@ struct ClaudeSettingsView: View {
                 }
             } header: {
                 Text("Status")
+            }
+
+            Section {
+                Toggle("Show Claude indicator in the closed notch", isOn: $liveActivityEnabled)
+                    .onChange(of: liveActivityEnabled) { _, _ in
+                        model.objectWillChange.send()
+                    }
+            } header: {
+                Text("Notch")
             }
 
             Section {
