@@ -30,3 +30,7 @@ git subtree pull --prefix=upstream/open-vibe-island upstream-island main --squas
 ```bash
 git subtree pull --prefix=upstream/boring.notch upstream-notch main --squash
 ```
+
+## Plan
+
+See `docs/integration-plan.md`.
