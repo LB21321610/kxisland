@@ -67,6 +67,7 @@ class BoringViewModel: NSObject, ObservableObject {
             .store(in: &cancellables)
         
         setupDetectorObserver()
+        ClaudeNotchRegistry.register(self)
     }
     
     private func setupDetectorObserver() {
