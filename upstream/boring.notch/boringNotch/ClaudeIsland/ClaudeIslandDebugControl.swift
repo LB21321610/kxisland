@@ -8,7 +8,8 @@
 //  `defaults write theboringteam.boringnotch kxislandDebugControl -bool YES`.
 //
 //  Trigger (Swift / ObjC): post the distributed notification
-//  "kxisland.debug.resolve" with object = "approve" | "deny" | "answer:<text>".
+//  "kxisland.debug.resolve" with object = "approve" | "deny" | "answer:<text>",
+//  plus "later" (snooze the popout card) and "popstate" (log popout state).
 //
 
 #if DEBUG
@@ -44,6 +45,23 @@ enum ClaudeIslandDebugControl {
             if let vm = ClaudeNotchRegistry.shared.selectedViewModel {
                 command == "open" ? vm.open() : vm.close()
             }
+            return
+        }
+        if command.hasPrefix("tab:") {
+            switch command.dropFirst("tab:".count) {
+            case "shelf": BoringViewCoordinator.shared.currentView = .shelf
+            case "claude": BoringViewCoordinator.shared.currentView = .claude
+            default: BoringViewCoordinator.shared.currentView = .home
+            }
+            return
+        }
+        if command == "later" {
+            ClaudePopoutController.shared.snoozeCurrentRequest()
+            return
+        }
+        if command == "popstate" {
+            let vm = ClaudeNotchRegistry.shared.selectedViewModel
+            ClaudeIslandModel.logger.notice("popstate presentation=\(String(describing: ClaudePopoutController.shared.presentation), privacy: .public) notch=\(String(describing: vm?.notchState), privacy: .public) view=\(String(describing: BoringViewCoordinator.shared.currentView), privacy: .public) preventClose=\(SharingStateManager.shared.preventNotchClose, privacy: .public)")
             return
         }
         if command == "dump" {
