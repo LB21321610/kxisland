@@ -283,6 +283,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         ClaudeIslandModel.shared.start()
+        ClaudePopoutController.shared.start()
 
         NotificationCenter.default.addObserver(
             self,
