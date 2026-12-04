@@ -11,10 +11,10 @@
 | 2 Claude 状态模型 | 完成，已合并 `main` | merge `31446068` |
 | 修复：展开后刘海内容为空/位置偏下 | 完成，在 `main` | `55d594e6` |
 | 3 收起状态指示 | 完成，已合并 `main`（音量 HUD 未测，需用户按键） | merge `6deec65d` |
-| 4 自动弹出卡片 | 完成，已合并 `main`。真实 Claude（桌面 app，default 权限模式）验收通过：允许/拒绝/问题/完成卡片、鼠标移进移出卡片不关；多屏未测 | 分支 `feat/phase4-popout` |
+| 4 自动弹出卡片 | 完成，已合并 `main`。真实 Claude（桌面 app，default 权限模式）验收通过：允许/拒绝/问题/完成卡片、鼠标移进移出卡片不关；多屏未测 | merge `716d0fe2` |
 | 5 启动恢复与稳定性 | 未开始 | - |
 
-新对话从阶段 5 继续。
+新对话从阶段 5 继续（在 `main` 上新建 `feat/phase5-restore`；上一个对话只做了阶段 5 的调研，没有改代码，调研结果见"下一步"第 1 条）。
 
 ## 与计划不同的地方（已经处理）
 
@@ -75,12 +75,32 @@ osascript -e 'tell application id "theboringteam.boringnotch" to quit'; open "bu
 
 注意：`pkill -x "Boring Notch"` 杀不掉，用上面的 osascript。`build/` 已在 `.gitignore`。
 
+## 测试真实 Claude 时要注意（阶段 4 验收时发现）
+
+- 用户的 `~/.claude/settings.json` 里 `permissions.defaultMode = "auto"`，Claude 桌面 app 的会话也常是 auto 模式。auto 模式下 Claude 直接执行命令，**不会**发 PermissionRequest，刘海就不会弹权限卡片。测权限卡片要用 default 模式：桌面 app 里切成 default，或终端 `claude --permission-mode default`。
+- Claude 桌面 app 的会话（`entrypoint = claude-desktop`）同样走 hooks，在刘海上批准/拒绝/回答都生效，阶段 4 的真实验收就是在桌面 app 里做的。
+- 完成卡片对每个 Claude 会话的每一轮都会弹，包括正在开发本项目的这个 Claude 会话自己。这是现在的设计；如果嫌吵，可以在设置里关掉"Show a card when Claude finishes"。
+- 实时看日志：`/usr/bin/log stream --predicate 'category == "ClaudeIsland"' --info --style compact`。读会话记录：`~/.claude/projects/<目录>/<session id>.jsonl`。
+
 ## 下一步
 
-1. **阶段 4 真实验收（需要用户）**：用户在终端 `claude` 里 `/login`；让 Claude 执行需要权限的命令 → 刘海自动展开权限卡片 → 用户亲手点"Allow Once" → 终端里命令执行 → 刘海收起；再试"Deny"、一个 AskUserQuestion、完成卡片自动收起；弹出期间把鼠标移进再移出刘海，卡片不应关闭。外接显示器时只在选中屏幕弹出（本机目前只有内建屏，未测）。通过后合并 `feat/phase4-popout` 到 `main`。
-   - 已用模拟 hook 验证：权限允许/拒绝、问题回答的 hook 返回值；自动展开和处理后收起并恢复标签；两个请求排队、"Later"、请求在终端侧消失（杀掉 hook 进程 → `actionableStateResolved`）后切到下一张；原本已展开时处理后不强制收起；完成卡片 5 秒后收起；之后音乐指示恢复。
-   - 已知：处理请求后如果马上收到 Stop，会先收起再弹出完成卡片（约 0.2 秒），真实使用中两者一般间隔较长。
-   - 已知小问题（阶段 3 留下）：`runningCount` 的 15 分钟过期只在界面重绘时重新计算。
-2. **阶段 5**：按计划。
-3. 安装 hooks 按钮：按之前先问用户。
-4. 阶段 1 要求的沙盒回归（HUD、文件架、摄像头）和阶段 3 的音量 HUD 仍需用户手动试。
+1. **阶段 5：启动恢复与稳定性**（计划第 5 节）。上一个对话的调研结果：
+   - Open Island 的启动恢复在 `upstream/open-vibe-island/Sources/OpenIslandApp/SessionDiscoveryCoordinator.swift`（`loadStartupDiscoveryPayload()` 约 94 行、`applyStartupDiscoveryPayload` 约 138 行、`mergeDiscoveredSessions` 约 214 行、`scheduleClaudeSessionPersistence` 约 574 行）。它在 `OpenIslandApp` target 里，本 app 没有链接，需要在 `boringNotch/ClaudeIsland/` 里写一个精简版，只处理 Claude。
+   - Core 里能直接用的：`ClaudeTranscriptDiscovery().discoverRecentSessions()`（扫 `~/.claude/projects` 下 24 小时内最多 40 个 `.jsonl`，逐块读，跳过 `/subagents/`；返回的会话 `phase = .completed`、`attachmentState = .stale`、标题 `"Claude · <工作区>"`，桌面 app 会话的 `jumpTarget.terminalApp = "Claude.app"`）；`ClaudeSessionRegistry`（`load()/save()`，文件 `~/Library/Application Support/open-island/claude-session-registry.json`，**和官方 Open Island 共用这个目录**；记录用 `restorableSession` 转回会话）。
+   - 合并规则（要照抄）：先按会话 id 合并，再按 `claudeMetadata.transcriptPath` 合并；Open Island 的 `merge(discovered:into:)` 和 `mergeClaudeMetadata` 是 private 的，需要复制逻辑。
+   - 要给 `ClaudeIslandModel` 加一个方法：在后台线程读完后，回到主线程把恢复的会话并入 `state`（`SessionState(sessions:)`），并调 `bridgeServer.updateStateSnapshot`。注意别覆盖启动后已经从 bridge 收到的实时事件（先合并已有 state）。
+   - 恢复的会话都是 completed，不会影响收起指示和 `runningCount`；但会出现在 Claude 标签的会话列表里（`ClaudeSessionList` 目前只过滤 `isSessionEnded`、最多 20 条），可能需要只显示最近的几条。
+   - 是否写回 registry 要决定：写会和官方 Open Island 共用文件，阶段 6 改名前建议只读，或换成本 app 自己的文件。
+   - Fail open 验证：退出 app（`osascript -e 'tell application id "theboringteam.boringnotch" to quit'`），用 `tools/dev/hooktest.sh`（或直接把 PermissionRequest payload 喂给 `Helpers/OpenIslandHooks --source claude`）确认 hook 立刻退出、不输出决定；再请用户在 default 权限模式下跑一次真实 Claude 命令确认照常工作。
+   - `cd upstream/open-vibe-island && swift test`，确认 Core 没被改坏。
+2. 安装 hooks 按钮：按之前先问用户。
+3. 仍需用户手动试：阶段 1 的沙盒回归（亮度/键盘背光 HUD、文件架、摄像头）、阶段 3 的音量 HUD、阶段 4 的外接显示器（本机只有内建屏）。
+4. 已知小问题：
+   - `runningCount` 的 15 分钟过期只在界面重绘时重新计算，没有定时刷新。
+   - 处理请求后如果马上收到 Stop，刘海会先收起再弹出完成卡片（约 0.2 秒）。
+   - 拒绝后不弹完成卡片：本地 `deny` 已把会话置为 completed，BridgeServer 随后的 `sessionCompleted` 和 Stop 都被去重（真实验证过）。
+
+## 阶段 4 验证记录
+
+- 模拟 hook：权限允许/拒绝、问题回答的 hook 返回值；自动展开、处理后收起并恢复标签；两个请求排队、"Later"、请求在终端侧消失（杀掉 hook 进程 → `actionableStateResolved`）后切到下一张；原本已展开时处理后不强制收起；完成卡片 5 秒后收起；之后音乐指示恢复。
+- 真实 Claude（桌面 app，default 模式，2026-12-04 17:32–17:34）：允许 → 文件创建；拒绝 → Claude 收到 "Permission denied in the notch."、文件未创建；AskUserQuestion → Claude 收到"蓝色"；完成卡片约 5 秒后自动收起；弹出期间鼠标移进移出，卡片不关（用户确认）。
