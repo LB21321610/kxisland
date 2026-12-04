@@ -14,7 +14,7 @@
 | 4 自动弹出卡片 | 完成，已合并 `main`。真实 Claude（桌面 app，default 权限模式）验收通过：允许/拒绝/问题/完成卡片、鼠标移进移出卡片不关；多屏未测 | merge `716d0fe2` |
 | 5 启动恢复与稳定性 | 完成，已合并 `main`。启动恢复、hooks fail open（模拟 + 真实 Claude）、Core 测试通过；见"阶段 5 验证记录" | merge `9394f138` |
 
-阶段 1–5 都已完成。下一步见"下一步"（阶段 6 或用户手动回归）。
+阶段 1–5 都已完成，并已打包安装到 `/Applications/Boring Notch.app`（见"安装版"）。用户决定**暂不做阶段 6**，自己使用时不开官方版。下一步见"下一步"。
 
 ## 与计划不同的地方（已经处理）
 
@@ -24,6 +24,17 @@
 4. **命令行 `claude` 未登录**：本机 shell 里 `claude -p` 报 "Not logged in · Please run /login"。所以真实 claude 的端到端验收需要用户先在终端 `claude` 里 `/login`，或由用户自己操作。阶段 2 的验证改用"把真实格式的 Claude hook payload 喂给 app 自带的 `OpenIslandHooks`"（见下面的工具）。
 5. **zsh 的 `log` 是内建命令**：查日志必须用 `/usr/bin/log`。
 6. **`defaults write theboringteam.boringnotch ...` 写的是已安装官方版的容器设置**，不是开发版。给开发版写设置用 `tools/dev/.out/wr <key> 1|0`（不带值 = 删除）。
+
+## 安装版（2026-12-04）
+
+- 用户日常用的是 `/Applications/Boring Notch.app`：Release 构建，ad-hoc 签名，**关闭 hardened runtime**，从 commit `69931b89` 的源码打包（之后的提交只改了脚本和文档，app 源码没变）。安装包：`build/dist/kxisland-2.7.3-69931b89.dmg`（`build/` 不进 git）。
+- 重新打包：`bash tools/dev/package.sh`（编 Release → 检查 Helpers/OpenIslandHooks、签名、hardened runtime 已关 → `build/dist/kxisland-<版本>-<commit>.dmg`）。`SKIP_BUILD=1` 复用上次构建。更新安装版：退出 app → 从 DMG 把 `Boring Notch.app` 复制到 `/Applications` 覆盖 → `open "/Applications/Boring Notch.app"`（按路径打开，不要用 bundle id，以免打开官方版）。
+- **为什么关 hardened runtime**：开着时 ad-hoc 签名的主程序加载内置的 `MediaRemoteAdapter.framework` 会被 Library Validation 拒绝（"different Team IDs"），app 一启动就退出。Debug 构建本来就没开 runtime，所以开发版没这个问题。只有苹果公证才需要 hardened runtime。
+- **不能同时运行**：官方 Open Island（同一个 socket）、官方 boringNotch（`/Applications/boringNotch.app`，和我们同一个 bundle id `theboringteam.boringnotch`，偏好设置也共用）、开发版（`build/DerivedData/...`，同一个 bundle id）。两个官方 app 都还在 `/Applications`，没删，用户不打开它们。系统登录项里没有它们。
+- **开发测试流程**：先退出安装版 → 运行开发版测试 → 测完退出开发版 → `open "/Applications/Boring Notch.app"` 恢复。`osascript -e 'tell application id "theboringteam.boringnotch" to quit'` 会退出正在运行的那个，不管是哪份。
+- "开机启动"设置会注册当时运行的那份 app，要在安装版里打开。
+- Release 版没有调试控制（`post approve` 等无效），`hooktest.sh` 的自动处理只对开发版有效。
+- 验证：DMG 副本模拟 hook 往返（弹卡片、请求消失后收起、完成卡片、XPC 助手运行）；安装后真实 Claude（default 模式，18:27）：刘海权限卡片 → 用户点允许 → `installed-test.txt` 创建 → 完成卡片自动收起。
 
 ## 关键现状
 
@@ -88,7 +99,7 @@ osascript -e 'tell application id "theboringteam.boringnotch" to quit'; open "bu
 
 ## 下一步
 
-1. 阶段 6（计划第 5 节）：改名去冲突（app 名、bundle id、socket 目录、hooks 文件名和识别规则），之后才可以考虑写自己的会话注册表、和官方 Open Island 共存。
+1. 阶段 6（计划第 5 节，用户暂不做）：改名去冲突（app 名、bundle id、socket 目录、hooks 文件名和识别规则），之后才可以考虑写自己的会话注册表、和官方 Open Island 共存。
 2. 安装 hooks 按钮：按之前先问用户。
 3. 仍需用户手动试：阶段 1 的沙盒回归（亮度/键盘背光 HUD、文件架、摄像头）、阶段 3 的音量 HUD、阶段 4 的外接显示器（本机只有内建屏）。
 4. 已知小问题：
