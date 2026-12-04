@@ -12,6 +12,7 @@
 //
 
 #if DEBUG
+import AppKit
 import Foundation
 import OpenIslandCore
 
@@ -33,6 +34,22 @@ enum ClaudeIslandDebugControl {
     }
 
     private static func handle(_ command: String) {
+        if command.hasPrefix("snapshot:") {
+            snapshot(to: String(command.dropFirst("snapshot:".count)))
+            return
+        }
+        if command == "open" || command == "close" {
+            let models = ClaudeNotchRegistry.shared.viewModels
+            ClaudeIslandModel.logger.notice("debug \(command, privacy: .public) models=\(models.map { $0.screenUUID ?? "nil" }.joined(separator: ","), privacy: .public)")
+            if let vm = ClaudeNotchRegistry.shared.selectedViewModel {
+                command == "open" ? vm.open() : vm.close()
+            }
+            return
+        }
+        if command == "dump" {
+            dumpWindows()
+            return
+        }
         let model = ClaudeIslandModel.shared
         guard let session = model.activeActionableSession else {
             ClaudeIslandModel.logger.notice("debug \(command, privacy: .public): no actionable session")
@@ -46,6 +63,24 @@ enum ClaudeIslandDebugControl {
         } else if command.hasPrefix("answer:") {
             let text = String(command.dropFirst("answer:".count))
             model.answer(sessionID: session.id, response: ClaudeQuestionAnswerBuilder.response(for: session, choosing: text))
+        }
+    }
+
+    /// Renders every visible window of this app into `<dir>/window-<n>.png`.
+    private static func snapshot(to directory: String) {
+        for (index, window) in NSApp.windows.enumerated() where window.isVisible {
+            guard let view = window.contentView, view.bounds.width > 0, view.bounds.height > 0,
+                  let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            let url = URL(fileURLWithPath: directory).appendingPathComponent("window-\(index).png")
+            try? rep.representation(using: .png, properties: [:])?.write(to: url)
+            ClaudeIslandModel.logger.notice("snapshot \(url.path, privacy: .public) frame=\(NSStringFromRect(window.frame), privacy: .public) level=\(window.level.rawValue, privacy: .public)")
+        }
+    }
+
+    private static func dumpWindows() {
+        for window in NSApp.windows {
+            ClaudeIslandModel.logger.notice("window \(String(describing: type(of: window)), privacy: .public) visible=\(window.isVisible, privacy: .public) frame=\(NSStringFromRect(window.frame), privacy: .public) screen=\(NSStringFromRect(window.screen?.frame ?? .zero), privacy: .public)")
         }
     }
 }
