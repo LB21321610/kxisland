@@ -1,0 +1,94 @@
+//
+//  ClaudeHookSetup.swift
+//  boringNotch
+//
+//  kxisland: installs / uninstalls the Claude Code hooks that feed the bridge.
+//  Only runs when the user presses a button in Settings; never at launch.
+//
+
+import Foundation
+import OpenIslandCore
+
+@MainActor
+final class ClaudeHookSetup: ObservableObject {
+    static let shared = ClaudeHookSetup()
+
+    @Published private(set) var status: ClaudeHookInstallationStatus?
+    @Published private(set) var lastMessage: String?
+    @Published private(set) var lastError: String?
+
+    private let manager = ClaudeHookInstallationManager()
+
+    private init() {}
+
+    /// The hooks executable bundled at `Contents/Helpers/OpenIslandHooks`.
+    var bundledHooksBinaryURL: URL? {
+        let url = Bundle.main.bundleURL
+            .appendingPathComponent("Contents/Helpers", isDirectory: true)
+            .appendingPathComponent(ManagedHooksBinary.binaryName)
+        return FileManager.default.isExecutableFile(atPath: url.path) ? url : nil
+    }
+
+    var settingsURL: URL {
+        manager.claudeDirectory.appendingPathComponent("settings.json")
+    }
+
+    var managedHooksBinaryURL: URL { manager.managedHooksBinaryURL }
+
+    var isInstalled: Bool { status?.managedHooksPresent == true }
+
+    func refresh() {
+        do {
+            status = try manager.status()
+            lastError = nil
+        } catch {
+            lastError = "Could not read Claude settings: \(error.localizedDescription)"
+        }
+    }
+
+    func install() {
+        guard let source = bundledHooksBinaryURL else {
+            lastError = "The bundled hooks helper is missing from this app build."
+            return
+        }
+        do {
+            let backup = try backupSettings()
+            status = try manager.install(hooksBinaryURL: source)
+            lastError = nil
+            lastMessage = backup.map { "Hooks installed. Backup: \($0.lastPathComponent)" } ?? "Hooks installed."
+            ClaudeIslandModel.logger.notice("Claude hooks installed from \(source.path, privacy: .public)")
+        } catch {
+            lastError = "Install failed: \(error.localizedDescription)"
+            ClaudeIslandModel.logger.error("Claude hooks install failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    func uninstall() {
+        do {
+            let backup = try backupSettings()
+            status = try manager.uninstall()
+            lastError = nil
+            lastMessage = backup.map { "Hooks removed. Backup: \($0.lastPathComponent)" } ?? "Hooks removed."
+            ClaudeIslandModel.logger.notice("Claude hooks uninstalled")
+        } catch {
+            lastError = "Uninstall failed: \(error.localizedDescription)"
+            ClaudeIslandModel.logger.error("Claude hooks uninstall failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Copies settings.json to `settings.json.kxisland-backup-<timestamp>` before any change.
+    private func backupSettings() throws -> URL? {
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: settingsURL.path) else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let backupURL = settingsURL.deletingLastPathComponent()
+            .appendingPathComponent("settings.json.kxisland-backup-\(formatter.string(from: Date()))")
+        if fileManager.fileExists(atPath: backupURL.path) {
+            try fileManager.removeItem(at: backupURL)
+        }
+        try fileManager.copyItem(at: settingsURL, to: backupURL)
+        return backupURL
+    }
+}
