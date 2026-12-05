@@ -26,16 +26,27 @@
 5. **zsh 的 `log` 是内建命令**：查日志必须用 `/usr/bin/log`。
 6. **`defaults write theboringteam.boringnotch ...` 写的是已安装官方版的容器设置**，不是开发版。给开发版写设置用 `tools/dev/.out/wr <key> 1|0`（不带值 = 删除）。
 
+## 做新功能的流程（用户 2026-12-05 确认）
+
+1. 新对话先读本文件。大功能先写计划文档（参考 `docs/claude-quota-bar-plan.md`：目标、已确认的事实、步骤、验证、收尾），再按计划做。
+2. 开发：新 .swift 放 `boringNotch/ClaudeIsland/`（同步组，自动进 target）；上游文件尽量少改。编 Debug（见"编译与运行"），**先退出安装版**再开 Debug 版（同一个 bundle id）。
+3. 验证：Debug 版用 `tools/dev/.out/post` 的调试命令和 `snapshot:` 截图；动画、真机交互、终端操作要请用户亲眼看或亲手做。只跑 open-vibe-island 的 Core 测试（见"测试工具"）。把"代码已改 / 编译通过 / 截图验证 / 用户确认 / 真实数据"分开汇报。
+4. 用户确认后安装：`bash tools/dev/install.sh`，然后提醒用户在设置里点 Refresh now 重新授权钥匙串（见"安装版"）。
+5. 更新本文件，`git status` / diff 检查，**问用户再提交**。如果先装后提交，提交后 `SKIP_BUILD=1 bash tools/dev/package.sh` 打干净名字的包，删掉 `-dirty` 那个。
+
 ## 安装版（2026-12-05 更新）
 
-- 用户日常用的是 `/Applications/Boring Notch.app`：Release 构建，ad-hoc 签名，**关闭 hardened runtime**。2026-12-05 17:51 换成了带额度条（含从账号读额度）的版本，源码就是"Read Claude quota from the account"那次提交（打包时代码还没提交，先打成 `-dirty`，提交后用 `SKIP_BUILD=1` 重新打包同一个构建，DMG 名字里的 commit 就是那次提交）。安装包在 `build/dist/`（`build/` 不进 git）；上一版（阶段 1–5，commit `69931b89`）是 `kxisland-2.7.3-69931b89.dmg`，要回退就从它复制。
+- 用户日常用的是 `/Applications/Boring Notch.app`：Release 构建，ad-hoc 签名，**关闭 hardened runtime**。2026-12-05 17:58 用 `tools/dev/install.sh` 从 commit `54e1c3db`（额度条 + 从账号读额度）重新编译安装，安装包 `build/dist/kxisland-2.7.3-54e1c3db.dmg` 就是这份。安装包在 `build/dist/`（`build/` 不进 git）；上一版（阶段 1–5，commit `69931b89`）是 `kxisland-2.7.3-69931b89.dmg`，要回退就从它复制。
 - 额度条安装版验证：Release 二进制里有 `kxisland.quotaBar*` 键、没有调试命令；签名校验通过；启动后日志 `quota: timer every 60s`、`quota: read 5h=13 7d=36 changed=true`，bridge 正常监听，实时 hook 事件到达。Release 版不能截图，刘海画面要用户自己看。
-- 重新打包：`bash tools/dev/package.sh`（编 Release → 检查 Helpers/OpenIslandHooks、签名、hardened runtime 已关 → `build/dist/kxisland-<版本>-<commit>.dmg`）。`SKIP_BUILD=1` 复用上次构建。更新安装版：退出 app → 从 DMG 把 `Boring Notch.app` 复制到 `/Applications` 覆盖 → `open "/Applications/Boring Notch.app"`（按路径打开最稳妥；官方版已删，用 bundle id 现在也只会找到它，但开发版 `build/DerivedData/...` 也是同一个 bundle id）。
+- **更新安装版：`bash tools/dev/install.sh`**（一条命令，约 20–40 秒）。它调用 `package.sh` 打包，然后挂载 DMG → 退出正在运行的那份（等进程真正退出）→ 先复制成 `Boring Notch.app.new` 再替换旧的 → 校验签名、核对安装的二进制和包里的一致 → 按路径打开并确认进程起来了。`SKIP_BUILD=1` 复用上次 Release 构建。代码没提交时包名带 `-dirty`，脚本会提示提交后再 `SKIP_BUILD=1 bash tools/dev/package.sh` 打一个干净名字的包。2026-12-05 实测：退出码 0，新安装版启动正常。
+- 只打包不安装：`bash tools/dev/package.sh`（编 Release → 检查 Helpers/OpenIslandHooks、签名、hardened runtime 已关 → `build/dist/kxisland-<版本>-<commit>.dmg`）。
+- **每次换安装版都要重新授权钥匙串**：ad-hoc 签名跟着二进制变，而且**源码不变重新编译，二进制也会变**（实测 a21c… → 3d94…），所以"始终允许"每次都会失效。装完去设置 → Claude Code → Usage bar 点 Refresh now → 输入密码 →"始终允许"。不授权时额度条只用 statusLine 文件的数据（设置里 Account 显示 Needs Keychain access）。
 - **为什么关 hardened runtime**：开着时 ad-hoc 签名的主程序加载内置的 `MediaRemoteAdapter.framework` 会被 Library Validation 拒绝（"different Team IDs"），app 一启动就退出。Debug 构建本来就没开 runtime，所以开发版没这个问题。只有苹果公证才需要 hardened runtime。
 - **官方版已删除（移到废纸篓，2026-12-04）**：`/Applications/Open Island.app`（1.3.3）和 `/Applications/boringNotch.app`（2.7.3）都在 `~/.Trash`，可"放回原处"，清空后不可恢复。删除前确认过：Claude hooks 指向的 `~/Library/Application Support/OpenIsland/bin/OpenIslandHooks` 是独立文件（不是指向 app 包的链接），状态栏脚本 `~/.open-island/bin/open-island-statusline` 也是独立脚本，所以删 app 不影响 Claude；删后 bundle id 只解析到 `/Applications/Boring Notch.app`，实时 hook 事件照常到达。官方 app 的设置和 `~/Library/Application Support/OpenIsland/`、`open-island/` 目录都保留。
 - **不能同时运行**（如果以后重装官方版）：官方 Open Island（同一个 socket）、官方 boringNotch（同一个 bundle id `theboringteam.boringnotch`，偏好设置也共用）。开发版（`build/DerivedData/...`）和安装版也是同一个 bundle id，同时只能开一个。
-- **开发测试流程**：先退出安装版 → 运行开发版测试 → 测完退出开发版 → `open "/Applications/Boring Notch.app"` 恢复。`osascript -e 'tell application id "theboringteam.boringnotch" to quit'` 会退出正在运行的那个，不管是哪份。
+- **开发测试流程**：先退出安装版 → 运行开发版测试 → 测完退出开发版 → `open "/Applications/Boring Notch.app"` 恢复（或者直接 `install.sh` 装新版）。`osascript -e 'tell application id "theboringteam.boringnotch" to quit'` 会退出正在运行的那个，不管是哪份。
 - "开机启动"设置会注册当时运行的那份 app，要在安装版里打开。
+- **Spotlight**：用户在系统设置 → Spotlight → 搜索隐私里排除了 `~/kxisland/build`（2026-12-05，已验证 `build/` 里的文件搜不到、`docs/` 照常），所以编译产物里的 `Boring Notch.app` 副本不会出现在搜索里。不影响编译和运行。
 - Release 版没有调试控制（`post approve` 等无效），`hooktest.sh` 的自动处理只对开发版有效。
 - 验证：DMG 副本模拟 hook 往返（弹卡片、请求消失后收起、完成卡片、XPC 助手运行）；安装后真实 Claude（default 模式，18:27）：刘海权限卡片 → 用户点允许 → `installed-test.txt` 创建 → 完成卡片自动收起。
 
