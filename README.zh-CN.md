@@ -1,0 +1,94 @@
+# kxisland（Boring Notch kx version）
+
+[English](README.md) | **中文**
+
+> **这是测试版，不是正式稳定版。** 只在我自己的电脑上确认过能用。安装前请先看[免责声明](#免责声明)。
+
+kxisland 是把 [Boring Notch](https://github.com/TheBoredTeam/boring.notch) 和 [Open Island](https://github.com/Octane0411/open-vibe-island) 合并成的一个 macOS 刘海应用。合并和新功能都是用 Claude（通过 Claude Code）写的。
+
+Boring Notch 原有的功能（音乐、日历、暂存器、HUD）都保留，另外加了：
+
+- 刘海里显示 Claude Code 的权限卡片、问题卡片和完成卡片：不用切窗口就能允许、拒绝或回答。
+- Claude 在工作或等你时，收起的刘海里有指示。
+- 收起的刘海里，音乐旁边显示 Claude 额度条。
+- 中文 / 英文界面：设置 > 通用 > 语言。默认英文。
+
+## 下载
+
+到 [Releases](https://github.com/LB21321610/kxisland/releases) 下载 `.dmg`。
+
+## 安装
+
+1. 打开 `.dmg`，把 **Boring Notch.app** 拖进 **Applications（应用程序）**。
+   它和原版 Boring Notch 的文件名、Bundle ID 一样，所以会替换已装的 Boring Notch，并沿用同一份设置。不要两个同时运行。
+2. 这个应用没有经过 Apple 公证，第一次打开会被 macOS 拦下。到 系统设置 > 隐私与安全性 点 **仍要打开**，或者在终端运行：
+
+   ```bash
+   xattr -dr com.apple.quarantine "/Applications/Boring Notch.app"
+   ```
+
+3. 要用 Claude 功能：设置 > Claude Code > **安装 hooks**。这会改 `~/.claude/settings.json`，改之前会在旁边存一份备份。
+4. 要用额度条：设置 > Claude Code > 额度条 > **立即刷新**，钥匙串弹窗里选 **始终允许**。每次更新后都要再做一次。
+5. 应用里的"检查更新"找不到 kx 版本，新版请到 Releases 下载。
+
+## 运行要求
+
+- Apple 芯片的 Mac（只编译了 arm64）。
+- 编译目标是 macOS 14 及以上，但只在 macOS 26.6 上试过。
+- Claude 功能需要已登录的 Claude Code。
+
+## 免责声明
+
+- 这是**测试版**，不是最终版，也不是稳定版，随时可能出问题或改动。
+- **只确保在我自己的电脑上能用**（带刘海的 Apple 芯片 MacBook，macOS 26.6）。没在别的 Mac、别的 macOS 版本、别的显示器配置或别的 Claude Code 版本上试过，**不保证在其他电脑上能用**。
+- 本软件**按原样提供，不附带任何担保**（见 GPL-3.0 第 15、16 条）。使用风险自负。因使用本软件造成的崩溃、数据丢失、设置被改或其他任何问题，我不负责。
+- 安装 Hooks 会修改 Claude Code 的设置文件（改之前会备份）。在刘海里允许或拒绝请求，和在 Claude Code 里操作效果相同。
+- 额度条会从钥匙串读取 Claude Code 自己的登录信息，通过一个未公开的接口向 Anthropic 查询你的用量。这个接口随时可能失效。
+- 本项目不是 Boring Notch 团队、Open Island 作者或 Anthropic 做的，也没有得到他们的认可或支持。这个版本的问题请不要去找他们。
+
+## 致谢
+
+- **[Boring Notch](https://github.com/TheBoredTeam/boring.notch)**（TheBoredTeam）：本应用的基础刘海应用。
+- **[Open Island](https://github.com/Octane0411/open-vibe-island)**（Octane0411 及贡献者）：Claude Code Hooks、会话跟踪和各种卡片。
+- **Claude**（Anthropic）：在 Claude Code 里和我一起写了合并代码和新功能。
+
+## 许可证
+
+GPL-3.0，和两个原项目相同（见 [`upstream/boring.notch/LICENSE`](upstream/boring.notch/LICENSE) 和 [`upstream/open-vibe-island/LICENSE`](upstream/open-vibe-island/LICENSE)）。完整源代码就是这个仓库。
+
+## 开发者
+
+### 目录
+
+- `upstream/open-vibe-island/`：Open Island（Swift package，macOS 14+，Swift 6.2）。Agent Hooks、bridge socket、会话状态，以及权限、问题、完成卡片。
+- `upstream/boring.notch/`：Boring Notch（Xcode 工程，macOS 14+）。刘海窗口、音乐、日历、暂存器、HUD，kxisland 自己的代码在 `boringNotch/ClaudeIsland/`。
+- `tools/dev/`：测试、打包和安装脚本。
+- `docs/`：计划和交接文档（中文）。
+
+两个上游都是用 `git subtree` 压缩导入的。远程名：`upstream-island`、`upstream-notch`。
+
+### 编译
+
+```bash
+cd upstream/open-vibe-island && swift build
+```
+
+```bash
+cd upstream/boring.notch && xcodebuild -project boringNotch.xcodeproj -scheme boringNotch -configuration Debug -destination 'platform=macOS' CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM="" build
+```
+
+打包并安装 Release 版：
+
+```bash
+bash tools/dev/install.sh
+```
+
+### 同步上游
+
+```bash
+git subtree pull --prefix=upstream/open-vibe-island upstream-island main --squash
+```
+
+```bash
+git subtree pull --prefix=upstream/boring.notch upstream-notch main --squash
+```
