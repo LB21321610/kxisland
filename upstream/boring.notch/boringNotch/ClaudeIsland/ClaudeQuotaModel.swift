@@ -70,6 +70,8 @@ enum ClaudeQuotaSettings {
     static let refreshSecondsKey = "kxisland.quotaRefreshSeconds"
     /// Read usage from the Claude account (Claude Code login in the Keychain).
     static let useAccountKey = "kxisland.quotaUseAccount"
+    /// Show the gauges in the closed notch when no music or Claude indicator is shown.
+    static let showWhenIdleKey = "kxisland.quotaShowWhenIdle"
 
     static let refreshChoices = [15, 30, 60, 120, 300, 600]
     static let defaultRefreshSeconds = 60
@@ -95,6 +97,10 @@ enum ClaudeQuotaSettings {
 
     static var useAccount: Bool {
         UserDefaults.standard.object(forKey: useAccountKey) as? Bool ?? true
+    }
+
+    static var showWhenIdle: Bool {
+        UserDefaults.standard.object(forKey: showWhenIdleKey) as? Bool ?? true
     }
 
     /// The account endpoint is asked at most this often, whatever the interval.
@@ -145,6 +151,7 @@ final class ClaudeQuotaModel: ObservableObject {
     @Published private(set) var value = ClaudeQuotaSettings.value
     @Published private(set) var refreshSeconds = ClaudeQuotaSettings.refreshSeconds
     @Published private(set) var useAccount = ClaudeQuotaSettings.useAccount
+    @Published private(set) var showWhenIdle = ClaudeQuotaSettings.showWhenIdle
     @Published private(set) var accountStatus: ClaudeQuotaAccountStatus = .idle
     @Published private(set) var accountCheckedAt: Date?
     /// Where `snapshot` came from: "account" or "status line".
@@ -204,6 +211,8 @@ final class ClaudeQuotaModel: ObservableObject {
         if palette != self.palette { self.palette = palette }
         let value = ClaudeQuotaSettings.value
         if value != self.value { self.value = value }
+        let showWhenIdle = ClaudeQuotaSettings.showWhenIdle
+        if showWhenIdle != self.showWhenIdle { self.showWhenIdle = showWhenIdle }
         let useAccount = ClaudeQuotaSettings.useAccount
         if useAccount != self.useAccount {
             self.useAccount = useAccount
@@ -399,6 +408,11 @@ final class ClaudeQuotaModel: ObservableObject {
 
     var isGaugeVisible: Bool {
         readings.right != nil
+    }
+
+    /// Gauges shown on their own in the idle closed notch.
+    var isIdleGaugeVisible: Bool {
+        showWhenIdle && isGaugeVisible
     }
 
     func isStale(now: Date) -> Bool {

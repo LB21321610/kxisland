@@ -2442,6 +2442,22 @@
         }
       }
     },
+    "Also show usage when the notch is idle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also show usage when the notch is idle"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刘海空闲时也显示用量"
+          }
+        }
+      }
+    },
     "Always Open With" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20879,18 +20895,18 @@
         }
       }
     },
-    "Show Claude usage next to music" : {
+    "Show Claude usage in the closed notch" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show Claude usage next to music"
+            "value" : "Show Claude usage in the closed notch"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在音乐旁显示 Claude 用量"
+            "value" : "在收起的刘海中显示 Claude 用量"
           }
         }
       }
