@@ -1,0 +1,57 @@
+#!/bin/bash
+# Packages the Release app (tools/dev/package.sh) and installs it over
+# /Applications/Boring Notch.app: quit the running copy, replace, open, check.
+# usage: install.sh               build, package, install
+#        SKIP_BUILD=1 install.sh  reuse the last Release build
+# After installing, the Keychain grant for the usage bar must be given again
+# (ad-hoc signature changes every build): Settings > Claude Code > Usage bar >
+# Refresh now > Always Allow.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+DEST="/Applications/Boring Notch.app"
+BUNDLE_ID="theboringteam.boringnotch"
+
+DMG="$(bash "$ROOT/tools/dev/package.sh" | tail -1)"
+[ -f "$DMG" ] || { echo "package.sh did not produce a DMG"; exit 1; }
+echo "package: $DMG"
+
+MNT="$(mktemp -d)"
+cleanup() { hdiutil detach "$MNT" >/dev/null 2>&1 || true; rmdir "$MNT" 2>/dev/null || true; }
+trap cleanup EXIT
+hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$DMG" >/dev/null
+SRC="$MNT/Boring Notch.app"
+[ -d "$SRC" ] || { echo "no Boring Notch.app in $DMG"; exit 1; }
+
+# Quit whichever copy is running (installed or a dev build share the bundle id).
+osascript -e "tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
+for _ in $(seq 1 20); do
+  pgrep -f "Boring Notch.app/Contents/MacOS/Boring Notch" >/dev/null || break
+  sleep 0.5
+done
+if pgrep -f "Boring Notch.app/Contents/MacOS/Boring Notch" >/dev/null; then
+  echo "Boring Notch is still running; quit it and run again"; exit 1
+fi
+
+# Copy next to the old app first, then swap, so a failed copy leaves the old one.
+rm -rf "$DEST.new"
+ditto "$SRC" "$DEST.new"
+rm -rf "$DEST"
+mv "$DEST.new" "$DEST"
+
+codesign --verify --deep --strict "$DEST"
+want="$(shasum -a 256 "$SRC/Contents/MacOS/Boring Notch" | cut -d' ' -f1)"
+got="$(shasum -a 256 "$DEST/Contents/MacOS/Boring Notch" | cut -d' ' -f1)"
+[ "$want" = "$got" ] || { echo "installed binary differs from the package"; exit 1; }
+
+open "$DEST"
+for _ in $(seq 1 20); do
+  pgrep -f "^$DEST/Contents/MacOS/Boring Notch" >/dev/null && break
+  sleep 0.5
+done
+pgrep -f "^$DEST/Contents/MacOS/Boring Notch" >/dev/null || { echo "installed app did not start"; exit 1; }
+
+echo "installed: $DEST (binary ${got:0:12}, signature OK, running)"
+case "$DMG" in *-dirty.dmg)
+  echo "note: built from uncommitted changes; after committing run SKIP_BUILD=1 tools/dev/package.sh for a clean-named DMG";;
+esac
+echo "next: Settings > Claude Code > Usage bar > Refresh now > Always Allow (Keychain grant for the new signature)"
