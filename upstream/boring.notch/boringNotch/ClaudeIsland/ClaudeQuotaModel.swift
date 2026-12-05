@@ -68,6 +68,8 @@ enum ClaudeQuotaSettings {
     static let paletteKey = "kxisland.quotaBarPalette"
     static let valueKey = "kxisland.quotaBarValue"
     static let refreshSecondsKey = "kxisland.quotaRefreshSeconds"
+    /// Read usage from the Claude account (Claude Code login in the Keychain).
+    static let useAccountKey = "kxisland.quotaUseAccount"
 
     static let refreshChoices = [15, 30, 60, 120, 300, 600]
     static let defaultRefreshSeconds = 60
@@ -90,6 +92,15 @@ enum ClaudeQuotaSettings {
     static var value: ClaudeQuotaValueChoice {
         UserDefaults.standard.string(forKey: valueKey).flatMap(ClaudeQuotaValueChoice.init(rawValue:)) ?? .used
     }
+
+    static var useAccount: Bool {
+        UserDefaults.standard.object(forKey: useAccountKey) as? Bool ?? true
+    }
+
+    /// The account endpoint is asked at most this often, whatever the interval.
+    static let minAccountInterval: TimeInterval = 60
+    /// Same for "Refresh now" clicks.
+    static let minManualAccountInterval: TimeInterval = 5
 
     static var refreshSeconds: Int {
         let value = UserDefaults.standard.integer(forKey: refreshSecondsKey)
@@ -133,10 +144,21 @@ final class ClaudeQuotaModel: ObservableObject {
     @Published private(set) var palette = ClaudeQuotaSettings.palette
     @Published private(set) var value = ClaudeQuotaSettings.value
     @Published private(set) var refreshSeconds = ClaudeQuotaSettings.refreshSeconds
+    @Published private(set) var useAccount = ClaudeQuotaSettings.useAccount
+    @Published private(set) var accountStatus: ClaudeQuotaAccountStatus = .idle
+    @Published private(set) var accountCheckedAt: Date?
+    /// Where `snapshot` came from: "account" or "status line".
+    @Published private(set) var snapshotSource: String?
     private(set) var lastReadAt: Date?
 
     private var timerTask: Task<Void, Never>?
-    private var loadTask: Task<Void, Never>?
+    private var loadsInFlight = 0
+    private var fileSnapshot: ClaudeUsageSnapshot?
+    private var accountSnapshot: ClaudeUsageSnapshot?
+    private var accountToken: ClaudeQuotaAccountToken?
+    private var lastAccountAttempt: Date?
+    private var accountBackoffUntil: Date?
+    private var accountBackoff: TimeInterval = 0
     private var observers: [NSObjectProtocol] = []
     private var isStarted = false
 
@@ -157,18 +179,19 @@ final class ClaudeQuotaModel: ObservableObject {
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { _ in
             MainActor.assumeIsolated {
-                ClaudeQuotaModel.shared.reloadNow(reason: "wake")
+                ClaudeQuotaModel.shared.reloadNow(reason: "wake", userInitiated: false)
             }
         })
 
         restartTimer()
     }
 
-    /// Reads the cache file now (settings "Refresh now" button, debug command).
-    func reloadNow(reason: String) {
+    /// Reads usage now. `userInitiated` (the "Refresh now" button) skips the
+    /// account rate limit and lets macOS ask for Keychain access.
+    func reloadNow(reason: String, userInitiated: Bool) {
         guard isEnabled else { return }
         ClaudeIslandModel.logger.info("quota: reload requested (\(reason, privacy: .public))")
-        load()
+        load(userInitiated: userInitiated)
     }
 
     private func settingsDidChange() {
@@ -181,6 +204,16 @@ final class ClaudeQuotaModel: ObservableObject {
         if palette != self.palette { self.palette = palette }
         let value = ClaudeQuotaSettings.value
         if value != self.value { self.value = value }
+        let useAccount = ClaudeQuotaSettings.useAccount
+        if useAccount != self.useAccount {
+            self.useAccount = useAccount
+            if !useAccount {
+                accountSnapshot = nil
+                accountToken = nil
+                accountStatus = .idle
+            }
+            load(userInitiated: false)
+        }
 
         if enabled != isEnabled || refresh != refreshSeconds {
             isEnabled = enabled
@@ -200,30 +233,125 @@ final class ClaudeQuotaModel: ObservableObject {
         ClaudeIslandModel.logger.info("quota: timer every \(interval, privacy: .public)s")
         timerTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
-                self?.load()
+                self?.load(userInitiated: false)
                 try? await Task.sleep(for: .seconds(interval))
             }
         }
     }
 
-    private func load() {
-        loadTask?.cancel()
-        loadTask = Task { @MainActor [weak self] in
-            let result: Result<ClaudeUsageSnapshot?, Error> = await Task.detached(priority: .utility) {
-                Result { try ClaudeUsageLoader.load() }
-            }.value
-            guard let self, !Task.isCancelled else { return }
+    private func load(userInitiated: Bool) {
+        // A background tick never overlaps a read that is still running (for
+        // example one waiting on a Keychain dialog).
+        guard userInitiated || loadsInFlight == 0 else { return }
+        loadsInFlight += 1
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.loadsInFlight -= 1 }
+            await self.readFile()
+            if self.shouldAskAccount(userInitiated: userInitiated) {
+                await self.readAccount(userInitiated: userInitiated)
+            }
             self.lastReadAt = Date()
-            switch result {
-            case let .success(snapshot):
-                let changed = snapshot != self.snapshot
-                if changed { self.snapshot = snapshot }
-                ClaudeIslandModel.logger.info("quota: read 5h=\(snapshot?.fiveHour?.usedPercentage ?? -1, privacy: .public) 7d=\(snapshot?.sevenDay?.usedPercentage ?? -1, privacy: .public) changed=\(changed, privacy: .public)")
-            case let .failure(error):
-                // Keep the last good value (the file may be mid-write).
-                ClaudeIslandModel.logger.info("quota: read failed \(error.localizedDescription, privacy: .public)")
+            self.publishNewest()
+        }
+    }
+
+    private func readFile() async {
+        let result: Result<ClaudeUsageSnapshot?, Error> = await Task.detached(priority: .utility) {
+            Result { try ClaudeUsageLoader.load() }
+        }.value
+        switch result {
+        case let .success(snapshot):
+            fileSnapshot = snapshot
+        case let .failure(error):
+            // Keep the last good value (the file may be mid-write).
+            ClaudeIslandModel.logger.info("quota: file read failed \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func shouldAskAccount(userInitiated: Bool) -> Bool {
+        guard useAccount else { return false }
+        let now = Date()
+        if userInitiated {
+            // Repeated clicks re-read the file but do not hammer the endpoint.
+            guard let last = lastAccountAttempt else { return true }
+            return now.timeIntervalSince(last) >= ClaudeQuotaSettings.minManualAccountInterval
+        }
+        if let until = accountBackoffUntil, now < until { return false }
+        if let last = lastAccountAttempt,
+           now.timeIntervalSince(last) < ClaudeQuotaSettings.minAccountInterval { return false }
+        return true
+    }
+
+    private func readAccount(userInitiated: Bool) async {
+        lastAccountAttempt = Date()
+        var usedCachedToken = false
+        var token: ClaudeQuotaAccountToken
+        if let cached = accountToken, cached.isUsable(at: Date()) {
+            token = cached
+            usedCachedToken = true
+        } else {
+            switch await Self.readToken(allowPrompt: userInitiated) {
+            case let .success(fresh): token = fresh
+            case let .failure(failure): return finishAccount(.failure(failure))
             }
         }
+
+        var result = await ClaudeQuotaAccountFetcher.fetchUsage(token: token)
+        if case .failure(.tokenExpired) = result, usedCachedToken {
+            // Claude Code may have renewed the login since we read it: read again once.
+            accountToken = nil
+            switch await Self.readToken(allowPrompt: userInitiated) {
+            case let .success(fresh):
+                token = fresh
+                result = await ClaudeQuotaAccountFetcher.fetchUsage(token: token)
+            case let .failure(failure):
+                return finishAccount(.failure(failure))
+            }
+        }
+        if case .success = result { accountToken = token }
+        finishAccount(result)
+    }
+
+    private static func readToken(allowPrompt: Bool) async -> Result<ClaudeQuotaAccountToken, ClaudeQuotaAccountFetcher.Failure> {
+        await Task.detached(priority: .utility) {
+            ClaudeQuotaAccountFetcher.readToken(allowPrompt: allowPrompt)
+        }.value
+    }
+
+    private func finishAccount(_ result: Result<ClaudeUsageSnapshot, ClaudeQuotaAccountFetcher.Failure>) {
+        accountCheckedAt = Date()
+        switch result {
+        case let .success(snapshot):
+            accountSnapshot = snapshot.isEmpty ? nil : snapshot
+            accountBackoff = 0
+            accountBackoffUntil = nil
+            if accountStatus != .ok { accountStatus = .ok }
+            ClaudeIslandModel.logger.info("quota: account 5h=\(snapshot.fiveHour?.usedPercentage ?? -1, privacy: .public) 7d=\(snapshot.sevenDay?.usedPercentage ?? -1, privacy: .public)")
+        case let .failure(failure):
+            if failure == .tokenExpired { accountToken = nil }
+            if failure == .rateLimited {
+                accountBackoff = min(max(accountBackoff * 2, 5 * 60), 30 * 60)
+                accountBackoffUntil = Date().addingTimeInterval(accountBackoff)
+            }
+            if accountStatus != failure.status { accountStatus = failure.status }
+            ClaudeIslandModel.logger.info("quota: account failed \(String(describing: failure), privacy: .public)")
+        }
+    }
+
+    /// Shows whichever source is newer: the account or the status line file.
+    private func publishNewest() {
+        let candidates: [(String, ClaudeUsageSnapshot)] = [
+            accountSnapshot.map { ("account", $0) },
+            fileSnapshot.map { ("status line", $0) },
+        ].compactMap { $0 }
+        let newest = candidates.max {
+            ($0.1.cachedAt ?? .distantPast) < ($1.1.cachedAt ?? .distantPast)
+        }
+        let changed = newest?.1 != snapshot
+        if changed { snapshot = newest?.1 }
+        if newest?.0 != snapshotSource { snapshotSource = newest?.0 }
+        ClaudeIslandModel.logger.info("quota: read source=\(newest?.0 ?? "none", privacy: .public) 5h=\(newest?.1.fiveHour?.usedPercentage ?? -1, privacy: .public) 7d=\(newest?.1.sevenDay?.usedPercentage ?? -1, privacy: .public) changed=\(changed, privacy: .public)")
     }
 
     // MARK: - Derived state
