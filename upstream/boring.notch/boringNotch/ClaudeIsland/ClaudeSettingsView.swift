@@ -23,6 +23,7 @@ struct ClaudeSettingsView: View {
     @AppStorage(ClaudeQuotaSettings.valueKey) private var quotaValue: ClaudeQuotaValueChoice = .used
     @AppStorage(ClaudeQuotaSettings.refreshSecondsKey) private var quotaRefreshSeconds = ClaudeQuotaSettings.defaultRefreshSeconds
     @AppStorage(ClaudeQuotaSettings.useAccountKey) private var quotaUseAccount = true
+    @AppStorage(ClaudeQuotaSettings.showWhenIdleKey) private var quotaShowWhenIdle = true
 
     var body: some View {
         Form {
@@ -53,7 +54,9 @@ struct ClaudeSettingsView: View {
             }
 
             Section {
-                Toggle("Show Claude usage next to music", isOn: $quotaEnabled)
+                Toggle("Show Claude usage in the closed notch", isOn: $quotaEnabled)
+                Toggle("Also show usage when the notch is idle", isOn: $quotaShowWhenIdle)
+                    .disabled(!quotaEnabled)
                 Picker("Window", selection: $quotaWindow) {
                     ForEach(ClaudeQuotaWindowChoice.allCases) { choice in
                         Text(choice.title).tag(choice)

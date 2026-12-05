@@ -127,6 +127,15 @@
 - 设置：新开关 "Read usage from your Claude account"（键 `kxisland.quotaUseAccount`，默认开），"Account" 行显示状态（Connected · checked N min ago / Needs Keychain access… / Login expired… 等），"Current" 行带来源。`quota:set` 也接受这个键。日志：`quota: account 5h=… 7d=…`、`quota: account failed <原因>`、`quota: read source=…`。
 - 验证（Debug 版）：探测脚本请求成功（HTTP 200，token 剩 7.9 小时，scope 含 `user:profile`）；用户授权后 `source=account 5h=24 7d=38`，比 statusLine 文件（18/37）新；后台定时器用缓存的 token 静默请求成功；截图显示正确（用户选了"剩余"，所以显示 75% / 62%）。安装版启动时是 `needsKeychainAccess`，需要用户在安装版里点一次 Refresh 授权。
 
+### 空闲 / Claude 运行时也显示额度（2026-12-05 晚）
+
+- 以前额度表只在 `MusicLiveActivity` 里，不放歌就看不到。现在：
+  - Claude 运行中或等你处理（`ClaudeLiveActivity`）时，左右两个额度表插在 Claude 图标和指示点旁边，布局和音乐一样（不受新开关控制，只受总开关控制）。
+  - 刘海空闲（没音乐、没 Claude 指示）时显示 `ClaudeQuotaIdleActivity`：只有两个额度表；开了"不是人类的脸"就保留脸。优先级在 Claude 运行中之后、空闲脸之前。
+- 新设置"Also show usage when the notch is idle / 刘海空闲时也显示用量"，键 `kxisland.quotaShowWhenIdle`（默认开），`quota:set` 也接受。总开关文字改成"Show Claude usage in the closed notch / 在收起的刘海中显示 Claude 用量"。
+- 新的共用视图 `ClaudeQuotaGaugeSlot`、`ClaudeQuotaMirrorSpacer`、`ClaudeQuotaIdleMetrics`（在 `ClaudeLiveActivity.swift`）。`ContentView` 小改：`showsIdleQuota`、两个 Claude 分支和空闲分支的 `computedChinWidth`、`showWhenIdle` 的动画。
+- 验证（Debug 版截图）：Claude 运行 + 没音乐 → 星标 / 5H / 摄像头 / 7D / 指示点，居中；空闲（临时关 Claude 指示并重启 app）开关开 → 两个额度表居中，开关关 → 原来的空刘海；开脸 → 额度表 + 脸，居中；设置页中文正确。注意外部 `wr` 写的偏好正在运行的 app 读不到，要重启。**没测**：Claude 等你处理 + 额度表的截图、音乐播放时的回归截图、动画过渡、安装版。
+
 ## 界面语言（2026-12-05）
 
 计划见 `docs/localization-plan.md`。

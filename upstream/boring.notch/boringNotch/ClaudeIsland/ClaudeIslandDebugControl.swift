@@ -198,7 +198,8 @@ enum ClaudeIslandDebugControl {
     private static func setQuotaPreference(_ assignment: String) {
         let allowed = [ClaudeQuotaSettings.enabledKey, ClaudeQuotaSettings.windowKey,
                        ClaudeQuotaSettings.paletteKey, ClaudeQuotaSettings.refreshSecondsKey,
-                       ClaudeQuotaSettings.valueKey, ClaudeQuotaSettings.useAccountKey]
+                       ClaudeQuotaSettings.valueKey, ClaudeQuotaSettings.useAccountKey,
+                       ClaudeQuotaSettings.showWhenIdleKey]
         let parts = assignment.split(separator: "=", maxSplits: 1).map(String.init)
         guard let key = parts.first, allowed.contains(key) else {
             ClaudeIslandModel.logger.notice("debug quota:set refused \(assignment, privacy: .public)")

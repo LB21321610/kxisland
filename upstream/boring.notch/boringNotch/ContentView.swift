@@ -69,6 +69,9 @@ struct ContentView: View {
             chinWidth = 640
         } else if showsClaudeActivity(attention: true) {
             chinWidth += (2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20)
+            if quotaModel.isGaugeVisible {
+                chinWidth += 2 * ClaudeQuotaGaugeMetrics.slotWidth
+            }
         } else if (!coordinator.expandingView.show || coordinator.expandingView.type == .music)
             && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle)
             && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed
@@ -79,6 +82,14 @@ struct ContentView: View {
             }
         } else if showsClaudeActivity(attention: false) {
             chinWidth += (2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20)
+            if quotaModel.isGaugeVisible {
+                chinWidth += 2 * ClaudeQuotaGaugeMetrics.slotWidth
+            }
+        } else if showsIdleQuota {
+            chinWidth += ClaudeQuotaIdleMetrics.extraWidth(
+                side: max(0, vm.effectiveClosedNotchHeight - 12),
+                showsFace: Defaults[.showNotHumanFace]
+            )
         } else if !coordinator.expandingView.show && vm.notchState == .closed
             && (!musicManager.isPlaying && musicManager.isPlayerIdle) && Defaults[.showNotHumanFace]
             && !vm.hideOnClosed
@@ -99,6 +110,14 @@ struct ContentView: View {
         case .attention: return attention
         case .running: return !attention
         }
+    }
+
+    /// kxisland: nothing else in the closed notch (no music, no Claude
+    /// indicator), so show the usage gauges on their own if that is turned on.
+    /// Checked after the music and Claude branches.
+    private var showsIdleQuota: Bool {
+        vm.notchState == .closed && !vm.hideOnClosed && !coordinator.expandingView.show
+            && quotaModel.isIdleGaugeVisible
     }
 
     var body: some View {
@@ -148,6 +167,7 @@ struct ContentView: View {
                             .animation(vm.notchState == .open ? openAnimation : closeAnimation, value: vm.notchState)
                             .animation(.smooth, value: gestureProgress)
                             .animation(animationSpring, value: quotaModel.isGaugeVisible)
+                            .animation(animationSpring, value: quotaModel.showWhenIdle)
                     }
                     .contentShape(Rectangle())
                     .onHover { hovering in
@@ -317,6 +337,9 @@ struct ContentView: View {
                               .frame(alignment: .center)
                       } else if showsClaudeActivity(attention: false), let mode = claudeModel.closedActivityMode {
                           ClaudeLiveActivity(mode: mode)
+                              .transition(.opacity)
+                      } else if showsIdleQuota {
+                          ClaudeQuotaIdleActivity(showsFace: showNotHumanFace)
                               .transition(.opacity)
                       } else if !coordinator.expandingView.show && vm.notchState == .closed && (!musicManager.isPlaying && musicManager.isPlayerIdle) && Defaults[.showNotHumanFace] && !vm.hideOnClosed  {
                           BoringFaceAnimation()
