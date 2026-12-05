@@ -5,6 +5,7 @@
 //  kxisland: "Claude Code" pane in Settings.
 //
 
+import OpenIslandCore
 import SwiftUI
 
 struct ClaudeSettingsView: View {
@@ -15,6 +16,12 @@ struct ClaudeSettingsView: View {
     @AppStorage(ClaudePopoutSettings.requestsEnabledKey) private var popoutRequests = true
     @AppStorage(ClaudePopoutSettings.completionEnabledKey) private var popoutCompletion = true
     @AppStorage(ClaudePopoutSettings.completionSecondsKey) private var completionSeconds = 5
+    @ObservedObject private var quota = ClaudeQuotaModel.shared
+    @AppStorage(ClaudeQuotaSettings.enabledKey) private var quotaEnabled = true
+    @AppStorage(ClaudeQuotaSettings.windowKey) private var quotaWindow: ClaudeQuotaWindowChoice = .both
+    @AppStorage(ClaudeQuotaSettings.paletteKey) private var quotaPalette: ClaudeQuotaPaletteChoice = .neon
+    @AppStorage(ClaudeQuotaSettings.valueKey) private var quotaValue: ClaudeQuotaValueChoice = .used
+    @AppStorage(ClaudeQuotaSettings.refreshSecondsKey) private var quotaRefreshSeconds = ClaudeQuotaSettings.defaultRefreshSeconds
 
     var body: some View {
         Form {
@@ -42,6 +49,56 @@ struct ClaudeSettingsView: View {
                     .disabled(!popoutCompletion)
             } header: {
                 Text("Notch")
+            }
+
+            Section {
+                Toggle("Show Claude usage next to music", isOn: $quotaEnabled)
+                Picker("Window", selection: $quotaWindow) {
+                    ForEach(ClaudeQuotaWindowChoice.allCases) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                }
+                .disabled(!quotaEnabled)
+                Picker("Show", selection: $quotaValue) {
+                    ForEach(ClaudeQuotaValueChoice.allCases) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .disabled(!quotaEnabled)
+                Picker("Colours", selection: $quotaPalette) {
+                    ForEach(ClaudeQuotaPaletteChoice.allCases) { choice in
+                        HStack(spacing: 6) {
+                            Text(choice.title)
+                            ClaudeQuotaPaletteSwatch(palette: ClaudeQuotaPalette.of(choice))
+                        }
+                        .tag(choice)
+                    }
+                }
+                .pickerStyle(.radioGroup)
+                .disabled(!quotaEnabled)
+                Picker("Refresh every", selection: $quotaRefreshSeconds) {
+                    ForEach(ClaudeQuotaSettings.refreshChoices, id: \.self) { seconds in
+                        Text(Self.refreshTitle(seconds)).tag(seconds)
+                    }
+                }
+                .disabled(!quotaEnabled)
+                LabeledContent("Current") {
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        Text(Self.quotaSummary(quota.snapshot, remaining: quotaValue == .remaining, now: context.date))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Button("Refresh now") {
+                    quota.reloadNow(reason: "settings button")
+                }
+                .disabled(!quotaEnabled)
+            } header: {
+                Text("Usage bar")
+            } footer: {
+                Text("The numbers come from the Claude Code status line and only change when Claude Code replies. The refresh interval sets how often the notch reads them.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section {
@@ -99,5 +156,50 @@ struct ClaudeSettingsView: View {
         } message: {
             Text("This edits ~/.claude/settings.json after saving a backup.")
         }
+    }
+
+    private static func refreshTitle(_ seconds: Int) -> String {
+        seconds < 60 ? "\(seconds) s" : "\(seconds / 60) min"
+    }
+
+    private static func quotaSummary(_ snapshot: OpenIslandCore.ClaudeUsageSnapshot?, remaining: Bool, now: Date) -> String {
+        guard let snapshot, !snapshot.isEmpty else { return "No data yet" }
+        func shown(_ window: OpenIslandCore.ClaudeUsageWindow) -> String {
+            remaining
+                ? "\(max(0, 100 - window.roundedUsedPercentage))% left"
+                : "\(window.roundedUsedPercentage)%"
+        }
+        var parts: [String] = []
+        if let five = snapshot.fiveHour { parts.append("5h \(shown(five))") }
+        if let seven = snapshot.sevenDay { parts.append("7d \(shown(seven))") }
+        if let cachedAt = snapshot.cachedAt {
+            let minutes = max(0, Int(now.timeIntervalSince(cachedAt) / 60))
+            switch minutes {
+            case 0: parts.append("updated just now")
+            case ..<60: parts.append("updated \(minutes) min ago")
+            case ..<(24 * 60): parts.append("updated \(minutes / 60) h ago")
+            default: parts.append("updated \(minutes / (24 * 60)) d ago")
+            }
+        }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// Four dots showing a palette's tier colours.
+private struct ClaudeQuotaPaletteSwatch: View {
+    let palette: ClaudeQuotaPalette
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(0..<4, id: \.self) { index in
+                Circle()
+                    .fill(LinearGradient(
+                        colors: [palette.dark[index].color, palette.bright[index].color],
+                        startPoint: .bottomLeading, endPoint: .topTrailing
+                    ))
+                    .frame(width: 8, height: 8)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

@@ -9,7 +9,9 @@
 //
 //  Trigger (Swift / ObjC): post the distributed notification
 //  "kxisland.debug.resolve" with object = "approve" | "deny" | "answer:<text>",
-//  plus "later" (snooze the popout card) and "popstate" (log popout state).
+//  plus "later" (snooze the popout card), "popstate" (log popout state) and
+//  "quota:reload" (read the Claude usage cache file now) and
+//  "quota:set:<key>=<value>" (write a usage-bar setting in-process).
 //
 
 #if DEBUG
@@ -68,6 +70,14 @@ enum ClaudeIslandDebugControl {
             dumpWindows()
             return
         }
+        if command == "quota:reload" {
+            ClaudeQuotaModel.shared.reloadNow(reason: "debug command")
+            return
+        }
+        if command.hasPrefix("quota:set:") {
+            setQuotaPreference(String(command.dropFirst("quota:set:".count)))
+            return
+        }
         if command == "sessions" {
             dumpSessions()
             return
@@ -98,6 +108,31 @@ enum ClaudeIslandDebugControl {
             try? rep.representation(using: .png, properties: [:])?.write(to: url)
             ClaudeIslandModel.logger.notice("snapshot \(url.path, privacy: .public) frame=\(NSStringFromRect(window.frame), privacy: .public) level=\(window.level.rawValue, privacy: .public)")
         }
+    }
+
+    /// `quota:set:<key>=<value>` writes one usage-bar setting in-process, the same
+    /// way the Settings window does. Value "true"/"false", a number, or a string;
+    /// no value removes the key.
+    private static func setQuotaPreference(_ assignment: String) {
+        let allowed = [ClaudeQuotaSettings.enabledKey, ClaudeQuotaSettings.windowKey,
+                       ClaudeQuotaSettings.paletteKey, ClaudeQuotaSettings.refreshSecondsKey,
+                       ClaudeQuotaSettings.valueKey]
+        let parts = assignment.split(separator: "=", maxSplits: 1).map(String.init)
+        guard let key = parts.first, allowed.contains(key) else {
+            ClaudeIslandModel.logger.notice("debug quota:set refused \(assignment, privacy: .public)")
+            return
+        }
+        let defaults = UserDefaults.standard
+        if parts.count < 2 || parts[1].isEmpty {
+            defaults.removeObject(forKey: key)
+        } else if parts[1] == "true" || parts[1] == "false" {
+            defaults.set(parts[1] == "true", forKey: key)
+        } else if let number = Int(parts[1]) {
+            defaults.set(number, forKey: key)
+        } else {
+            defaults.set(parts[1], forKey: key)
+        }
+        ClaudeIslandModel.logger.notice("debug quota:set \(assignment, privacy: .public)")
     }
 
     private static func dumpSessions() {

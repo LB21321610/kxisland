@@ -24,6 +24,7 @@ struct ContentView: View {
     @ObservedObject var brightnessManager = BrightnessManager.shared
     @ObservedObject var volumeManager = VolumeManager.shared
     @ObservedObject var claudeModel = ClaudeIslandModel.shared
+    @ObservedObject var quotaModel = ClaudeQuotaModel.shared
     @State private var hoverTask: Task<Void, Never>?
     @State private var isHovering: Bool = false
     @State private var anyDropDebounceTask: Task<Void, Never>?
@@ -73,6 +74,9 @@ struct ContentView: View {
             && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed
         {
             chinWidth += (2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20)
+            if quotaModel.isGaugeVisible {
+                chinWidth += 2 * ClaudeQuotaGaugeMetrics.slotWidth
+            }
         } else if showsClaudeActivity(attention: false) {
             chinWidth += (2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20)
         } else if !coordinator.expandingView.show && vm.notchState == .closed
@@ -143,6 +147,7 @@ struct ContentView: View {
                         return view
                             .animation(vm.notchState == .open ? openAnimation : closeAnimation, value: vm.notchState)
                             .animation(.smooth, value: gestureProgress)
+                            .animation(animationSpring, value: quotaModel.isGaugeVisible)
                     }
                     .contentShape(Rectangle())
                     .onHover { hovering in
@@ -413,6 +418,13 @@ struct ContentView: View {
     @ViewBuilder
     func MusicLiveActivity() -> some View {
         HStack {
+            // kxisland: in one-gauge modes, mirror the gauge on the right with
+            // empty space so the camera gap stays centred under the notch.
+            if quotaModel.isGaugeVisible && quotaModel.readings.left == nil {
+                Color.clear
+                    .frame(width: ClaudeQuotaGaugeMetrics.width, height: 1)
+            }
+
             Image(nsImage: musicManager.albumArt)
                 .resizable()
                 .clipped()
@@ -425,6 +437,20 @@ struct ContentView: View {
                     width: max(0, vm.effectiveClosedNotchHeight - 12),
                     height: max(0, vm.effectiveClosedNotchHeight - 12)
                 )
+
+            // kxisland: "both" mode, 5-hour gauge left of the camera.
+            if let left = quotaModel.readings.left {
+                ClaudeQuotaGauge(
+                    reading: left,
+                    cachedAt: quotaModel.snapshot?.cachedAt,
+                    palette: quotaModel.palette,
+                    showsRemaining: quotaModel.value == .remaining
+                )
+                .transition(
+                    .opacity.combined(with: .scale(scale: 0.9, anchor: .trailing))
+                        .animation(.easeInOut(duration: 0.35))
+                )
+            }
 
             Rectangle()
                 .fill(.black)
@@ -472,6 +498,19 @@ struct ContentView: View {
                         : vm.closedNotchSize.width
                             + -cornerRadiusInsets.closed.top
                 )
+
+            if let reading = quotaModel.readings.right {
+                ClaudeQuotaGauge(
+                    reading: reading,
+                    cachedAt: quotaModel.snapshot?.cachedAt,
+                    palette: quotaModel.palette,
+                    showsRemaining: quotaModel.value == .remaining
+                )
+                .transition(
+                    .opacity.combined(with: .scale(scale: 0.9, anchor: .leading))
+                        .animation(.easeInOut(duration: 0.35))
+                )
+            }
 
             HStack {
                 if useMusicVisualizer {
