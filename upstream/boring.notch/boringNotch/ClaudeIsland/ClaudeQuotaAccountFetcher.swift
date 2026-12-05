@@ -1,0 +1,191 @@
+//
+//  ClaudeQuotaAccountFetcher.swift
+//  boringNotch
+//
+//  kxisland: reads Claude plan usage straight from the account, the same data
+//  Claude Code's /usage and claude.ai's usage page show, so the gauge works
+//  without a terminal session.
+//
+//  Uses Claude Code's own login (Keychain item "Claude Code-credentials") and
+//  the undocumented endpoint GET https://api.anthropic.com/api/oauth/usage.
+//  The token is only sent to api.anthropic.com, never logged or stored, and
+//  never refreshed here: Claude Code refreshes it the next time it runs.
+//
+
+import Foundation
+import OpenIslandCore
+import Security
+
+/// What happened on the last attempt to read usage from the account.
+enum ClaudeQuotaAccountStatus: Equatable {
+    case idle
+    case ok
+    /// macOS needs the user to allow Keychain access (only asked on "Refresh now").
+    case needsKeychainAccess
+    /// No Claude Code login in the Keychain.
+    case notLoggedIn
+    /// Token expired or rejected; Claude Code renews it the next time it runs.
+    case tokenExpired
+    case rateLimited
+    case failed(String)
+
+    var summary: String {
+        switch self {
+        case .idle: return "Not checked yet"
+        case .ok: return "Connected"
+        case .needsKeychainAccess: return "Needs Keychain access: click Refresh now and allow"
+        case .notLoggedIn: return "No Claude Code login found"
+        case .tokenExpired: return "Login expired: open Claude Code once to renew it"
+        case .rateLimited: return "Rate limited, will retry later"
+        case let .failed(reason): return "Failed: \(reason)"
+        }
+    }
+}
+
+struct ClaudeQuotaAccountToken: Sendable {
+    let accessToken: String
+    let expiresAt: Date?
+
+    func isUsable(at now: Date) -> Bool {
+        guard let expiresAt else { return true }
+        return expiresAt.timeIntervalSince(now) > 60
+    }
+}
+
+enum ClaudeQuotaAccountFetcher {
+    static let keychainService = "Claude Code-credentials"
+    static let usageURL = URL(string: "https://api.anthropic.com/api/oauth/usage")!
+
+    enum Failure: Error, Equatable {
+        case needsKeychainAccess
+        case notLoggedIn
+        case tokenExpired
+        case rateLimited
+        case other(String)
+
+        var status: ClaudeQuotaAccountStatus {
+            switch self {
+            case .needsKeychainAccess: return .needsKeychainAccess
+            case .notLoggedIn: return .notLoggedIn
+            case .tokenExpired: return .tokenExpired
+            case .rateLimited: return .rateLimited
+            case let .other(reason): return .failed(reason)
+            }
+        }
+    }
+
+    // MARK: Keychain
+
+    /// Reads Claude Code's OAuth token. With `allowPrompt == false` macOS is not
+    /// allowed to show its "allow access" dialog; the read fails instead.
+    static func readToken(allowPrompt: Bool) -> Result<ClaudeQuotaAccountToken, Failure> {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        let status: OSStatus = withKeychainInteraction(allowed: allowPrompt) {
+            SecItemCopyMatching(query as CFDictionary, &item)
+        }
+        switch status {
+        case errSecSuccess:
+            break
+        case errSecItemNotFound:
+            return .failure(.notLoggedIn)
+        case errSecInteractionNotAllowed, errSecAuthFailed, errSecUserCanceled:
+            return .failure(.needsKeychainAccess)
+        default:
+            return .failure(.other("Keychain error \(status)"))
+        }
+
+        guard let data = item as? Data,
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let oauth = object["claudeAiOauth"] as? [String: Any],
+              let token = oauth["accessToken"] as? String, !token.isEmpty else {
+            return .failure(.notLoggedIn)
+        }
+        let expiresAt = (oauth["expiresAt"] as? NSNumber).map {
+            Date(timeIntervalSince1970: $0.doubleValue / 1000)
+        }
+        let result = ClaudeQuotaAccountToken(accessToken: token, expiresAt: expiresAt)
+        guard result.isUsable(at: Date()) else { return .failure(.tokenExpired) }
+        return .success(result)
+    }
+
+    /// The login keychain's ACL dialogs ignore kSecUseAuthenticationUI, so the
+    /// (deprecated, still working) process-wide switch is used for silent reads.
+    private static let interactionLock = NSLock()
+
+    private static func withKeychainInteraction(allowed: Bool, _ body: () -> OSStatus) -> OSStatus {
+        interactionLock.lock()
+        defer { interactionLock.unlock() }
+        guard !allowed else { return body() }
+        SecKeychainSetUserInteractionAllowed(false)
+        defer { SecKeychainSetUserInteractionAllowed(true) }
+        return body()
+    }
+
+    // MARK: Request
+
+    static func fetchUsage(token: ClaudeQuotaAccountToken) async -> Result<ClaudeUsageSnapshot, Failure> {
+        var request = URLRequest(url: usageURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        request.setValue("Bearer \(token.accessToken)", forHTTPHeaderField: "Authorization")
+        request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("kxisland", forHTTPHeaderField: "User-Agent")
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch {
+            return .failure(.other(error.localizedDescription))
+        }
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        switch code {
+        case 200:
+            break
+        case 401, 403:
+            return .failure(.tokenExpired)
+        case 429:
+            return .failure(.rateLimited)
+        default:
+            return .failure(.other("HTTP \(code)"))
+        }
+        guard let snapshot = parse(data, fetchedAt: Date()) else {
+            return .failure(.other("Unexpected response"))
+        }
+        return .success(snapshot)
+    }
+
+    /// `five_hour` / `seven_day` with `utilization` (0–100) and ISO `resets_at`.
+    static func parse(_ data: Data, fetchedAt: Date) -> ClaudeUsageSnapshot? {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        func window(_ key: String) -> ClaudeUsageWindow? {
+            guard let window = object[key] as? [String: Any],
+                  let value = (window["utilization"] as? NSNumber)?.doubleValue else { return nil }
+            return ClaudeUsageWindow(usedPercentage: value, resetsAt: date(window["resets_at"]))
+        }
+        return ClaudeUsageSnapshot(
+            fiveHour: window("five_hour"),
+            sevenDay: window("seven_day") ?? window("seven_day_oauth_apps"),
+            cachedAt: fetchedAt
+        )
+    }
+
+    /// ISO 8601 with up to microsecond fractions ("2026-12-06T03:20:00.711968+00:00").
+    private static func date(_ value: Any?) -> Date? {
+        if let number = value as? NSNumber { return Date(timeIntervalSince1970: number.doubleValue) }
+        guard var text = value as? String else { return nil }
+        // ISO8601DateFormatter only takes up to 3 fraction digits: drop the fraction.
+        if let dot = text.firstIndex(of: "."),
+           let end = text[dot...].firstIndex(where: { $0 == "+" || $0 == "-" || $0 == "Z" }) {
+            text.removeSubrange(dot..<end)
+        }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.date(from: text)
+    }
+}

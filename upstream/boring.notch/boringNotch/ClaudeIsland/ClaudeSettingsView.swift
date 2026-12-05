@@ -22,6 +22,7 @@ struct ClaudeSettingsView: View {
     @AppStorage(ClaudeQuotaSettings.paletteKey) private var quotaPalette: ClaudeQuotaPaletteChoice = .neon
     @AppStorage(ClaudeQuotaSettings.valueKey) private var quotaValue: ClaudeQuotaValueChoice = .used
     @AppStorage(ClaudeQuotaSettings.refreshSecondsKey) private var quotaRefreshSeconds = ClaudeQuotaSettings.defaultRefreshSeconds
+    @AppStorage(ClaudeQuotaSettings.useAccountKey) private var quotaUseAccount = true
 
     var body: some View {
         Form {
@@ -83,20 +84,30 @@ struct ClaudeSettingsView: View {
                     }
                 }
                 .disabled(!quotaEnabled)
+                Toggle("Read usage from your Claude account", isOn: $quotaUseAccount)
+                    .disabled(!quotaEnabled)
+                if quotaUseAccount {
+                    LabeledContent("Account") {
+                        TimelineView(.periodic(from: .now, by: 30)) { context in
+                            Text(Self.accountSummary(quota.accountStatus, checkedAt: quota.accountCheckedAt, now: context.date))
+                                .foregroundStyle(quota.accountStatus == .ok ? Color.green : Color.secondary)
+                        }
+                    }
+                }
                 LabeledContent("Current") {
                     TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text(Self.quotaSummary(quota.snapshot, remaining: quotaValue == .remaining, now: context.date))
+                        Text(Self.quotaSummary(quota.snapshot, source: quota.snapshotSource, remaining: quotaValue == .remaining, now: context.date))
                             .foregroundStyle(.secondary)
                     }
                 }
                 Button("Refresh now") {
-                    quota.reloadNow(reason: "settings button")
+                    quota.reloadNow(reason: "settings button", userInitiated: true)
                 }
                 .disabled(!quotaEnabled)
             } header: {
                 Text("Usage bar")
             } footer: {
-                Text("The numbers come from the Claude Code status line and only change when Claude Code replies. The refresh interval sets how often the notch reads them.")
+                Text("With account reading on, the notch asks Anthropic for your plan usage (the same numbers as /usage in Claude Code) using Claude Code's login in your Keychain, at most once a minute. The first time, click Refresh now and allow Keychain access. The Claude Code status line is used too; whichever is newer wins.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -162,7 +173,22 @@ struct ClaudeSettingsView: View {
         seconds < 60 ? "\(seconds) s" : "\(seconds / 60) min"
     }
 
-    private static func quotaSummary(_ snapshot: OpenIslandCore.ClaudeUsageSnapshot?, remaining: Bool, now: Date) -> String {
+    private static func accountSummary(_ status: ClaudeQuotaAccountStatus, checkedAt: Date?, now: Date) -> String {
+        guard status == .ok, let checkedAt else { return status.summary }
+        return "Connected · checked \(relative(checkedAt, now: now))"
+    }
+
+    private static func relative(_ date: Date, now: Date) -> String {
+        let minutes = max(0, Int(now.timeIntervalSince(date) / 60))
+        switch minutes {
+        case 0: return "just now"
+        case ..<60: return "\(minutes) min ago"
+        case ..<(24 * 60): return "\(minutes / 60) h ago"
+        default: return "\(minutes / (24 * 60)) d ago"
+        }
+    }
+
+    private static func quotaSummary(_ snapshot: OpenIslandCore.ClaudeUsageSnapshot?, source: String?, remaining: Bool, now: Date) -> String {
         guard let snapshot, !snapshot.isEmpty else { return "No data yet" }
         func shown(_ window: OpenIslandCore.ClaudeUsageWindow) -> String {
             remaining
@@ -173,14 +199,9 @@ struct ClaudeSettingsView: View {
         if let five = snapshot.fiveHour { parts.append("5h \(shown(five))") }
         if let seven = snapshot.sevenDay { parts.append("7d \(shown(seven))") }
         if let cachedAt = snapshot.cachedAt {
-            let minutes = max(0, Int(now.timeIntervalSince(cachedAt) / 60))
-            switch minutes {
-            case 0: parts.append("updated just now")
-            case ..<60: parts.append("updated \(minutes) min ago")
-            case ..<(24 * 60): parts.append("updated \(minutes / 60) h ago")
-            default: parts.append("updated \(minutes / (24 * 60)) d ago")
-            }
+            parts.append("updated \(relative(cachedAt, now: now))")
         }
+        if let source { parts.append("from \(source)") }
         return parts.joined(separator: " · ")
     }
 }

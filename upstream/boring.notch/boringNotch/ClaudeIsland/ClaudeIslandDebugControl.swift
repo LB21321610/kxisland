@@ -71,7 +71,7 @@ enum ClaudeIslandDebugControl {
             return
         }
         if command == "quota:reload" {
-            ClaudeQuotaModel.shared.reloadNow(reason: "debug command")
+            ClaudeQuotaModel.shared.reloadNow(reason: "debug command", userInitiated: false)
             return
         }
         if command.hasPrefix("quota:set:") {
@@ -116,7 +116,7 @@ enum ClaudeIslandDebugControl {
     private static func setQuotaPreference(_ assignment: String) {
         let allowed = [ClaudeQuotaSettings.enabledKey, ClaudeQuotaSettings.windowKey,
                        ClaudeQuotaSettings.paletteKey, ClaudeQuotaSettings.refreshSecondsKey,
-                       ClaudeQuotaSettings.valueKey]
+                       ClaudeQuotaSettings.valueKey, ClaudeQuotaSettings.useAccountKey]
         let parts = assignment.split(separator: "=", maxSplits: 1).map(String.init)
         guard let key = parts.first, allowed.contains(key) else {
             ClaudeIslandModel.logger.notice("debug quota:set refused \(assignment, privacy: .public)")

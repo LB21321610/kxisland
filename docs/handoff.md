@@ -13,7 +13,7 @@
 | 3 收起状态指示 | 完成，已合并 `main`（音量 HUD 未测，需用户按键） | merge `6deec65d` |
 | 4 自动弹出卡片 | 完成，已合并 `main`。真实 Claude（桌面 app，default 权限模式）验收通过：允许/拒绝/问题/完成卡片、鼠标移进移出卡片不关；多屏未测 | merge `716d0fe2` |
 | 5 启动恢复与稳定性 | 完成，已合并 `main`。启动恢复、hooks fail open（模拟 + 真实 Claude）、Core 测试通过；见"阶段 5 验证记录" | merge `9394f138` |
-| Claude 额度条（`docs/claude-quota-bar-plan.md`） | 代码完成，Debug 版已验证（含真实数据），**未提交**、未打包安装。桌面 app 不写数据，见"额度条"一节 | - |
+| Claude 额度条（`docs/claude-quota-bar-plan.md`） | 完成，已装进安装版。基础部分在 `50c20135`；从账号读额度见"额度条"一节 | `50c20135` |
 
 阶段 1–5 都已完成，并已打包安装到 `/Applications/Boring Notch.app`（见"安装版"）。用户决定**暂不做阶段 6**，两个官方 app 已移到废纸篓（2026-12-04）。下一步见"下一步"。
 
@@ -28,7 +28,7 @@
 
 ## 安装版（2026-12-05 更新）
 
-- 用户日常用的是 `/Applications/Boring Notch.app`：Release 构建，ad-hoc 签名，**关闭 hardened runtime**。2026-12-05 17:40 换成了带额度条的版本，源码就是"额度条"那次提交（打包时代码还没提交，先打成 `-dirty`，提交后用 `SKIP_BUILD=1` 重新打包同一个构建，DMG 名字里的 commit 就是那次提交）。安装包在 `build/dist/`（`build/` 不进 git）；上一版（阶段 1–5，commit `69931b89`）是 `kxisland-2.7.3-69931b89.dmg`，要回退就从它复制。
+- 用户日常用的是 `/Applications/Boring Notch.app`：Release 构建，ad-hoc 签名，**关闭 hardened runtime**。2026-12-05 17:51 换成了带额度条（含从账号读额度）的版本，源码就是"Read Claude quota from the account"那次提交（打包时代码还没提交，先打成 `-dirty`，提交后用 `SKIP_BUILD=1` 重新打包同一个构建，DMG 名字里的 commit 就是那次提交）。安装包在 `build/dist/`（`build/` 不进 git）；上一版（阶段 1–5，commit `69931b89`）是 `kxisland-2.7.3-69931b89.dmg`，要回退就从它复制。
 - 额度条安装版验证：Release 二进制里有 `kxisland.quotaBar*` 键、没有调试命令；签名校验通过；启动后日志 `quota: timer every 60s`、`quota: read 5h=13 7d=36 changed=true`，bridge 正常监听，实时 hook 事件到达。Release 版不能截图，刘海画面要用户自己看。
 - 重新打包：`bash tools/dev/package.sh`（编 Release → 检查 Helpers/OpenIslandHooks、签名、hardened runtime 已关 → `build/dist/kxisland-<版本>-<commit>.dmg`）。`SKIP_BUILD=1` 复用上次构建。更新安装版：退出 app → 从 DMG 把 `Boring Notch.app` 复制到 `/Applications` 覆盖 → `open "/Applications/Boring Notch.app"`（按路径打开最稳妥；官方版已删，用 bundle id 现在也只会找到它，但开发版 `build/DerivedData/...` 也是同一个 bundle id）。
 - **为什么关 hardened runtime**：开着时 ad-hoc 签名的主程序加载内置的 `MediaRemoteAdapter.framework` 会被 Library Validation 拒绝（"different Team IDs"），app 一启动就退出。Debug 构建本来就没开 runtime，所以开发版没这个问题。只有苹果公证才需要 hardened runtime。
@@ -105,6 +105,16 @@
 - **端到端验证（17:38）**：终端 `claude` 回复后 statusLine 写出 `/tmp/open-island-rl.json`（five_hour 13%、seven_day 36%），`post quota:reload` 后读到 `5h=13 7d=36 changed=true`，截图里左 5H 13%、右 7D 36%。没发 reload 时，按默认 60 秒间隔也会读到。
 - 注意：第一次回复时终端上弹着 Autocompact 设置对话框，那次没写文件；关掉对话框后再回复一次就写了。可能是对话框挡住状态栏时 statusLine 不运行（没深究）。
 
+### 从 Claude 账号读额度（2026-12-05 晚，用户要求"像 CodexBar 那样不用终端"）
+
+- 新文件 `ClaudeIsland/ClaudeQuotaAccountFetcher.swift`：读钥匙串 `Claude Code-credentials` 里的 `claudeAiOauth.accessToken`，请求**未公开接口** `GET https://api.anthropic.com/api/oauth/usage`（头 `Authorization: Bearer …`、`anthropic-beta: oauth-2025-04-20`）。返回 `five_hour` / `seven_day` 的 `utilization`（0–100）和 ISO 时间 `resets_at`（带 6 位小数秒，解析前去掉小数）。和 `/usage`、claude.ai 用量页同一份数据，桌面 app 的用量也算在内。做法参考 CodexBar 的文档。用户同意了推翻原计划"不调用未公开 API"那一条。
+- token 只发给 api.anthropic.com，不写日志、不落盘、**从不自己刷新**（Claude Code 下次运行时会刷新）。缓存在内存里，过期（提前 60 秒）或收到 401/403 时重新读钥匙串，并重试一次。
+- **钥匙串弹窗**：后台读取用 `SecKeychainSetUserInteractionAllowed(false)`（已弃用但能用，有编译警告），需要授权时静默失败，状态记为 `needsKeychainAccess`；只有设置里点 "Refresh now" 才允许 macOS 弹窗。已验证：后台读取不弹窗；点 Refresh 并选"始终允许"后，重启同一份 app 能静默读到。**ad-hoc 签名每次编译都会变，所以每次重新编译、更新安装版后都要再点一次 Refresh 授权**。Claude Code 重写这个钥匙串项（刷新 token）时可能也会让授权失效（CodexBar 文档说的，没有实测）。
+- 频率：账号接口后台最多 60 秒一次（`minAccountInterval`），手动刷新 5 秒内只请求一次（`minManualAccountInterval`，已验证连点只发一次）；429 退避 5 分钟起，最多翻倍到 30 分钟。
+- 合并：账号数据和 statusLine 文件哪个 `cachedAt` 新就用哪个（`snapshotSource` = `account` / `status line`）。
+- 设置：新开关 "Read usage from your Claude account"（键 `kxisland.quotaUseAccount`，默认开），"Account" 行显示状态（Connected · checked N min ago / Needs Keychain access… / Login expired… 等），"Current" 行带来源。`quota:set` 也接受这个键。日志：`quota: account 5h=… 7d=…`、`quota: account failed <原因>`、`quota: read source=…`。
+- 验证（Debug 版）：探测脚本请求成功（HTTP 200，token 剩 7.9 小时，scope 含 `user:profile`）；用户授权后 `source=account 5h=24 7d=38`，比 statusLine 文件（18/37）新；后台定时器用缓存的 token 静默请求成功；截图显示正确（用户选了"剩余"，所以显示 75% / 62%）。安装版启动时是 `needsKeychainAccess`，需要用户在安装版里点一次 Refresh 授权。
+
 ## 测试工具（`tools/dev/`）
 
 ```bash
@@ -145,7 +155,7 @@ osascript -e 'tell application id "theboringteam.boringnotch" to quit'; open "bu
 
 1. 阶段 6（计划第 5 节，用户暂不做）：改名去冲突（app 名、bundle id、socket 目录、hooks 文件名和识别规则），之后才可以考虑写自己的会话注册表、和官方 Open Island 共存。
 2. 安装 hooks 按钮：按之前先问用户。
-2a. 额度条：未提交、未打包。数据只在终端 `claude`（订阅登录）回复时刷新，桌面 app 不写；inline sneak peek 重叠和"减少动态效果"还没测。
+2a. 额度条：已提交（`50c20135` 加上之后的账号读取提交）。安装版换新后要在设置里点一次 Refresh now 授权钥匙串。inline sneak peek 重叠、"减少动态效果"、Claude Code 刷新 token 后授权是否失效还没测。
 3. 仍需用户手动试：阶段 1 的沙盒回归（亮度/键盘背光 HUD、文件架、摄像头）、阶段 3 的音量 HUD、阶段 4 的外接显示器（本机只有内建屏）。
 4. 已知小问题：
    - `runningCount` 的 15 分钟过期只在界面重绘时重新计算，没有定时刷新。
