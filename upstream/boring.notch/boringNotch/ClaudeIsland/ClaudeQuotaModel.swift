@@ -24,10 +24,10 @@ enum ClaudeQuotaWindowChoice: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .both: return "Both (5 hours left, 7 days right)"
-        case .fiveHour: return "5 hours"
-        case .sevenDay: return "7 days"
-        case .higher: return "Whichever is higher"
+        case .both: return String(localized: "Both (5 hours left, 7 days right)")
+        case .fiveHour: return String(localized: "5 hours")
+        case .sevenDay: return String(localized: "7 days")
+        case .higher: return String(localized: "Whichever is higher")
         }
     }
 }
@@ -41,9 +41,9 @@ enum ClaudeQuotaPaletteChoice: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .neon: return "Neon"
-        case .signal: return "Signal"
-        case .aurora: return "Aurora"
+        case .neon: return String(localized: "Neon")
+        case .signal: return String(localized: "Signal")
+        case .aurora: return String(localized: "Aurora")
         }
     }
 }
@@ -56,8 +56,8 @@ enum ClaudeQuotaValueChoice: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .used: return "Used"
-        case .remaining: return "Remaining"
+        case .used: return String(localized: "Used")
+        case .remaining: return String(localized: "Remaining")
         }
     }
 }
@@ -126,7 +126,7 @@ struct ClaudeQuotaReading: Equatable {
     }
 
     var label: String { kind == .fiveHour ? "5H" : "7D" }
-    var spokenWindow: String { kind == .fiveHour ? "5-hour" : "7-day" }
+    var spokenWindow: String { kind == .fiveHour ? String(localized: "5-hour") : String(localized: "7-day") }
 
     func isPastReset(now: Date) -> Bool {
         guard let resetsAt else { return false }

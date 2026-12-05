@@ -87,7 +87,7 @@ final class ClaudeIslandModel: ObservableObject {
             restoreRecentSessions()
         } catch {
             isStarted = false
-            bridgeError = "Failed to start bridge: \(error.localizedDescription)"
+            bridgeError = String(localized: "Failed to start bridge: \(error.localizedDescription)")
             Self.logger.error("Failed to start bridge: \(error.localizedDescription, privacy: .public)")
         }
     }

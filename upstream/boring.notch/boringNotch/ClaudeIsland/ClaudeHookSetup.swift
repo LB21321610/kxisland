@@ -42,23 +42,23 @@ final class ClaudeHookSetup: ObservableObject {
             status = try manager.status()
             lastError = nil
         } catch {
-            lastError = "Could not read Claude settings: \(error.localizedDescription)"
+            lastError = String(localized: "Could not read Claude settings: \(error.localizedDescription)")
         }
     }
 
     func install() {
         guard let source = bundledHooksBinaryURL else {
-            lastError = "The bundled hooks helper is missing from this app build."
+            lastError = String(localized: "The bundled hooks helper is missing from this app build.")
             return
         }
         do {
             let backup = try backupSettings()
             status = try manager.install(hooksBinaryURL: source)
             lastError = nil
-            lastMessage = backup.map { "Hooks installed. Backup: \($0.lastPathComponent)" } ?? "Hooks installed."
+            lastMessage = backup.map { String(localized: "Hooks installed. Backup: \($0.lastPathComponent)") } ?? String(localized: "Hooks installed.")
             ClaudeIslandModel.logger.notice("Claude hooks installed from \(source.path, privacy: .public)")
         } catch {
-            lastError = "Install failed: \(error.localizedDescription)"
+            lastError = String(localized: "Install failed: \(error.localizedDescription)")
             ClaudeIslandModel.logger.error("Claude hooks install failed: \(error.localizedDescription, privacy: .public)")
         }
     }
@@ -68,10 +68,10 @@ final class ClaudeHookSetup: ObservableObject {
             let backup = try backupSettings()
             status = try manager.uninstall()
             lastError = nil
-            lastMessage = backup.map { "Hooks removed. Backup: \($0.lastPathComponent)" } ?? "Hooks removed."
+            lastMessage = backup.map { String(localized: "Hooks removed. Backup: \($0.lastPathComponent)") } ?? String(localized: "Hooks removed.")
             ClaudeIslandModel.logger.notice("Claude hooks uninstalled")
         } catch {
-            lastError = "Uninstall failed: \(error.localizedDescription)"
+            lastError = String(localized: "Uninstall failed: \(error.localizedDescription)")
             ClaudeIslandModel.logger.error("Claude hooks uninstall failed: \(error.localizedDescription, privacy: .public)")
         }
     }

@@ -12,6 +12,9 @@
 //  plus "later" (snooze the popout card), "popstate" (log popout state) and
 //  "quota:reload" (read the Claude usage cache file now) and
 //  "quota:set:<key>=<value>" (write a usage-bar setting in-process).
+//  Also "settings:<pane>" / "settings:close", "settingsshot:<dir>" (Settings
+//  window page by page) and "lang:en" / "lang:zh-Hans" (switch language;
+//  relaunches). "snapshot:<dir>" also writes titled windows as titled-N.png.
 //
 
 #if DEBUG
@@ -46,6 +49,31 @@ enum ClaudeIslandDebugControl {
             ClaudeIslandModel.logger.notice("debug \(command, privacy: .public) models=\(models.map { $0.screenUUID ?? "nil" }.joined(separator: ","), privacy: .public)")
             if let vm = ClaudeNotchRegistry.shared.selectedViewModel {
                 command == "open" ? vm.open() : vm.close()
+            }
+            return
+        }
+        if command.hasPrefix("settings:") {
+            // settings:<pane> opens Settings on a pane (General, Claude, About, ...);
+            // settings:close closes it.
+            let pane = String(command.dropFirst("settings:".count))
+            if pane == "close" {
+                SettingsWindowController.shared.window?.close()
+                return
+            }
+            SettingsWindowController.shared.showWindow()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                NotificationCenter.default.post(name: Notification.Name("kxisland.selectSettingsTab"), object: pane)
+            }
+            return
+        }
+        if command.hasPrefix("settingsshot:") {
+            settingsShot(to: String(command.dropFirst("settingsshot:".count)))
+            return
+        }
+        if command.hasPrefix("lang:") {
+            // lang:en / lang:zh-Hans switches language (relaunches the app).
+            if let language = AppLanguage(rawValue: String(command.dropFirst("lang:".count))) {
+                AppLanguage.switchTo(language)
             }
             return
         }
@@ -99,7 +127,61 @@ enum ClaudeIslandDebugControl {
     }
 
     /// Renders every visible window of this app into `<dir>/window-<n>.png`.
+    /// CGWindowListCreateImage is unavailable in the current SDK but still works
+    /// for this process's own windows (no screen-recording permission needed).
+    private static func captureOwnWindow(_ window: NSWindow) -> CGImage? {
+        typealias CreateImage = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        guard let handle = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_NOW),
+              let symbol = dlsym(handle, "CGWindowListCreateImage") else { return nil }
+        let create = unsafeBitCast(symbol, to: CreateImage.self)
+        // optionIncludingWindow = 8; boundsIgnoreFraming | bestResolution = 9
+        return create(.null, 8, UInt32(window.windowNumber), 9)?.takeRetainedValue()
+    }
+
+    /// `settingsshot:<dir>` captures the Settings window page by page, scrolling
+    /// the detail pane, as page-0.png, page-1.png, ...
+    private static func settingsShot(to directory: String) {
+        guard let window = SettingsWindowController.shared.window, window.isVisible,
+              let content = window.contentView else { return }
+        func scrollViews(in view: NSView) -> [NSScrollView] {
+            (view as? NSScrollView).map { [$0] } ?? [] + view.subviews.flatMap(scrollViews)
+        }
+        // The detail pane is the widest scroll view.
+        guard let scroll = scrollViews(in: content).max(by: { $0.frame.width < $1.frame.width }),
+              let document = scroll.documentView else { return }
+        let visible = scroll.contentView.bounds.height
+        let total = document.frame.height
+        var page = 0
+        var offset: CGFloat = 0
+        func capture() {
+            let y = document.isFlipped ? offset : max(0, total - visible - offset)
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                if let image = captureOwnWindow(window) {
+                    let url = URL(fileURLWithPath: directory).appendingPathComponent("page-\(page).png")
+                    try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url)
+                }
+                page += 1
+                offset += visible * 0.85
+                if offset < total - visible * 0.15, page < 12 {
+                    capture()
+                } else {
+                    ClaudeIslandModel.logger.notice("settingsshot \(directory, privacy: .public) pages=\(page, privacy: .public)")
+                }
+            }
+        }
+        capture()
+    }
+
     private static func snapshot(to directory: String) {
+        for (index, window) in NSApp.windows.enumerated() where window.isVisible && window.styleMask.contains(.titled) {
+            guard let image = captureOwnWindow(window) else { continue }
+            let rep = NSBitmapImageRep(cgImage: image)
+            let url = URL(fileURLWithPath: directory).appendingPathComponent("titled-\(index).png")
+            try? rep.representation(using: .png, properties: [:])?.write(to: url)
+            ClaudeIslandModel.logger.notice("snapshot \(url.path, privacy: .public) (window capture)")
+        }
         for (index, window) in NSApp.windows.enumerated() where window.isVisible {
             guard let view = window.contentView, view.bounds.width > 0, view.bounds.height > 0,
                   let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }

@@ -239,26 +239,23 @@ struct ClaudeQuotaGauge: View {
     }
 
     private func accessibilityText(now: Date, pastReset: Bool) -> String {
-        let base = "Claude \(reading.spokenWindow) usage"
+        let window = reading.spokenWindow
         if reading.isMissing {
-            return "\(base) not available"
+            return String(localized: "Claude \(window) usage not available")
         }
         if pastReset {
-            return "\(base) unknown, waiting for new data"
+            return String(localized: "Claude \(window) usage unknown, waiting for new data")
         }
         let percent = showsRemaining
-            ? "\(Int(shownPercentage.rounded()))% left"
+            ? String(localized: "\(Int(shownPercentage.rounded()))% left")
             : "\(Int(reading.usedPercentage.rounded()))%"
         guard tier == .exhausted, let resetsAt = reading.resetsAt else {
-            return "\(base) \(percent)"
+            return String(localized: "Claude \(window) usage \(percent)")
         }
         let minutes = max(0, Int(resetsAt.timeIntervalSince(now)) + 59) / 60
         let hours = minutes / 60
         let rest = minutes % 60
-        var parts: [String] = []
-        if hours > 0 { parts.append("\(hours) hour\(hours == 1 ? "" : "s")") }
-        if rest > 0 || hours == 0 { parts.append("\(rest) minute\(rest == 1 ? "" : "s")") }
-        return "\(base) \(percent), resets in \(parts.joined(separator: " "))"
+        return String(localized: "Claude \(window) usage \(percent), resets in \(hours) h \(rest) min")
     }
 }
 

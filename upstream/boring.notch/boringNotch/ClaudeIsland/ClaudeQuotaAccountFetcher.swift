@@ -31,13 +31,13 @@ enum ClaudeQuotaAccountStatus: Equatable {
 
     var summary: String {
         switch self {
-        case .idle: return "Not checked yet"
-        case .ok: return "Connected"
-        case .needsKeychainAccess: return "Needs Keychain access: click Refresh now and allow"
-        case .notLoggedIn: return "No Claude Code login found"
-        case .tokenExpired: return "Login expired: open Claude Code once to renew it"
-        case .rateLimited: return "Rate limited, will retry later"
-        case let .failed(reason): return "Failed: \(reason)"
+        case .idle: return String(localized: "Not checked yet")
+        case .ok: return String(localized: "Connected")
+        case .needsKeychainAccess: return String(localized: "Needs Keychain access: click Refresh now and allow")
+        case .notLoggedIn: return String(localized: "No Claude Code login found")
+        case .tokenExpired: return String(localized: "Login expired: open Claude Code once to renew it")
+        case .rateLimited: return String(localized: "Rate limited, will retry later")
+        case let .failed(reason): return String(localized: "Failed: \(reason)")
         }
     }
 }
