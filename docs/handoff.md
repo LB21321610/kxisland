@@ -13,6 +13,7 @@
 | 3 收起状态指示 | 完成，已合并 `main`（音量 HUD 未测，需用户按键） | merge `6deec65d` |
 | 4 自动弹出卡片 | 完成，已合并 `main`。真实 Claude（桌面 app，default 权限模式）验收通过：允许/拒绝/问题/完成卡片、鼠标移进移出卡片不关；多屏未测 | merge `716d0fe2` |
 | 5 启动恢复与稳定性 | 完成，已合并 `main`。启动恢复、hooks fail open（模拟 + 真实 Claude）、Core 测试通过；见"阶段 5 验证记录" | merge `9394f138` |
+| Claude 额度条（`docs/claude-quota-bar-plan.md`） | 代码完成，Debug 版已验证（含真实数据），**未提交**、未打包安装。桌面 app 不写数据，见"额度条"一节 | - |
 
 阶段 1–5 都已完成，并已打包安装到 `/Applications/Boring Notch.app`（见"安装版"）。用户决定**暂不做阶段 6**，两个官方 app 已移到废纸篓（2026-12-04）。下一步见"下一步"。
 
@@ -25,9 +26,10 @@
 5. **zsh 的 `log` 是内建命令**：查日志必须用 `/usr/bin/log`。
 6. **`defaults write theboringteam.boringnotch ...` 写的是已安装官方版的容器设置**，不是开发版。给开发版写设置用 `tools/dev/.out/wr <key> 1|0`（不带值 = 删除）。
 
-## 安装版（2026-12-04）
+## 安装版（2026-12-05 更新）
 
-- 用户日常用的是 `/Applications/Boring Notch.app`：Release 构建，ad-hoc 签名，**关闭 hardened runtime**，从 commit `69931b89` 的源码打包（之后的提交只改了脚本和文档，app 源码没变）。安装包：`build/dist/kxisland-2.7.3-69931b89.dmg`（`build/` 不进 git）。
+- 用户日常用的是 `/Applications/Boring Notch.app`：Release 构建，ad-hoc 签名，**关闭 hardened runtime**。2026-12-05 17:40 换成了带额度条的版本，源码就是"额度条"那次提交（打包时代码还没提交，先打成 `-dirty`，提交后用 `SKIP_BUILD=1` 重新打包同一个构建，DMG 名字里的 commit 就是那次提交）。安装包在 `build/dist/`（`build/` 不进 git）；上一版（阶段 1–5，commit `69931b89`）是 `kxisland-2.7.3-69931b89.dmg`，要回退就从它复制。
+- 额度条安装版验证：Release 二进制里有 `kxisland.quotaBar*` 键、没有调试命令；签名校验通过；启动后日志 `quota: timer every 60s`、`quota: read 5h=13 7d=36 changed=true`，bridge 正常监听，实时 hook 事件到达。Release 版不能截图，刘海画面要用户自己看。
 - 重新打包：`bash tools/dev/package.sh`（编 Release → 检查 Helpers/OpenIslandHooks、签名、hardened runtime 已关 → `build/dist/kxisland-<版本>-<commit>.dmg`）。`SKIP_BUILD=1` 复用上次构建。更新安装版：退出 app → 从 DMG 把 `Boring Notch.app` 复制到 `/Applications` 覆盖 → `open "/Applications/Boring Notch.app"`（按路径打开最稳妥；官方版已删，用 bundle id 现在也只会找到它，但开发版 `build/DerivedData/...` 也是同一个 bundle id）。
 - **为什么关 hardened runtime**：开着时 ad-hoc 签名的主程序加载内置的 `MediaRemoteAdapter.framework` 会被 Library Validation 拒绝（"different Team IDs"），app 一启动就退出。Debug 构建本来就没开 runtime，所以开发版没这个问题。只有苹果公证才需要 hardened runtime。
 - **官方版已删除（移到废纸篓，2026-12-04）**：`/Applications/Open Island.app`（1.3.3）和 `/Applications/boringNotch.app`（2.7.3）都在 `~/.Trash`，可"放回原处"，清空后不可恢复。删除前确认过：Claude hooks 指向的 `~/Library/Application Support/OpenIsland/bin/OpenIslandHooks` 是独立文件（不是指向 app 包的链接），状态栏脚本 `~/.open-island/bin/open-island-statusline` 也是独立脚本，所以删 app 不影响 Claude；删后 bundle id 只解析到 `/Applications/Boring Notch.app`，实时 hook 事件照常到达。官方 app 的设置和 `~/Library/Application Support/OpenIsland/`、`open-island/` 目录都保留。
@@ -61,6 +63,47 @@
 - 阶段 3 分支：`ClaudeLiveActivity.swift`（指示视图、`closedActivityMode`、开关键 `kxisland.claudeLiveActivityEnabled`）和 `ContentView.swift` 的改动（`showsClaudeActivity(attention:)`，优先级：电池通知 > inline HUD > Claude 需要处理 > 音乐 > Claude 运行中 > 空闲脸；`computedChinWidth` 同步）。
 
 上游文件的改动（都很小）：`boringNotchApp.swift`（启动/停止模型、导入设置、Sparkle）、`components/Settings/SettingsView.swift`（加 Claude 分区）、`models/BoringViewModel.swift`（注册）、`ContentView.swift`（阶段 3）、`Info.plist`、`boringNotch.entitlements`、`project.pbxproj`、`Package.resolved`。
+
+## 额度条（2026-12-05）
+
+计划见 `docs/claude-quota-bar-plan.md`。和计划不同的地方（都是用户当场要求的）：
+
+- **默认左右各一个**：左边（封面和摄像头之间）5H，右边（摄像头和跳动条之间）7D，不再一边放额度表、一边放空位。窗口选项多了 `both`（默认），另有 `fiveHour` / `sevenDay` / `higher`；单表模式下左边仍是空位，摄像头保持居中。`both` 模式下缺数据的那个窗口显示空轨道和 `—`（灰色）。
+- **显示已用或剩余**：新设置 `Show: Used / Remaining`。剩余模式下数字显示 100 - 已用，进度条随用量变短，刻度线移到剩余 25% 和 10%；颜色档位仍按已用量计算。
+- **呼吸幅度加大**：进度条光晕不透明度 0.15–1.0、半径 2–6，数字不透明度 0.5–1（计划原为 0.25–0.8 / 0.75–1，用户看了觉得不明显）。
+- **过时变灰**：`.saturation(0)` 在截图里没有完全去色，改成在 `Animatable` 的颜色插值里向灰色混合（`greyness`），和不透明度 0.4 一起 0.5 秒过渡。
+- 第一行标签固定在左、数字靠右，数字位数变化时标签不动。
+
+新文件（`boringNotch/ClaudeIsland/`）：
+
+- `ClaudeQuotaModel.swift`：设置（`ClaudeQuotaSettings`）和单例 `ClaudeQuotaModel`。定时读 `ClaudeUsageLoader.load()`（`Task.detached`），值变了才赋值；监听 `UserDefaults.didChangeNotification`（间隔或开关变了就重建定时器）和 `NSWorkspace.didWakeNotification`；读失败保留上次的值。`readings` 返回 `(left, right)`。日志：`quota: read ...`、`quota: timer every Ns`、`quota: reload requested (<来源>)`。
+- `ClaudeQuotaGauge.swift`：档位、三套配色、`ClaudeQuotaGauge`（`Animatable` 的颜色插值、升档扫光、critical 呼吸、过时、减少动态效果、`h:mm` / `Nd` 倒计时、无障碍文字）、`#Preview`。
+
+设置键：`kxisland.quotaBarEnabled`（默认 true）、`kxisland.quotaBarWindow`（`both`）、`kxisland.quotaBarPalette`（`neon`）、`kxisland.quotaBarValue`（`used`）、`kxisland.quotaRefreshSeconds`（60，可选 15/30/60/120/300/600）。
+
+上游小改：`ContentView.swift`（`MusicLiveActivity` 里插入两个额度表或空位，`computedChinWidth` 音乐分支加 `2 * slotWidth`，`mainLayout` 加 `.animation(animationSpring, value: quotaModel.isGaugeVisible)`）、`boringNotchApp.swift`（启动模型）、`ClaudeSettingsView.swift`（"Usage bar" 分区）。
+
+调试命令（仅 DEBUG）：`quota:reload`；`quota:set:<key>=<value>`，只接受上面 5 个键，值 `true`/`false`/数字/字符串，不带值即删除。在进程内写设置，和设置页一样会触发 `didChangeNotification`；外部 `defaults write` 不会通知正在运行的 app。
+
+测试数据：写 `/tmp/open-island-rl.json`（格式 `{"five_hour":{"used_percentage":42,"resets_at":<Unix 秒>},"seven_day":{...}}`），再 `post quota:reload`。
+
+### 验证结果（Debug 版，内建屏，2026-12-05）
+
+- 编译：Debug `xcodebuild` 成功，pbxproj 未改。
+- 截图（`post snapshot:`）：12/62/82/95/100 各档位颜色、刻度、光点、光晕正确，100% 且重置剩 1:42 时显示 `1:42`；82% 下三套配色正确；剩余模式 42→58%、82→18%。
+- 对齐：没有额度表时刘海 250pt 宽，有额度表时 358pt（每边加 54pt = `slotWidth`），三种情况刘海中心都在窗口中心；窗口 640pt 宽、x=415，在 1470pt 宽屏幕上居中（`.out/wins`）。`both` 模式下摄像头那段黑色两边的额度表边缘相对窗口中心对称（偏差在半个物理像素内，是抗锯齿造成的）。
+- 状态：文件不存在时额度表隐藏，宽度和改动前一样；`touch -t` 改到 40 分钟前，两个表都变灰；`resets_at` 已过显示 `—`、进度条空。
+- 设置：开关关掉后隐藏；5H / 7D / 取较高者的标签和数字正确；15 秒间隔下改写文件不发 reload，14.5 秒后更新；改成 600 秒后，50 秒内除了设置变化那一次没有再读。
+- 动画：用户亲眼确认变色平滑、升档扫光、95% 呼吸（加大幅度后确认）、数字滚动、降档无扫光。
+- **未验证**：音乐 inline sneak peek（中间展开 380 宽）时有没有重叠；系统开"减少动态效果"时的表现；外接显示器。
+
+### 真实数据
+
+- **Claude 桌面 app 的 Code 标签不运行 statusLine**：桌面 app 会话（entrypoint `claude-desktop`）回复后 `/tmp/open-island-rl.json` 没有生成。所以只用桌面 app 时额度表不会更新，数据超过 30 分钟就变灰，文件不存在时直接隐藏。数据只有在终端 `claude`（订阅登录）回复时才会刷新。
+- **原来终端 `claude` 拿不到数据的原因**：`~/.claude/settings.json` 的 `env` 把它接到了 `api.deepseek.com`（`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_BASE_URL` 加模型名映射），启动画面显示 "API Usage Billing"。statusLine 照常运行，但输入里没有 `rate_limits`（用 `claude --settings <临时文件>` 转储确认过，v2.1.337）。
+- **已改（用户要求"走官方的"，2026-12-05 17:35）**：把 `env` 里 10 个 `ANTHROPIC_*` 键移到 `~/.claude/deepseek-settings.json`（权限 600）；`settings.json` 去掉 `env`，其他键不变（已比对）。备份：`~/.claude/settings.json.deepseek-backup-20261205-173553`。还想用 DeepSeek 时：`claude --settings ~/.claude/deepseek-settings.json`。用户随后在终端里 `/login`，启动画面变成 "Claude Pro"。
+- **端到端验证（17:38）**：终端 `claude` 回复后 statusLine 写出 `/tmp/open-island-rl.json`（five_hour 13%、seven_day 36%），`post quota:reload` 后读到 `5h=13 7d=36 changed=true`，截图里左 5H 13%、右 7D 36%。没发 reload 时，按默认 60 秒间隔也会读到。
+- 注意：第一次回复时终端上弹着 Autocompact 设置对话框，那次没写文件；关掉对话框后再回复一次就写了。可能是对话框挡住状态栏时 statusLine 不运行（没深究）。
 
 ## 测试工具（`tools/dev/`）
 
@@ -102,6 +145,7 @@ osascript -e 'tell application id "theboringteam.boringnotch" to quit'; open "bu
 
 1. 阶段 6（计划第 5 节，用户暂不做）：改名去冲突（app 名、bundle id、socket 目录、hooks 文件名和识别规则），之后才可以考虑写自己的会话注册表、和官方 Open Island 共存。
 2. 安装 hooks 按钮：按之前先问用户。
+2a. 额度条：未提交、未打包。数据只在终端 `claude`（订阅登录）回复时刷新，桌面 app 不写；inline sneak peek 重叠和"减少动态效果"还没测。
 3. 仍需用户手动试：阶段 1 的沙盒回归（亮度/键盘背光 HUD、文件架、摄像头）、阶段 3 的音量 HUD、阶段 4 的外接显示器（本机只有内建屏）。
 4. 已知小问题：
    - `runningCount` 的 15 分钟过期只在界面重绘时重新计算，没有定时刷新。
