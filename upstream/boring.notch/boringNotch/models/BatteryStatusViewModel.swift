@@ -71,7 +71,7 @@ class BatteryStatusViewModel: ObservableObject {
             self.notifyImportanChangeStatus()
             withAnimation {
                 self.isInLowPowerMode = isEnabled
-                self.statusText = "Low Power: \(self.isInLowPowerMode ? "On" : "Off")"
+                self.statusText = self.isInLowPowerMode ? "Low Power: On" : "Low Power: Off"
             }
 
         case .isChargingChanged(let isCharging):

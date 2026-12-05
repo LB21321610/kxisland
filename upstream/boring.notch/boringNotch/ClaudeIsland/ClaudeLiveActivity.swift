@@ -87,8 +87,8 @@ struct ClaudeLiveActivity: View {
 
     private var accessibilityText: String {
         switch mode {
-        case let .attention(count): return "Claude needs you (\(count))"
-        case let .running(count): return "Claude running (\(count))"
+        case let .attention(count): return String(localized: "Claude needs you (\(count))")
+        case let .running(count): return String(localized: "Claude running (\(count))")
         }
     }
 }

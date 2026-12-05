@@ -49,11 +49,11 @@ class WebcamManager: NSObject, ObservableObject {
         var errorDescription: String? {
             switch self {
             case .deviceUnavailable:
-                return "No camera devices available"
+                return L("No camera devices available")
             case .accessDenied:
-                return "Camera access denied"
+                return L("Camera access denied")
             case .configurationFailed(let message):
-                return "Camera configuration failed: \(message)"
+                return String(localized: "Camera configuration failed: \(message)")
             }
         }
     }

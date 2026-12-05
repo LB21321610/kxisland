@@ -28,7 +28,7 @@ struct ClaudeSettingsView: View {
         Form {
             Section {
                 LabeledContent("Bridge") {
-                    Text(model.isBridgeReady ? "Connected" : (model.bridgeError ?? "Not connected"))
+                    Text(model.isBridgeReady ? String(localized: "Connected") : (model.bridgeError ?? String(localized: "Not connected")))
                         .foregroundStyle(model.isBridgeReady ? .green : .secondary)
                 }
                 LabeledContent("Sessions") {
@@ -170,38 +170,38 @@ struct ClaudeSettingsView: View {
     }
 
     private static func refreshTitle(_ seconds: Int) -> String {
-        seconds < 60 ? "\(seconds) s" : "\(seconds / 60) min"
+        seconds < 60 ? String(localized: "\(seconds) s") : String(localized: "\(seconds / 60) min")
     }
 
     private static func accountSummary(_ status: ClaudeQuotaAccountStatus, checkedAt: Date?, now: Date) -> String {
         guard status == .ok, let checkedAt else { return status.summary }
-        return "Connected · checked \(relative(checkedAt, now: now))"
+        return String(localized: "Connected · checked \(relative(checkedAt, now: now))")
     }
 
     private static func relative(_ date: Date, now: Date) -> String {
         let minutes = max(0, Int(now.timeIntervalSince(date) / 60))
         switch minutes {
-        case 0: return "just now"
-        case ..<60: return "\(minutes) min ago"
-        case ..<(24 * 60): return "\(minutes / 60) h ago"
-        default: return "\(minutes / (24 * 60)) d ago"
+        case 0: return String(localized: "just now")
+        case ..<60: return String(localized: "\(minutes) min ago")
+        case ..<(24 * 60): return String(localized: "\(minutes / 60) h ago")
+        default: return String(localized: "\(minutes / (24 * 60)) d ago")
         }
     }
 
     private static func quotaSummary(_ snapshot: OpenIslandCore.ClaudeUsageSnapshot?, source: String?, remaining: Bool, now: Date) -> String {
-        guard let snapshot, !snapshot.isEmpty else { return "No data yet" }
+        guard let snapshot, !snapshot.isEmpty else { return String(localized: "No data yet") }
         func shown(_ window: OpenIslandCore.ClaudeUsageWindow) -> String {
             remaining
-                ? "\(max(0, 100 - window.roundedUsedPercentage))% left"
+                ? String(localized: "\(max(0, 100 - window.roundedUsedPercentage))% left")
                 : "\(window.roundedUsedPercentage)%"
         }
         var parts: [String] = []
         if let five = snapshot.fiveHour { parts.append("5h \(shown(five))") }
         if let seven = snapshot.sevenDay { parts.append("7d \(shown(seven))") }
         if let cachedAt = snapshot.cachedAt {
-            parts.append("updated \(relative(cachedAt, now: now))")
+            parts.append(String(localized: "updated \(relative(cachedAt, now: now))"))
         }
-        if let source { parts.append("from \(source)") }
+        if let source { parts.append(String(localized: "from \(L(source))")) }
         return parts.joined(separator: " · ")
     }
 }

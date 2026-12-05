@@ -22,6 +22,7 @@ struct DynamicNotchApp: App {
 
     init() {
         SandboxPreferencesImport.runIfNeeded()
+        AppLanguage.applyAtLaunch()
         updaterController = SPUStandardUpdaterController(
             startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
 
@@ -285,6 +286,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         ClaudeIslandModel.shared.start()
         ClaudeQuotaModel.shared.start()
         ClaudePopoutController.shared.start()
+        AppLanguage.reopenSettingsIfNeeded()
 
         NotificationCenter.default.addObserver(
             self,

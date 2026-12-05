@@ -284,7 +284,7 @@ struct ContentView: View {
                     {
                         HStack(spacing: 0) {
                             HStack {
-                                Text(batteryModel.statusText)
+                                Text(L(batteryModel.statusText))
                                     .font(.subheadline)
                                     .foregroundStyle(.white)
                             }

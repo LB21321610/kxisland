@@ -14,6 +14,7 @@
 | 4 自动弹出卡片 | 完成，已合并 `main`。真实 Claude（桌面 app，default 权限模式）验收通过：允许/拒绝/问题/完成卡片、鼠标移进移出卡片不关；多屏未测 | merge `716d0fe2` |
 | 5 启动恢复与稳定性 | 完成，已合并 `main`。启动恢复、hooks fail open（模拟 + 真实 Claude）、Core 测试通过；见"阶段 5 验证记录" | merge `9394f138` |
 | Claude 额度条（`docs/claude-quota-bar-plan.md`） | 完成，已装进安装版。基础部分在 `50c20135`；从账号读额度见"额度条"一节 | `50c20135` |
+| 中文 / 英文界面 + 关于页（`docs/localization-plan.md`） | 完成（2026-12-05）。见"界面语言"一节 | 见 git log |
 
 阶段 1–5 都已完成，并已打包安装到 `/Applications/Boring Notch.app`（见"安装版"）。用户决定**暂不做阶段 6**，两个官方 app 已移到废纸篓（2026-12-04）。下一步见"下一步"。
 
@@ -125,6 +126,18 @@
 - 合并：账号数据和 statusLine 文件哪个 `cachedAt` 新就用哪个（`snapshotSource` = `account` / `status line`）。
 - 设置：新开关 "Read usage from your Claude account"（键 `kxisland.quotaUseAccount`，默认开），"Account" 行显示状态（Connected · checked N min ago / Needs Keychain access… / Login expired… 等），"Current" 行带来源。`quota:set` 也接受这个键。日志：`quota: account 5h=… 7d=…`、`quota: account failed <原因>`、`quota: read source=…`。
 - 验证（Debug 版）：探测脚本请求成功（HTTP 200，token 剩 7.9 小时，scope 含 `user:profile`）；用户授权后 `source=account 5h=24 7d=38`，比 statusLine 文件（18/37）新；后台定时器用缓存的 token 静默请求成功；截图显示正确（用户选了"剩余"，所以显示 75% / 62%）。安装版启动时是 `needsKeychainAccess`，需要用户在安装版里点一次 Refresh 授权。
+
+## 界面语言（2026-12-05）
+
+计划见 `docs/localization-plan.md`。
+
+- 设置 → 通用 最上面"Language / 语言"：English / 中文（分段选择）。**默认英文**（没有 `kxisland.appLanguage` 键时）。选了以后写 `kxisland.appLanguage` 和 app 自己的 `AppleLanguages`，**自动重启本 app**（按 `Bundle.main.bundleURL`，不是按 bundle id，否则开发版会重启成安装版；等旧进程退出再 `open`，LaunchServices 刚退出时会报 -600，所以重试 10 次），重启后自动打开设置。`App.init` 第一行 `AppLanguage.applyAtLaunch()`。
+- 新文件：`ClaudeIsland/AppLanguage.swift`（设置、重启、`L(_:)` 运行时查目录、`ClaudeCoreText` 把 Open Island Core 生成的英文——权限标题/说明、会话状态、会话摘要、按钮——在中文模式下按规则翻译，Claude 自己说的话不动）、`AppLanguageSettings.swift`（语言分区）、`KxislandAboutSection.swift`（关于页：说明这个版本由 Claude 合并两个 app 并新增的功能；三个 GitHub 按钮：`LB21321610/kxisland`、`TheBoredTeam/boring.notch`、`Octane0411/open-vibe-island`，替换了原来的单个 GitHub 按钮）。
+- 翻译都在 `boringNotch/Localizable.xcstrings`（zh-Hans，状态 `translated`；运行时才查的键标 `extractionState: manual`）。产品名不翻（Claude、Claude Code、Boring Notch、Open Island、Spotify…）。上游中文里留着的"Notch"改成"刘海"，"Sneak Peek"改成"快速预览"，暂存器沿用上游叫法。**xcodebuild 不会把新字符串写回目录**：加了新界面文字要手动往目录里加中文（可以比对 `build/DerivedData/.../boringNotch.build/Objects-normal/arm64/*.stringsdata` 里的键找漏的）。
+- 上游改动都很小：显示处包 `L(...)` 或 `String(localized:)`（电池状态、HUD 名称、引导页、菜单、提示框、枚举 rawValue、暂存器右键菜单等）。暂存器右键菜单的动作按英文标题分发，所以英文标题存在 `NSMenuItem.identifier` 里，`handle` 先读它。
+- 没做：Info.plist 的权限说明（系统弹窗）没翻；其他 14 种语言不管。
+- 验证（Debug 版，2026-12-05）：没有设置键时启动 → 英文；`lang:zh-Hans` → 重启成开发版本身（不是安装版）、设置自动重新打开、11 个设置页截图全中文（逐页翻看）；刘海首页、Claude 会话列表、权限卡片、问题卡片、完成卡片（`hooktest.sh`）中文；`lang:en` → 切回英文正常。**没有亲手点设置里的分段控件**（调试命令和控件走同一个 `AppLanguage.switchTo`）；暂存器右键菜单、相机/图片提示框没在运行时看过（只编译通过）。
+- 调试命令新增：`settings:<页>`（General / Appearance / Media / Calendar / HUD / Battery / Shelf / Shortcuts / Claude / Advanced / About）、`settings:close`、`settingsshot:<目录>`（设置窗口逐页截图 page-N.png）、`lang:en|zh-Hans`。`snapshot:` 现在还会用 `CGWindowListCreateImage`（动态加载，SDK 里已标不可用）截有标题栏的窗口，存成 `titled-N.png`——自己进程的窗口不需要屏幕录制权限；原来的 `cacheDisplay` 截设置窗口是白的。
 
 ## 测试工具（`tools/dev/`）
 

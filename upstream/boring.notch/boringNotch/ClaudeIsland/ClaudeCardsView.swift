@@ -110,14 +110,14 @@ struct ClaudePermissionCard: View {
             ClaudeCardHeader(
                 icon: "hand.raised.fill",
                 iconColor: ClaudeIslandStyle.attention,
-                title: request.title,
+                title: ClaudeCoreText.localized(request.title),
                 session: session.title,
                 directory: sessionDirectory(session),
-                trailing: pendingCount > 1 ? "\(pendingCount) waiting" : nil
+                trailing: pendingCount > 1 ? String(localized: "\(pendingCount) waiting") : nil
             )
 
             if !request.summary.isEmpty {
-                Text(request.summary)
+                Text(ClaudeCoreText.localized(request.summary))
                     .font(.callout)
                     .foregroundStyle(.gray)
                     .lineLimit(2)
@@ -150,11 +150,11 @@ struct ClaudePermissionCard: View {
                         .font(.callout)
                         .foregroundStyle(.gray)
                 } else {
-                    Button(request.secondaryActionTitle.isEmpty ? "Deny" : request.secondaryActionTitle) {
+                    Button(ClaudeCoreText.localized(request.secondaryActionTitle.isEmpty ? "Deny" : request.secondaryActionTitle)) {
                         ClaudeIslandModel.shared.deny(sessionID: session.id)
                     }
                     .buttonStyle(ClaudeCardButtonStyle(fill: Color.white.opacity(0.15)))
-                    Button(request.primaryActionTitle.isEmpty ? "Allow" : request.primaryActionTitle) {
+                    Button(ClaudeCoreText.localized(request.primaryActionTitle.isEmpty ? "Allow" : request.primaryActionTitle)) {
                         ClaudeIslandModel.shared.approve(sessionID: session.id)
                     }
                     .buttonStyle(ClaudeCardButtonStyle(fill: ClaudeIslandStyle.accent))
@@ -184,10 +184,10 @@ struct ClaudeQuestionCard: View {
             ClaudeCardHeader(
                 icon: "questionmark.bubble.fill",
                 iconColor: ClaudeIslandStyle.attention,
-                title: questions.count == 1 ? (questions[0].header.isEmpty ? "Question" : questions[0].header) : "\(questions.count) questions",
+                title: questions.count == 1 ? (questions[0].header.isEmpty ? String(localized: "Question") : questions[0].header) : String(localized: "\(questions.count) questions"),
                 session: session.title,
                 directory: sessionDirectory(session),
-                trailing: pendingCount > 1 ? "\(pendingCount) waiting" : nil
+                trailing: pendingCount > 1 ? String(localized: "\(pendingCount) waiting") : nil
             )
 
             ScrollView {
@@ -252,7 +252,7 @@ struct ClaudeQuestionCard: View {
                 if item.multiSelect {
                     Image(systemName: isSelected ? "checkmark.square.fill" : "square")
                 }
-                Text(option.label)
+                Text(option.allowsFreeform ? ClaudeCoreText.localized(option.label) : option.label)
             }
             .font(.callout)
             .foregroundStyle(isSelected ? .black : .white)
@@ -317,7 +317,7 @@ struct ClaudeCompletionCard: View {
                 ClaudeCardHeader(
                     icon: "checkmark.circle.fill",
                     iconColor: .green,
-                    title: "Done",
+                    title: String(localized: "Done"),
                     session: notice.title,
                     directory: notice.workingDirectory
                 )
@@ -343,7 +343,7 @@ struct ClaudeCompletionCard: View {
 
     private var message: String {
         let text = (notice.lastAssistantMessage ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? notice.summary : text
+        return text.isEmpty ? ClaudeCoreText.localized(notice.summary) : text
     }
 
     static func render(_ markdown: String) -> AttributedString {
@@ -397,7 +397,7 @@ struct ClaudeSessionList: View {
                         .font(.callout.weight(.semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
-                    Text(session.phase.displayName)
+                    Text(ClaudeCoreText.localized(session.phase.displayName))
                         .font(.caption)
                         .foregroundStyle(color(for: session.phase))
                     Spacer()
@@ -406,7 +406,7 @@ struct ClaudeSessionList: View {
                         .foregroundStyle(.gray)
                 }
                 if !session.summary.isEmpty {
-                    Text(session.summary)
+                    Text(ClaudeCoreText.localized(session.summary))
                         .font(.caption)
                         .foregroundStyle(.gray)
                         .lineLimit(1)
