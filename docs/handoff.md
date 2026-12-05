@@ -37,7 +37,7 @@
 
 ## 安装版（2026-12-05 更新）
 
-- 用户日常用的是 `/Applications/Boring Notch.app`：Release 构建，ad-hoc 签名，**关闭 hardened runtime**。2026-12-05 晚用 `tools/dev/install.sh` 从 commit `3afcbc6b`（中文 / 英文界面 + 关于页）重新编译安装，安装包 `build/dist/kxisland-2.7.3-3afcbc6b.dmg` 就是这份；上一版 `kxisland-2.7.3-54e1c3db.dmg`（额度条 + 从账号读额度）。安装包在 `build/dist/`（`build/` 不进 git）；上一版（阶段 1–5，commit `69931b89`）是 `kxisland-2.7.3-69931b89.dmg`，要回退就从它复制。
+- 用户日常用的是 `/Applications/Boring Notch.app`：Release 构建，ad-hoc 签名，**关闭 hardened runtime**。2026-12-05 晚用 `tools/dev/install.sh` 从 commit `f1ddc7fe`（应用名加 kx version）重新编译安装，安装包 `build/dist/kxisland-2.7.3-f1ddc7fe.dmg` 就是这份；再上一版 `kxisland-2.7.3-3afcbc6b.dmg`（中文 / 英文界面 + 关于页）；更早 `kxisland-2.7.3-54e1c3db.dmg`（额度条 + 从账号读额度）。安装包在 `build/dist/`（`build/` 不进 git）；上一版（阶段 1–5，commit `69931b89`）是 `kxisland-2.7.3-69931b89.dmg`，要回退就从它复制。
 - 额度条安装版验证：Release 二进制里有 `kxisland.quotaBar*` 键、没有调试命令；签名校验通过；启动后日志 `quota: timer every 60s`、`quota: read 5h=13 7d=36 changed=true`，bridge 正常监听，实时 hook 事件到达。Release 版不能截图，刘海画面要用户自己看。
 - **更新安装版：`bash tools/dev/install.sh`**（一条命令，约 20–40 秒）。它调用 `package.sh` 打包，然后挂载 DMG → 退出正在运行的那份（等进程真正退出）→ 先复制成 `Boring Notch.app.new` 再替换旧的 → 校验签名、核对安装的二进制和包里的一致 → 按路径打开并确认进程起来了。`SKIP_BUILD=1` 复用上次 Release 构建。代码没提交时包名带 `-dirty`，脚本会提示提交后再 `SKIP_BUILD=1 bash tools/dev/package.sh` 打一个干净名字的包。2026-12-05 实测：退出码 0，新安装版启动正常。
 - 只打包不安装：`bash tools/dev/package.sh`（编 Release → 检查 Helpers/OpenIslandHooks、签名、hardened runtime 已关 → `build/dist/kxisland-<版本>-<commit>.dmg`）。
