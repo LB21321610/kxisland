@@ -3976,23 +3976,6 @@
         }
       }
     },
-    "Boring Notch Settings" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Boring Notch Settings"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Boring Notch 设置"
-          }
-        }
-      }
-    },
     "Boring Notch can show all your upcoming events in one place. Access to your calendar is needed to display your schedule." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4044,18 +4027,35 @@
         }
       }
     },
-    "Boring Notch restarts to switch language, then reopens Settings." : {
+    "Boring Notch kx version" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Boring Notch restarts to switch language, then reopens Settings."
+            "value" : "Boring Notch kx version"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "切换语言时 Boring Notch 会自动重启，然后重新打开设置。"
+            "value" : "Boring Notch kx version"
+          }
+        }
+      }
+    },
+    "Boring Notch kx version Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boring Notch kx version Settings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boring Notch kx version 设置"
           }
         }
       }
@@ -20165,6 +20165,22 @@
         }
       }
     },
+    "Restart Boring Notch kx version" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restart Boring Notch kx version"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重启 Boring Notch kx version"
+          }
+        }
+      }
+    },
     "Running" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -23543,6 +23559,22 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "系统功能"
+          }
+        }
+      }
+    },
+    "The app restarts to switch language, then reopens Settings." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app restarts to switch language, then reopens Settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换语言时应用会自动重启，然后重新打开设置。"
           }
         }
       }

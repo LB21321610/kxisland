@@ -26,7 +26,7 @@ struct AppLanguageSection: View {
         } header: {
             Text("Language")
         } footer: {
-            Text("Boring Notch restarts to switch language, then reopens Settings.")
+            Text("The app restarts to switch language, then reopens Settings.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

@@ -137,6 +137,7 @@
 - 上游改动都很小：显示处包 `L(...)` 或 `String(localized:)`（电池状态、HUD 名称、引导页、菜单、提示框、枚举 rawValue、暂存器右键菜单等）。暂存器右键菜单的动作按英文标题分发，所以英文标题存在 `NSMenuItem.identifier` 里，`handle` 先读它。
 - 没做：Info.plist 的权限说明（系统弹窗）没翻；其他 14 种语言不管。
 - 验证（Debug 版，2026-12-05）：没有设置键时启动 → 英文；`lang:zh-Hans` → 重启成开发版本身（不是安装版）、设置自动重新打开、11 个设置页截图全中文（逐页翻看）；刘海首页、Claude 会话列表、权限卡片、问题卡片、完成卡片（`hooktest.sh`）中文；`lang:en` → 切回英文正常。**没有亲手点设置里的分段控件**（调试命令和控件走同一个 `AppLanguage.switchTo`）；暂存器右键菜单、相机/图片提示框没在运行时看过（只编译通过）。
+- 应用名显示为 "Boring Notch kx version"：`INFOPLIST_KEY_CFBundleDisplayName`、菜单栏菜单标题、"重启"菜单项、设置窗口标题、欢迎页、关于页第一行。**文件名和 `PRODUCT_NAME` 没改**，还是 `Boring Notch.app`（`install.sh`、`pgrep` 匹配、登录项、Spotlight 排除都靠它）。`CFBundleName` 也还是 "Boring Notch"：工程里设 `INFOPLIST_KEY_CFBundleName` 不生效（Xcode 生成时用 PRODUCT_NAME），已删掉。
 - 调试命令新增：`settings:<页>`（General / Appearance / Media / Calendar / HUD / Battery / Shelf / Shortcuts / Claude / Advanced / About）、`settings:close`、`settingsshot:<目录>`（设置窗口逐页截图 page-N.png）、`lang:en|zh-Hans`。`snapshot:` 现在还会用 `CGWindowListCreateImage`（动态加载，SDK 里已标不可用）截有标题栏的窗口，存成 `titled-N.png`——自己进程的窗口不需要屏幕录制权限；原来的 `cacheDisplay` 截设置窗口是白的。
 
 ## 测试工具（`tools/dev/`）

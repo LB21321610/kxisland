@@ -27,6 +27,8 @@ struct KxislandAboutSection: View {
 
     var body: some View {
         Section {
+            Text(verbatim: "Boring Notch kx version")
+                .font(.headline)
             Text("This version was made with Claude. It combines Boring Notch and Open Island into one notch app and adds: Claude permission, question and finished cards in the notch; a Claude indicator in the closed notch; a Claude usage bar next to music; and a Chinese / English interface.")
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
