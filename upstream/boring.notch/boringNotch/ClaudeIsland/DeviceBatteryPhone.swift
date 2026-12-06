@@ -56,6 +56,8 @@ final class PhoneBatteryReader: NSObject, ObservableObject {
 
     @Published private(set) var matchState: MatchState = .idle
     @Published private(set) var candidates: [PhoneCandidate] = []
+    /// A scheduled or manual read is in progress (the Devices page spins its refresh button).
+    @Published private(set) var isReading = false
     private var discovered: [UUID: CBPeripheral] = [:]
 
     private var central: CBCentralManager?
@@ -220,6 +222,7 @@ final class PhoneBatteryReader: NSObject, ObservableObject {
         guard let central else { return }
         active = (peripheral, purpose)
         activeConnected = false
+        isReading = purpose == .read
         peripheral.delegate = self
         central.connect(peripheral, options: nil)
         activeTimeout?.cancel()
@@ -234,6 +237,7 @@ final class PhoneBatteryReader: NSObject, ObservableObject {
     private func finish(_ peripheral: CBPeripheral, level: Int?, error: String?, pairingLost: Bool = false) {
         guard let active, active.peripheral == peripheral else { return }
         self.active = nil
+        isReading = false
         activeTimeout?.cancel()
         activeTimeout = nil
         central?.cancelPeripheralConnection(peripheral)

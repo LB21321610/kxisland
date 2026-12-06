@@ -9,7 +9,8 @@
 //  - Read when a matched device connects (and again a few seconds later,
 //    when the values have settled), every 5 minutes while connected, after
 //    the Mac wakes, and once when it disconnects (that is when AirPods report
-//    the case level). Disconnected devices keep their last reading.
+//    the case level), and when the refresh button on the Devices page is
+//    clicked. Disconnected devices keep their last reading.
 //  - Low battery: one closed-notch banner when a device drops to the
 //    threshold or below; re-armed at threshold + 5 or when charging.
 //  - The closed-notch banner sits on the row under the camera (the first row
@@ -338,6 +339,15 @@ final class DeviceBatteryModel: ObservableObject {
         Self.logger.notice("devices: added iPhone \(name, privacy: .public)\(old.isEmpty ? "" : " (replaced the previous one)", privacy: .public)")
         apply(DeviceReading(single: level), to: id)
         PhoneBatteryReader.shared.updateSchedule()
+    }
+
+    /// The refresh button on the Devices page: read every added device now.
+    /// Classic devices are read from macOS's cache (no connection); the iPhone
+    /// gets one short link, as on the 10-minute schedule.
+    func refreshNow() {
+        Self.logger.notice("devices: refresh (manual)")
+        readAll(reason: "manual", popOnNewConnection: false)
+        PhoneBatteryReader.shared.readAll(reason: "manual")
     }
 
     func applyPhone(id: String, level: Int) {

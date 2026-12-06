@@ -154,20 +154,27 @@ struct DevicesTabView: View {
                 if model.devices.isEmpty {
                     emptyState
                 } else {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(alignment: .top, spacing: 8) {
-                            ForEach(Array(model.headerDevices.enumerated()), id: \.element.id) { index, device in
-                                DeviceCard(device: device,
-                                           connected: model.isConnected(device.id),
-                                           isLow: model.isLow(device),
-                                           now: context.date)
-                                    .opacity(appeared ? 1 : 0)
-                                    .offset(y: appeared ? 0 : 10)
-                                    .blur(radius: appeared ? 0 : 4)
-                                    .animation(.spring(response: 0.5, dampingFraction: 0.82).delay(Double(min(index, 5)) * 0.05), value: appeared)
+                    HStack(alignment: .top, spacing: 2) {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(alignment: .top, spacing: 8) {
+                                ForEach(Array(model.headerDevices.enumerated()), id: \.element.id) { index, device in
+                                    DeviceCard(device: device,
+                                               connected: model.isConnected(device.id),
+                                               isLow: model.isLow(device),
+                                               now: context.date)
+                                        .opacity(appeared ? 1 : 0)
+                                        .offset(y: appeared ? 0 : 10)
+                                        .blur(radius: appeared ? 0 : 4)
+                                        .animation(.spring(response: 0.5, dampingFraction: 0.82).delay(Double(min(index, 5)) * 0.05), value: appeared)
+                                }
                             }
+                            .padding(.horizontal, 6)
                         }
-                        .padding(.horizontal, 6)
+                        // Outside the scroll view, so it stays put however many cards there are.
+                        DeviceRefreshButton()
+                            .padding(.trailing, 6)
+                            .opacity(appeared ? 1 : 0)
+                            .animation(.easeOut(duration: 0.3).delay(0.15), value: appeared)
                     }
                 }
             }
@@ -212,7 +219,8 @@ private struct DeviceCard: View {
     let isLow: Bool
     let now: Date
 
-    static let width: CGFloat = 132
+    /// Four cards plus the refresh button fit the open notch (the scroll area is about 544 pt).
+    static let width: CGFloat = 126
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -342,6 +350,50 @@ private struct LevelBar: View {
         }
         .frame(height: 5)
         .animation(.smooth(duration: 0.5), value: level)
+    }
+}
+
+/// Reads every added device now. Spins while the iPhone's short read is in
+/// progress (about 1–2 s; it gives up after 20 s), and at least briefly so a
+/// click on Bluetooth-only devices, which read at once, still shows.
+private struct DeviceRefreshButton: View {
+    @ObservedObject private var phone = PhoneBatteryReader.shared
+    @State private var clicked = false
+    @State private var hovering = false
+
+    private var busy: Bool { clicked || phone.isReading }
+
+    var body: some View {
+        Button {
+            guard !busy else { return }
+            DeviceBatteryModel.shared.refreshNow()
+            clicked = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { clicked = false }
+        } label: {
+            ZStack {
+                Circle()
+                    .fill(Color.white.opacity(hovering && !busy ? 0.16 : 0.08))
+                if busy {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .environment(\.colorScheme, .dark)
+                        .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                } else {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white.opacity(hovering ? 1 : 0.7))
+                        .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                }
+            }
+            .frame(width: 26, height: 26)
+            .contentShape(Circle())
+            .animation(.easeInOut(duration: 0.2), value: busy)
+            .animation(.easeOut(duration: 0.15), value: hovering)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(Text("Refresh"))
+        .accessibilityLabel(Text("Refresh"))
     }
 }
 
