@@ -5,6 +5,7 @@
 //  Created by Hugo Persson on 2024-08-25.
 //
 
+import Defaults
 import SwiftUI
 
 struct TabModel: Identifiable {
@@ -24,10 +25,13 @@ let tabs = [
 
 struct TabSelectionView: View {
     @ObservedObject var coordinator = BoringViewCoordinator.shared
+    @Default(.boringShelf) var boringShelf // kxisland
     @Namespace var animation
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(tabs) { tab in
+            // kxisland: no Shelf button while the shelf is disabled; the tabs after it
+            // move up one place (filtered out, not hidden, so no gap is left).
+            ForEach(tabs.filter { $0.view != .shelf || boringShelf }) { tab in
                     TabButton(label: tab.label, icon: tab.icon, selected: coordinator.currentView == tab.view) {
                         withAnimation(.smooth) {
                             coordinator.currentView = tab.view
@@ -49,6 +53,7 @@ struct TabSelectionView: View {
                     }
             }
         }
+        .animation(.smooth, value: boringShelf) // kxisland
         .clipShape(Capsule())
         .padding(.trailing, 12) // kxisland: keep the tabs clear of the camera
     }

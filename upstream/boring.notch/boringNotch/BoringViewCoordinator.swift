@@ -65,7 +65,7 @@ class BoringViewCoordinator: ObservableObject {
         didSet {
             if !alwaysShowTabs {
                 openLastTabByDefault = false
-                if ShelfStateViewModel.shared.isEmpty || !Defaults[.openShelfByDefault] {
+                if ShelfStateViewModel.shared.isEmpty || !Defaults[.openShelfByDefault] || !Defaults[.boringShelf] { // kxisland: shelf off
                     currentView = .home
                 }
             }
@@ -100,6 +100,7 @@ class BoringViewCoordinator: ObservableObject {
     @Published var optionKeyPressed: Bool = true
     private var accessibilityObserver: Any?
     private var hudReplacementCancellable: AnyCancellable?
+    private var boringShelfCancellable: AnyCancellable? // kxisland
 
     private init() {
         // Perform migration from name-based to UUID-based storage
@@ -134,6 +135,15 @@ class BoringViewCoordinator: ObservableObject {
                 }
             }
         }
+
+        // kxisland: turning the shelf off while on the Shelf tab goes back to Home.
+        boringShelfCancellable = Defaults.publisher(.boringShelf)
+            .sink { [weak self] change in
+                Task { @MainActor in
+                    guard let self, !change.newValue, self.currentView == .shelf else { return }
+                    withAnimation(.smooth) { self.currentView = .home }
+                }
+            }
 
         // Observe changes to hudReplacement
         hudReplacementCancellable = Defaults.publisher(.hudReplacement)

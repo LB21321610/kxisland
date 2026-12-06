@@ -15,10 +15,13 @@
 //  Also "settings:<pane>" / "settings:close", "settingsshot:<dir>" (Settings
 //  window page by page) and "lang:en" / "lang:zh-Hans" (switch language;
 //  relaunches). "snapshot:<dir>" also writes titled windows as titled-N.png.
+//  "shelf:on" / "shelf:off" / "shelf:openByDefault=1|0" / "shelf:addtext:<t>" /
+//  "shelf:removetext:<t>" / "shelf:state" exercise the shelf-off tab bar fix.
 //
 
 #if DEBUG
 import AppKit
+import Defaults
 import Foundation
 import OpenIslandCore
 
@@ -120,6 +123,10 @@ enum ClaudeIslandDebugControl {
             dumpSessions()
             return
         }
+        if command.hasPrefix("shelf:") {
+            handleShelf(String(command.dropFirst("shelf:".count)))
+            return
+        }
         let model = ClaudeIslandModel.shared
         guard let session = model.activeActionableSession else {
             ClaudeIslandModel.logger.notice("debug \(command, privacy: .public): no actionable session")
@@ -200,6 +207,31 @@ enum ClaudeIslandDebugControl {
             try? rep.representation(using: .png, properties: [:])?.write(to: url)
             ClaudeIslandModel.logger.notice("snapshot \(url.path, privacy: .public) frame=\(NSStringFromRect(window.frame), privacy: .public) level=\(window.level.rawValue, privacy: .public)")
         }
+    }
+
+    /// shelf:on / shelf:off (Enable shelf), shelf:openByDefault=1|0,
+    /// shelf:addtext:<text> / shelf:removetext:<text> (a test text item),
+    /// shelf:state (log tab, notch state and shelf settings). Writes go through
+    /// Defaults in-process, same as the Settings toggles.
+    private static func handleShelf(_ argument: String) {
+        let shelf = ShelfStateViewModel.shared
+        if argument == "on" || argument == "off" {
+            Defaults[.boringShelf] = argument == "on"
+        } else if argument.hasPrefix("openByDefault=") {
+            Defaults[.openShelfByDefault] = argument.hasSuffix("=1")
+        } else if argument.hasPrefix("addtext:") {
+            shelf.add([ShelfItem(kind: .text(string: String(argument.dropFirst("addtext:".count))))])
+        } else if argument.hasPrefix("removetext:") {
+            let text = String(argument.dropFirst("removetext:".count))
+            for item in shelf.items {
+                if case .text(let string) = item.kind, string == text { shelf.remove(item) }
+            }
+        } else if argument != "state" {
+            ClaudeIslandModel.logger.notice("debug shelf: unknown \(argument, privacy: .public)")
+            return
+        }
+        let vm = ClaudeNotchRegistry.shared.selectedViewModel
+        ClaudeIslandModel.logger.notice("shelfstate after=\(argument, privacy: .public) boringShelf=\(Defaults[.boringShelf], privacy: .public) openShelfByDefault=\(Defaults[.openShelfByDefault], privacy: .public) openLastTab=\(BoringViewCoordinator.shared.openLastTabByDefault, privacy: .public) items=\(shelf.items.count, privacy: .public) view=\(String(describing: BoringViewCoordinator.shared.currentView), privacy: .public) notch=\(String(describing: vm?.notchState), privacy: .public)")
     }
 
     /// `quota:set:<key>=<value>` writes one usage-bar setting in-process, the same

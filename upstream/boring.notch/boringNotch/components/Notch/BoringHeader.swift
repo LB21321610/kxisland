@@ -16,11 +16,11 @@ struct BoringHeader: View {
     var body: some View {
         HStack(spacing: 0) {
             HStack {
-                if (!tvm.isEmpty || coordinator.alwaysShowTabs) && Defaults[.boringShelf] {
-                    TabSelectionView()
-                } else if vm.notchState == .open {
-                    EmptyView()
-                }
+                // kxisland: always show the tab bar. Claude / Usage / Weather do not
+                // depend on the shelf, so hiding the bar (shelf off, or shelf empty with
+                // "Always show tabs" off) left them unreachable. TabSelectionView drops
+                // the Shelf button itself when the shelf is disabled.
+                TabSelectionView()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .opacity(vm.notchState == .closed ? 0 : 1)
