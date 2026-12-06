@@ -16,6 +16,7 @@
 | Claude 额度条（`docs/claude-quota-bar-plan.md`） | 完成，已装进安装版。基础部分在 `50c20135`；从账号读额度见"额度条"一节 | `50c20135` |
 | 中文 / 英文界面 + 关于页（`docs/localization-plan.md`） | 完成（2026-12-05）。见"界面语言"一节 | 见 git log |
 | 空闲 / Claude 运行时也显示额度 | 完成，已装进安装版并发布 `v2.7.3-kx.2`。见"额度条"下"空闲 / Claude 运行时也显示额度" | `826be585` |
+| Claude 用量标签页（`docs/claude-usage-tab-plan.md`） | 代码完成，Debug 版验证，账号额度已核对；**已装进安装版（21:10，未提交，包名带 -dirty）**。还等用户亲眼确认。见"用量标签页"一节 | 未提交 |
 
 阶段 1–5 都已完成，并已打包安装到 `/Applications/Boring Notch.app`（见"安装版"）。用户决定**暂不做阶段 6**，两个官方 app 已移到废纸篓（2026-12-04）。下一步见"下一步"。
 
@@ -41,6 +42,7 @@
 - 用户日常用的是 `/Applications/Boring Notch.app`：Release 构建，ad-hoc 签名，**关闭 hardened runtime**。2026-12-05 晚用 `tools/dev/install.sh` 从 commit `826be585`（空闲 / Claude 运行时也显示额度）重新编译安装，安装包 `build/dist/kxisland-2.7.3-826be585.dmg` 就是这份（和安装的二进制指纹一致），同一份发布在 GitHub Release `v2.7.3-kx.2`（预发布，标签指向 `826be585`）。上一版 `kxisland-2.7.3-f1ddc7fe.dmg`（应用名加 kx version）还留在 `build/dist/`，对应 GitHub Release `v2.7.3-kx.1`（也还在）；更早的 `kxisland-2.7.3-3afcbc6b.dmg`（中文 / 英文界面 + 关于页）、`kxisland-2.7.3-54e1c3db.dmg`（额度条 + 从账号读额度）、`kxisland-2.7.3-69931b89.dmg`（阶段 1–5）都已移到废纸篓。安装包在 `build/dist/`（`build/` 不进 git）。
 - 额度条安装版验证：Release 二进制里有 `kxisland.quotaBar*` 键、没有调试命令；签名校验通过；启动后日志 `quota: timer every 60s`、`quota: read 5h=13 7d=36 changed=true`，bridge 正常监听，实时 hook 事件到达。Release 版不能截图，刘海画面要用户自己看。
 - **更新安装版：`bash tools/dev/install.sh`**（一条命令，约 20–40 秒）。它调用 `package.sh` 打包，然后挂载 DMG → 退出正在运行的那份（等进程真正退出）→ 先复制成 `Boring Notch.app.new` 再替换旧的 → 校验签名、核对安装的二进制和包里的一致 → 按路径打开并确认进程起来了。`SKIP_BUILD=1` 复用上次 Release 构建。代码没提交时包名带 `-dirty`，脚本会提示提交后再 `SKIP_BUILD=1 bash tools/dev/package.sh` 打一个干净名字的包。2026-12-05 实测：退出码 0，新安装版启动正常。
+- **2026-12-05 21:10 用户要求安装用量标签页**：`install.sh` 从未提交的代码（基于 `71817f70`）编译安装，包 `build/dist/kxisland-2.7.3-71817f70-dirty.dmg`，安装的二进制 sha256 前缀 `699c9881f742`，签名校验通过，`/Applications` 里只剩这一份（旧版被脚本删掉，没有 `.app.new` 残留）。Release 二进制里有 `models-dev-v1.json`，没有 `cost:` 调试命令。启动后日志：价格从缓存读到 16 个模型，日志扫描复用缓存 101 ms，账号 `needsKeychainAccess`（要在设置里点 Refresh now 重新授权）。提交后要 `SKIP_BUILD=1 bash tools/dev/package.sh` 打干净名字的包，再删掉 `-dirty` 那个。
 - 只打包不安装：`bash tools/dev/package.sh`（编 Release → 检查 Helpers/OpenIslandHooks、签名、hardened runtime 已关 → `build/dist/kxisland-<版本>-<commit>.dmg`）。
 - **每次换安装版都要重新授权钥匙串**：ad-hoc 签名跟着二进制变，而且**源码不变重新编译，二进制也会变**（实测 a21c… → 3d94…），所以"始终允许"每次都会失效。装完去设置 → Claude Code → Usage bar 点 Refresh now → 输入密码 →"始终允许"。不授权时额度条只用 statusLine 文件的数据（设置里 Account 显示 Needs Keychain access）。
 - **为什么关 hardened runtime**：开着时 ad-hoc 签名的主程序加载内置的 `MediaRemoteAdapter.framework` 会被 Library Validation 拒绝（"different Team IDs"），app 一启动就退出。Debug 构建本来就没开 runtime，所以开发版没这个问题。只有苹果公证才需要 hardened runtime。
@@ -137,6 +139,52 @@
 - 新的共用视图 `ClaudeQuotaGaugeSlot`、`ClaudeQuotaMirrorSpacer`、`ClaudeQuotaIdleMetrics`（在 `ClaudeLiveActivity.swift`）。`ContentView` 小改：`showsIdleQuota`、两个 Claude 分支和空闲分支的 `computedChinWidth`、`showWhenIdle` 的动画。
 - 验证（Debug 版截图）：Claude 运行 + 没音乐 → 星标 / 5H / 摄像头 / 7D / 指示点，居中；空闲（临时关 Claude 指示并重启 app）开关开 → 两个额度表居中，开关关 → 原来的空刘海；开脸 → 额度表 + 脸，居中；设置页中文正确。注意外部 `wr` 写的偏好正在运行的 app 读不到，要重启。**没测**：Claude 等你处理 + 额度表的截图、音乐播放时的回归截图、动画过渡。
 - 安装版（`826be585`）：`install.sh` 成功，二进制里有 `kxisland.quotaShowWhenIdle`；用户点了 Refresh now 授权钥匙串后日志 `quota: read source=account 5h=71 7d=44`。安装版刘海画面用户还没反馈。
+
+## 用量标签页（2026-12-05）
+
+计划见 `docs/claude-usage-tab-plan.md`。刘海展开后第 4 个标签（仪表盘图标）：左列 5 小时 / 本周剩余（和超额用量），右列"费用（估算）"三格 + 30 天柱状图，右上角"账号 / 状态栏 · N 分钟前"和刷新按钮。
+
+新文件（`boringNotch/ClaudeIsland/`）：
+
+- `ClaudeModelPricing.swift`：`ClaudeModelRates`（美元 / 百万 token，`tiers` 按 size 排序）、`ClaudeModelPricing.cost/rates(for:)/modelIDCandidates`、内置价格表 `ClaudeBuiltInPricing`（从 Anthropic 官方价格页 `platform.claude.com/docs/en/about-claude/pricing` 抄，2026-12-05 核对；Opus 4–5.5、Sonnet 4–5.5、Haiku 4.5/5.5、Fable 5–5.2；**没放 Mythos**，模型 ID 不确定）、`ModelsDevCatalogCache`（缓存 `~/Library/Caches/kxisland/model-pricing/models-dev-v1.json`，只存 anthropic 的模型；24 小时过期、失败 15 分钟内不重试、同一时刻一个请求、合并保留旧模型、`.atomic` 写盘；变化时发 `kxisland.modelPricingDidChange`）。
+- `ClaudeCostScanner.swift`：扫 `~/.claude/projects`（和 `~/.config/claude/projects`）下所有 `*.jsonl`（含 `subagents/`）。4 MB 分块读、`memchr` 切行、`memmem` 字节预筛，**行长不设上限**，最后一行没换行不解析。增量缓存 `~/Library/Caches/kxisland/cost-usage/claude-v1.json`（按文件存 inode / mtime / size / parsedBytes / rows，只留 31 天内的行）。金额不存，汇总时按当前价格算。`summarize` 出今日 / 本周窗口（`sevenDay.resetsAt - 7 天` 起）/ 近 30 天 / 30 天每日。
+- `ClaudeCostModel.swift`：`@MainActor` 单例。启动 10 秒后扫一次；标签页可见时立即扫、之后每 60 秒；一个串行后台队列，同一时刻一个扫描（扫描中再请求就排一次）；价格变化或 7 天重置时间变化时只重新汇总。日志 `cost: scanned N files (M changed, B new bytes) in X ms, R rows [原因]`。
+- `ClaudeUsageTabView.swift`：`ClaudeUsageTabView`（观察两个模型，`TimelineView` 30 秒刷新）和纯数据的 `ClaudeUsageTabContent`（3 个 `#Preview`：有超额用量 / 没有超额 + 未定价 / 正在扫描）。另有 `ClaudeRelativeTime`、`ClaudePricingStatusText`（设置页和费用标题悬停提示共用）。
+
+改动：`ClaudeQuotaAccountFetcher`（解析 `extra_usage`，分 → 美元，新类型 `ClaudeExtraUsage` / `ClaudeQuotaAccountUsage`，`ClaudeUsageSnapshot` 没动）、`ClaudeQuotaModel`（`extraUsage`，只在账号读取成功时更新，关账号读取时清掉）、`ClaudeSettingsView`（"Usage bar" 分区加只读 "Prices" 行）、`ClaudeIslandDebugControl`（`tab:usage` 和 `cost:` 命令）、上游小改：`enums/generic.swift`（`case usage`）、`TabSelectionView.swift`（第 4 个 `TabModel`）、`ContentView.swift`（`case .usage`）、`boringNotchApp.swift`（`ClaudeCostModel.shared.start()`）。`Localizable.xcstrings` 加了 27 条中文（"Usage" 标 manual，标签栏只显示图标）。`CREDITS.md` 加了 CodexBar 致谢和 MIT 许可全文。
+
+和计划不同 / 计划没写的：
+
+- 账号行"账号 / 状态栏 · N 分钟前"显示的是额度数据的时间（`snapshot.cachedAt`）和来源，不是账号检查时间。
+- 未完成的行连 token 也不算（和 CodexBar 一样），不只是不计价。
+- `context_over_200k` 存成一个 size 200,000 的 tier；有 `tiers` 时忽略 `context_over_200k`（models.dev 自己就是从 tiers 生成它的）。
+- 价格来源文字多了一种"models.dev 缓存，N 前更新"（拉取失败或超过 24 小时）。
+- 刷新按钮同时触发额度刷新（允许钥匙串弹窗）和日志重扫。
+- "本周窗口"标题在英文下会缩小（`minimumScaleFactor 0.75`）才放得下。
+
+**`tiers` 核实结论**：models.dev 仓库 `packages/core/src/schema.ts` 里 `CostTier = Cost + tier{type: "context", size}`；`generate-v2.ts` 把每个 tier 转成 `when = { context = { gt = size } }` 的价格覆盖；`providers/anthropic/models/claude-haiku-5-5.toml` 的注释写明 "Pricing is by prompt length: prompts over 100,000 tokens use the higher tier"。Anthropic 官方价格页 Long context pricing 一节："A request's prompt length counts all of its input tokens, including cache reads and cache writes. Each request is priced on its own"。所以：**prompt（input + cache read + cache write）超过 `tier.size` 时，整条请求的价格换成这一档**；档里没写的价格沿用基础价。`context_over_200k` 是兼容字段，models.dev 只在有 size ≥ 200,000 的 tier 时生成它（所以 Haiku 5.5 只有 `tiers` 没有 `context_over_200k`）。
+
+调试命令（仅 DEBUG）：`tab:usage`；`cost:root:<目录>`（改扫这个目录，用单独的缓存 `debug-claude-v1.json` 并先清空；`cost:root:` 恢复）、`cost:scan`、`cost:dump`（日志打汇总、按模型的 token 和金额，行数 ≤ 50 时逐行打出）、`cost:priceurl:<url>`（models.dev 地址，设置键 `kxisland.debugModelsDevURL`；空值恢复）、`cost:pricerefresh`（立即拉一次价格，不管有没有过期）、`cost:priceload`（重新读价格缓存文件）。
+
+### 验证结果（Debug 版，2026-12-05 晚）
+
+- 编译：Debug `xcodebuild` 成功；新文件没有新警告（只有原有的 `SecKeychainSetUserInteractionAllowed` 弃用警告）。pbxproj 没改（同步组）。
+- 截图（`post snapshot:`）：中文、英文各一张，两列不重叠、文字不截断（英文"This week's window"缩小后放下）；第一次扫描时三格显示转圈；空目录显示"没有找到 Claude Code 日志"。真实数据下左列是状态栏数据（2 小时前，所以整列变暗 0.4），因为 Debug 版还没授权钥匙串。
+- 构造日志（`cost:root` 指向 scratchpad 里的假目录，`opus-5-5` 用 models.dev 价 4/20/0.2/5）：同一 `message.id + requestId` 出现 3 次只算最后一次（out=100，$0.006）；1 小时缓存写入 1,000,000 → $8.000000；未完成行 `inc=true` 不计；`claude-foo-9` 计 2000 token、金额不计、`unpriced=true`；1.5 MB 的长行（usage 在行尾）计入；subagent 文件和主会话文件里同一条只算一次（留下主会话那行）；没换行的最后一行第一次不解析，补换行后计入一次（这次读了 245 字节 = 那一行 + 换行）；追加一行只读了 244 字节。合计 $8.136 / 1,009,600 token，和手算一致。
+- 价格兜底：`cost:priceurl` 指向 `127.0.0.1:9` + `cost:pricerefresh` → 拉取失败，设置页显示"models.dev cache, updated 4 min ago"，金额照旧（source=modelsDev）；删掉缓存文件 + `cost:priceload` → 设置页"Built-in price table"，金额同样 $8.136（source=builtIn）；恢复地址 + `cost:pricerefresh` → "models.dev ok, 16 anthropic models"，缓存重写。
+- 隐私：把地址指向本机 `nc -l` 抓到的请求只有 `GET /api.json` 和系统默认头（Host、Accept、Accept-Language、Accept-Encoding、`User-Agent: Boring%20Notch/271 CFNetwork/… Darwin/25.6.0`），没有模型名、路径或用户信息；URLSession 用 ephemeral 配置，不带 cookie。
+- 性能：删掉扫描缓存后启动，第一次全量扫描 623 个文件、436.8 MB，**1.55–1.63 秒**；之后没有新数据的扫描 52–88 ms。内存：第一版扫描期间 RSS 从约 345 MB 涨到 736 MB 且不回落（整次扫描在一个队列任务里，自动释放的缓冲区堆到最后）；每个文件、每个读块加 `autoreleasepool` 后，扫描只让 RSS 从 333 MB 涨到 377 MB。models.dev 6.7 MB 的解析也包了 `autoreleasepool`。**扫描时刘海动画卡不卡还没请用户看**。
+- 和 CodexBar 对比（`codexbar cost --provider claude --format json --refresh --days 30`，CodexBar 0.77.0，和我们的 `cost:dump` 相隔几秒，期间这个对话还在写日志）：近 30 天 我们 $273.2898 / 586,725,251 token，CodexBar $273.3193 / 586,810,211（差 0.01%）；今日 我们 $48.3401 / 114,032,078，CodexBar（`sessionCostUSD`）$48.4088 / 114,291,087（差 0.14%，是两次之间新写的日志）。本周窗口 CLI 不输出；我们 $106.66，CodexBar 12-02 到 12-05 四天的日合计 $106.73（我们从周三 07:00 起算，所以略少）。近 30 天里只有 Claude 模型（opus-5-5 / fable-5-2 / opus-4-8），没有未定价的。注意 CodexBar 会用 models.dev 里其他 provider 给 DeepSeek / MiMo 这类模型定价，我们只用 anthropic，所以如果 30 天内有这类日志，两边会不一样。
+- 弹出卡片：停在用量标签页时 `hooktest.sh approve` → 弹卡片时切到 Claude 标签、批准成功。处理完刘海自己收起，标签回到 Home。从暂存器标签做同样的测试结果一样：没有鼠标停在刘海上时，处理完刘海收起，`close()` 会把标签重置成 Home，这是原来就有的行为。**"回到用量标签页"要用户把鼠标放在刘海上亲手试**（`NOPOST=1` 后在刘海上点允许）。
+- 语言：测试时用 `lang:en` 截了英文，最后 `lang:zh-Hans` 切回中文（用户原来的设置）。
+
+**没测 / 要用户做的**：
+
+1. ~~账号数据~~ 已核对（21:07，用户在 Debug 版授权钥匙串后）：日志 `quota: account 5h=14 7d=2`；标签页显示 5 小时剩余 86%（4:41 后重置）、本周剩余 98%（周三 07:00 重置），= 100 − 已用；同一时刻 `codexbar usage --provider claude` 是 Session 14%、Weekly 2%、"Resets Dec 9 at 7am (America/Toronto)"，一致。（本周已用从状态栏 2 小时前的 37% 掉到 2%，两边都是这个数，是账号那边的数据，不是我们的问题。）超额用量那一行**没显示**，CodexBar 输出里也没有超额用量；但我们没打出 `extra_usage` 的原始内容，**分不清是账号没开超额，还是接口没返回这个字段**。超额行的真实显示（金额对 claude.ai 用量页）没测到。没有和终端 `/usage` 直接对比，用 CodexBar（同一个接口）代替。
+2. 用户亲眼看：标签页样子、刷新按钮、数字和柱子的变化动画、扫描时刘海动画不卡、鼠标停在刘海上时弹卡片处理完回到用量标签页。
+3. 外接显示器、"减少动态效果"。
+
+已知限制：快速模式（日志里 `speed`）按标准价算，实际是更高的价格；地区倍率（`inference_geo` 为 us 时 1.1 倍）也没算；Batch 折扣没算（Claude Code 不用 Batch）。
 
 ## 界面语言（2026-12-05）
 

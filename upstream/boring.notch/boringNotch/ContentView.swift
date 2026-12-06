@@ -402,6 +402,8 @@ struct ContentView: View {
                         ShelfView()
                     case .claude:
                         ClaudeNotchView() // kxisland
+                    case .usage:
+                        ClaudeUsageTabView() // kxisland
                     }
                 }
                 .transition(

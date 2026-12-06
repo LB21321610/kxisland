@@ -1,0 +1,522 @@
+//
+//  ClaudeUsageTabView.swift
+//  boringNotch
+//
+//  kxisland: the open notch's fourth tab. Left: what is left of the 5-hour and
+//  weekly quotas, plus extra usage when the account has it. Right: an
+//  estimated API cost of the Claude Code logs (today, this week's window, the
+//  last 30 days) and a 30-day bar chart.
+//
+
+import OpenIslandCore
+import SwiftUI
+
+struct ClaudeUsageTabView: View {
+    @ObservedObject private var quota = ClaudeQuotaModel.shared
+    @ObservedObject private var cost = ClaudeCostModel.shared
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            ClaudeUsageTabContent(
+                snapshot: quota.snapshot,
+                snapshotSource: quota.snapshotSource,
+                extra: quota.extraUsage,
+                accountStatus: quota.accountStatus,
+                isStale: quota.isStale(now: context.date),
+                palette: quota.palette,
+                summary: cost.summary,
+                isScanning: cost.isScanning,
+                pricingStatus: cost.pricingStatus,
+                now: context.date,
+                onRefresh: {
+                    ClaudeQuotaModel.shared.reloadNow(reason: "usage tab", userInitiated: true)
+                    ClaudeCostModel.shared.scan(reason: "refresh button")
+                }
+            )
+        }
+        .onAppear { ClaudeCostModel.shared.setTabVisible(true) }
+        .onDisappear { ClaudeCostModel.shared.setTabVisible(false) }
+    }
+}
+
+/// The tab's content from plain values (previews use it directly).
+struct ClaudeUsageTabContent: View {
+    let snapshot: ClaudeUsageSnapshot?
+    let snapshotSource: String?
+    let extra: ClaudeExtraUsage?
+    let accountStatus: ClaudeQuotaAccountStatus
+    let isStale: Bool
+    let palette: ClaudeQuotaPaletteChoice
+    let summary: ClaudeCostSummary?
+    let isScanning: Bool
+    let pricingStatus: ModelsDevCatalogCache.Status
+    let now: Date
+    let onRefresh: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            quotaColumn
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Rectangle()
+                .fill(Color.white.opacity(0.12))
+                .frame(width: 1)
+                .padding(.vertical, 2)
+            costColumn
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .padding(.horizontal, 6)
+        .padding(.top, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .transition(.opacity)
+    }
+
+    // MARK: Quota column
+
+    private var showsExtra: Bool { extra?.isEnabled == true }
+
+    @ViewBuilder
+    private var quotaColumn: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Spacer(minLength: 0)
+            if snapshot?.fiveHour == nil && snapshot?.sevenDay == nil {
+                Text(accountStatus == .ok || accountStatus == .idle
+                     ? String(localized: "No quota data") : accountStatus.summary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.gray)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                VStack(alignment: .leading, spacing: showsExtra ? 9 : 14) {
+                    ClaudeUsageBarRow(content: fiveHourRow, palette: palette)
+                    ClaudeUsageBarRow(content: weekRow, palette: palette)
+                    if showsExtra, let extra {
+                        ClaudeUsageBarRow(content: extraRow(extra), palette: palette)
+                    }
+                }
+                .opacity(isStale ? 0.4 : 1)
+                .animation(.easeInOut(duration: 0.5), value: isStale)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// "Account · 2 min ago" and the refresh button.
+    private var sourceLine: some View {
+        HStack(spacing: 4) {
+            Text(sourceText)
+                .font(.system(size: 10))
+                .foregroundStyle(.gray)
+                .lineLimit(1)
+            Button(action: onRefresh) {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.gray)
+                    .frame(width: 18, height: 16)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Refresh now"))
+        }
+    }
+
+    private var sourceText: String {
+        guard let cachedAt = snapshot?.cachedAt else { return "" }
+        let ago = ClaudeRelativeTime.text(cachedAt, now: now)
+        return snapshotSource == "account"
+            ? String(localized: "Account · \(ago)")
+            : String(localized: "Status line · \(ago)")
+    }
+
+    private var fiveHourRow: ClaudeUsageBarRow.Content {
+        let label = String(localized: "5 hours left")
+        guard let window = snapshot?.fiveHour, !isPast(window.resetsAt) else {
+            return .missing(label: label)
+        }
+        let left = Self.remaining(window)
+        var detail: String?
+        var spokenReset = ""
+        if let resetsAt = window.resetsAt {
+            if resetsAt.timeIntervalSince(now) < 24 * 3600 {
+                detail = String(localized: "Resets in \(ClaudeQuotaGauge.countdown(until: resetsAt, now: now))")
+                spokenReset = Self.spokenCountdown(until: resetsAt, now: now)
+            } else {
+                detail = String(localized: "Resets \(Self.weekday(resetsAt))")
+                spokenReset = detail ?? ""
+            }
+        }
+        return .init(
+            label: label, value: "\(left)%", detail: detail,
+            fill: Double(left) / 100, usedPercentage: window.usedPercentage,
+            spoken: String(localized: "5-hour quota \(left)% left. \(spokenReset)")
+        )
+    }
+
+    private var weekRow: ClaudeUsageBarRow.Content {
+        let label = String(localized: "This week left")
+        guard let window = snapshot?.sevenDay, !isPast(window.resetsAt) else {
+            return .missing(label: label)
+        }
+        let left = Self.remaining(window)
+        let detail = window.resetsAt.map { String(localized: "Resets \(Self.weekday($0))") }
+        return .init(
+            label: label, value: "\(left)%", detail: detail,
+            fill: Double(left) / 100, usedPercentage: window.usedPercentage,
+            spoken: String(localized: "Weekly quota \(left)% left. \(detail ?? "")")
+        )
+    }
+
+    private func extraRow(_ extra: ClaudeExtraUsage) -> ClaudeUsageBarRow.Content {
+        let label = String(localized: "Extra usage")
+        guard let used = extra.usedPercentage else { return .missing(label: label) }
+        let amounts: String
+        if let usedDollars = extra.usedDollars, let limit = extra.limitDollars {
+            amounts = "\(Self.money(usedDollars, currency: extra.currency)) / \(Self.money(limit, currency: extra.currency))"
+        } else {
+            amounts = "\(Int(used.rounded()))%"
+        }
+        return .init(
+            label: label, value: amounts, detail: String(localized: "This month"),
+            fill: min(max(used / 100, 0), 1), usedPercentage: used,
+            spoken: String(localized: "Extra usage \(amounts) this month")
+        )
+    }
+
+    private func isPast(_ date: Date?) -> Bool {
+        guard let date else { return false }
+        return date <= now
+    }
+
+    private static func remaining(_ window: ClaudeUsageWindow) -> Int {
+        max(0, 100 - min(Int(window.usedPercentage.rounded()), 100))
+    }
+
+    private static func spokenCountdown(until date: Date, now: Date) -> String {
+        let minutes = max(0, Int(date.timeIntervalSince(now)) + 59) / 60
+        return String(localized: "Resets in \(minutes / 60) h \(minutes % 60) min")
+    }
+
+    /// "Wed 15:00" / "周三 15:00" in the app's language.
+    static func weekday(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: AppLanguage.current.rawValue)
+        formatter.setLocalizedDateFormatFromTemplate("EEEHHmm")
+        return formatter.string(from: date)
+    }
+
+    static func money(_ value: Double, currency: String?) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .currency
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.currencyCode = currency ?? "USD"
+        formatter.minimumFractionDigits = 0
+        formatter.maximumFractionDigits = value < 100 ? 2 : 0
+        return formatter.string(from: NSNumber(value: value)) ?? String(format: "$%.2f", value)
+    }
+
+    // MARK: Cost column
+
+    private var costColumn: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                Text("Cost (estimated)")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.gray)
+                    .help(Text(ClaudePricingStatusText.text(pricingStatus, now: now)))
+                if summary?.hasUnpriced == true {
+                    Image(systemName: "exclamationmark.circle")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.gray)
+                        .help(Text("Some models have no price and are not counted"))
+                        .accessibilityLabel(Text("Some models have no price and are not counted"))
+                }
+                Spacer(minLength: 6)
+                sourceLine
+            }
+            .frame(height: 16)
+
+            if let summary, summary.hasNoLogs {
+                Spacer(minLength: 0)
+                Text("No Claude Code logs found")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.gray)
+                Spacer(minLength: 0)
+            } else {
+                Spacer(minLength: 4)
+                HStack(alignment: .top, spacing: 8) {
+                    costCell(String(localized: "Today"), total: summary?.today)
+                    weekCell
+                    costCell(String(localized: "Last 30 days"), total: summary?.last30Days)
+                }
+                Spacer(minLength: 6)
+                ClaudeCostChart(days: summary?.daily ?? [], palette: palette)
+                    .frame(height: 40)
+                HStack {
+                    Text(summary?.daily.first.map { Self.shortDate($0.day) } ?? "")
+                    Spacer(minLength: 4)
+                    Text(summary.map { String(localized: "Today \(Self.cost($0.today.cost))") } ?? "")
+                }
+                .font(.system(size: 10).monospacedDigit())
+                .foregroundStyle(.gray)
+                .padding(.top, 3)
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var weekCell: some View {
+        let title = String(localized: "This week's window")
+        if summary != nil, summary?.weekWindow == nil {
+            ClaudeCostCell(title: title, amount: "—", detail: String(localized: "No quota data"), isLoading: false)
+        } else {
+            costCell(title, total: summary?.weekWindow)
+        }
+    }
+
+    private func costCell(_ title: String, total: ClaudeCostTotal?) -> some View {
+        ClaudeCostCell(
+            title: title,
+            amount: total.map { Self.cost($0.cost) } ?? "",
+            detail: total.map { String(localized: "\(Self.tokens($0.tokens)) tok") } ?? "",
+            isLoading: summary == nil
+        )
+    }
+
+    /// "≈$38.95"; no cents from $1,000 up.
+    static func cost(_ value: Double) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.minimumFractionDigits = value < 1000 ? 2 : 0
+        formatter.maximumFractionDigits = value < 1000 ? 2 : 0
+        return "≈$" + (formatter.string(from: NSNumber(value: value)) ?? String(format: "%.2f", value))
+    }
+
+    /// 950, 4.5K, 93M, 1.2B: one decimal under 10, none above.
+    static func tokens(_ value: Int) -> String {
+        guard value >= 1000 else { return "\(value)" }
+        let units: [(Double, String)] = [(1e9, "B"), (1e6, "M"), (1e3, "K")]
+        let number = Double(value)
+        for (size, suffix) in units where number >= size {
+            let scaled = number / size
+            let text = scaled < 10
+                ? String(format: "%.1f", scaled).replacingOccurrences(of: ".0", with: "")
+                : String(Int(scaled.rounded()))
+            return text + suffix
+        }
+        return "\(value)"
+    }
+
+    static func shortDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "MM/dd"
+        return formatter.string(from: date)
+    }
+}
+
+// MARK: - Pieces
+
+/// One quota row: label and "value · detail" over an 8 pt bar.
+struct ClaudeUsageBarRow: View {
+    struct Content {
+        var label: String
+        var value: String
+        var detail: String?
+        /// 0...1, the bar's length.
+        var fill: Double
+        /// Picks the colour tier (tiers always go by what is used).
+        var usedPercentage: Double
+        var spoken: String
+        var isMissing = false
+
+        static func missing(label: String) -> Self {
+            Self(label: label, value: "—", detail: nil, fill: 0, usedPercentage: 0,
+                 spoken: String(localized: "\(label): no data"), isMissing: true)
+        }
+    }
+
+    let content: Content
+    let palette: ClaudeQuotaPaletteChoice
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(content.label)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.gray)
+                    .lineLimit(1)
+                Spacer(minLength: 6)
+                Text(content.value)
+                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(content.isMissing ? .gray : .white)
+                    .contentTransition(.numericText())
+                if let detail = content.detail {
+                    Text(verbatim: "· \(detail)")
+                        .font(.system(size: 11).monospacedDigit())
+                        .foregroundStyle(.gray)
+                }
+            }
+            .lineLimit(1)
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.12))
+                    Capsule()
+                        .fill(colour)
+                        .frame(width: geometry.size.width * min(max(content.fill, 0), 1))
+                }
+            }
+            .frame(height: 8)
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+            .animation(.spring(response: 0.6, dampingFraction: 0.85), value: content.fill)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(content.spoken))
+    }
+
+    private var colour: Color {
+        let tier = ClaudeQuotaTier(percentage: content.usedPercentage)
+        return ClaudeQuotaPalette.of(palette).bright[Int(tier.heat)].color
+    }
+}
+
+private struct ClaudeCostCell: View {
+    let title: String
+    let amount: String
+    let detail: String
+    let isLoading: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.system(size: 10))
+                .foregroundStyle(.gray)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .allowsTightening(true)
+                .frame(height: 13, alignment: .leading)
+            if isLoading {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(height: 20)
+            } else {
+                Text(amount)
+                    .font(.system(size: 17, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .contentTransition(.numericText())
+                Text(detail)
+                    .font(.system(size: 11).monospacedDigit())
+                    .foregroundStyle(.gray)
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .animation(.smooth, value: amount)
+    }
+}
+
+/// 30 bars, the tallest day full height; today in the palette's "plenty" colour.
+private struct ClaudeCostChart: View {
+    let days: [ClaudeCostDay]
+    let palette: ClaudeQuotaPaletteChoice
+
+    var body: some View {
+        GeometryReader { geometry in
+            let count = max(days.count, 30)
+            let spacing: CGFloat = 2
+            let width = max(1, (geometry.size.width - spacing * CGFloat(count - 1)) / CGFloat(count))
+            let maxCost = days.map(\.cost).max() ?? 0
+            HStack(alignment: .bottom, spacing: spacing) {
+                ForEach(Array(days.enumerated()), id: \.offset) { index, day in
+                    let isToday = index == days.count - 1
+                    let height = maxCost > 0 ? geometry.size.height * CGFloat(day.cost / maxCost) : 0
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .fill(isToday ? ClaudeQuotaPalette.of(palette).bright[0].color : Color(red: 0x48 / 255, green: 0x48 / 255, blue: 0x4A / 255))
+                        .frame(width: width, height: max(day.cost > 0 ? 2 : 1, height))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .animation(.spring(response: 0.6, dampingFraction: 0.85), value: days.map(\.cost))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Short relative times ("just now", "2 min ago", "3 h ago", "4 d ago").
+enum ClaudeRelativeTime {
+    static func text(_ date: Date, now: Date) -> String {
+        let minutes = max(0, Int(now.timeIntervalSince(date) / 60))
+        switch minutes {
+        case 0: return String(localized: "just now")
+        case ..<60: return String(localized: "\(minutes) min ago")
+        case ..<(24 * 60): return String(localized: "\(minutes / 60) h ago")
+        default: return String(localized: "\(minutes / (24 * 60)) d ago")
+        }
+    }
+}
+
+/// Where the prices come from, for Settings and the cost title's tooltip.
+enum ClaudePricingStatusText {
+    static func text(_ status: ModelsDevCatalogCache.Status, now: Date) -> String {
+        guard let fetchedAt = status.fetchedAt else { return String(localized: "Built-in price table") }
+        let ago = ClaudeRelativeTime.text(fetchedAt, now: now)
+        let isStale = now.timeIntervalSince(fetchedAt) > ModelsDevCatalogCache.staleAfter
+        return status.lastFetchFailed || isStale
+            ? String(localized: "models.dev cache, updated \(ago)")
+            : String(localized: "models.dev, updated \(ago)")
+    }
+}
+
+// MARK: - Previews
+
+#if DEBUG
+private enum ClaudeUsagePreviewData {
+    static let now = Date()
+    static let snapshot = ClaudeUsageSnapshot(
+        fiveHour: ClaudeUsageWindow(usedPercentage: 38, resetsAt: now.addingTimeInterval(2 * 3600 + 14 * 60)),
+        sevenDay: ClaudeUsageWindow(usedPercentage: 59, resetsAt: now.addingTimeInterval(4 * 86_400)),
+        cachedAt: now.addingTimeInterval(-120)
+    )
+    static let extra = ClaudeExtraUsage(isEnabled: true, usedDollars: 37.6, limitDollars: 50, utilization: 75.2, currency: "USD")
+    static func summary(unpriced: Bool) -> ClaudeCostSummary {
+        var summary = ClaudeCostSummary()
+        summary.today = .init(cost: 38.95, tokens: 93_000_000)
+        summary.weekWindow = .init(cost: 212.4, tokens: 512_000_000)
+        summary.last30Days = .init(cost: 1_234.5, tokens: 2_900_000_000)
+        let today = Calendar.current.startOfDay(for: now)
+        summary.daily = (0..<30).map { index in
+            ClaudeCostDay(day: Calendar.current.date(byAdding: .day, value: index - 29, to: today)!,
+                          cost: index == 29 ? 38.95 : Double((index * 37) % 60), tokens: 0)
+        }
+        summary.hasUnpriced = unpriced
+        return summary
+    }
+
+    static func content(extra: ClaudeExtraUsage?, summary: ClaudeCostSummary?, scanning: Bool = false) -> some View {
+        ClaudeUsageTabContent(
+            snapshot: snapshot, snapshotSource: "account", extra: extra, accountStatus: .ok,
+            isStale: false, palette: .neon, summary: summary, isScanning: scanning,
+            pricingStatus: .init(fetchedAt: now.addingTimeInterval(-3600), lastFetchFailed: false),
+            now: now, onRefresh: {}
+        )
+        .frame(width: 616, height: 150)
+        .padding(12)
+        .background(.black)
+    }
+}
+
+#Preview("With extra usage") {
+    ClaudeUsagePreviewData.content(extra: ClaudeUsagePreviewData.extra, summary: ClaudeUsagePreviewData.summary(unpriced: false))
+}
+
+#Preview("No extra usage, unpriced models") {
+    ClaudeUsagePreviewData.content(extra: nil, summary: ClaudeUsagePreviewData.summary(unpriced: true))
+}
+
+#Preview("First scan running") {
+    ClaudeUsagePreviewData.content(extra: nil, summary: nil, scanning: true)
+}
+#endif
