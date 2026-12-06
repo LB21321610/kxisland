@@ -57,7 +57,7 @@ v2.7.3-kx.4 用 Claude Code 对整个项目做了一次代码审查。只算能�
 
 3. 要用 Claude 功能：设置 > Claude Code > **安装 hooks**。这会改 `~/.claude/settings.json`，改之前会在旁边存一份备份。
 4. 要用额度条：设置 > Claude Code > 额度条 > **立即刷新**，钥匙串弹窗里选 **始终允许**。每次更新后都要再做一次。
-5. 应用里的"检查更新"找不到 kx 版本，新版请到 Releases 下载。
+5. 更新：从 2.7.3-kx.5 起，应用会从本仓库的 Releases 自己更新。每天检查一次，安装前会先问你；也可以在菜单栏图标或 设置 > 关于 里点 **检查更新…**。kx.5 之前的版本做不到，要手动装一次 kx.5。更新后要再做一次第 4 步。
 
 ## 运行要求
 
@@ -109,6 +109,12 @@ cd upstream/boring.notch && xcodebuild -project boringNotch.xcodeproj -scheme bo
 
 ```bash
 bash tools/dev/install.sh
+```
+
+发布更新（先提交并推送；需要登录钥匙串里有 Sparkle 签名私钥）：
+
+```bash
+bash tools/dev/release.sh docs/release-notes/kx.<N>.md
 ```
 
 ### 同步上游

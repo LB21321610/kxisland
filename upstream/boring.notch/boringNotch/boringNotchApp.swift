@@ -23,8 +23,16 @@ struct DynamicNotchApp: App {
     init() {
         SandboxPreferencesImport.runIfNeeded()
         AppLanguage.applyAtLaunch()
+        // kxisland: updates come from our GitHub Releases (SUFeedURL). Debug builds
+        // never start the updater, so they cannot replace themselves.
+        #if DEBUG
+        let startsUpdater = false
+        #else
+        UpdaterPreferencesReset.runIfNeeded()
+        let startsUpdater = true
+        #endif
         updaterController = SPUStandardUpdaterController(
-            startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
+            startingUpdater: startsUpdater, updaterDelegate: nil, userDriverDelegate: nil)
 
         // Initialize the settings window controller with the updater controller
         SettingsWindowController.shared.setUpdaterController(updaterController)

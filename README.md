@@ -57,7 +57,7 @@ Get the `.dmg` from [Releases](https://github.com/LB21321610/kxisland/releases).
 
 3. For the Claude features: Settings > Claude Code > **Install hooks**. This changes `~/.claude/settings.json`; a backup copy is saved next to it first.
 4. For the usage bar: Settings > Claude Code > Usage bar > **Refresh now**, then choose **Always Allow** in the Keychain prompt. Do this again after every update.
-5. "Check for Updates" in the app does not find kx versions. Get new versions from Releases.
+5. Updates: from 2.7.3-kx.5 on, the app updates itself from this repository's Releases. It checks once a day and asks before installing; you can also click **Check for Updates…** in the menu bar icon or in Settings > About. Versions before kx.5 cannot do this: install kx.5 by hand once. After an update, do step 4 again.
 
 ## Requirements
 
@@ -109,6 +109,12 @@ Package and install the Release build:
 
 ```bash
 bash tools/dev/install.sh
+```
+
+Publish an update (commit and push first; needs the Sparkle signing key in the login keychain):
+
+```bash
+bash tools/dev/release.sh docs/release-notes/kx.<N>.md
 ```
 
 ### Pull upstream updates
