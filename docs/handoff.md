@@ -39,6 +39,7 @@
 
 ## 安装版（2026-12-05 更新）
 
+- **当前安装版（2026-12-05 21:30）**：`install.sh` 从 commit `bd6ea267`（审查修复）编译安装，包 `build/dist/kxisland-2.7.3-bd6ea267.dmg`，安装的二进制 sha256 前缀 `168bc371ba4c`，签名校验通过，Release 二进制里没有调试命令。启动日志：bridge 监听、observer 注册、`restore: ... sessions 0->26`、账号 `needsKeychainAccess`（要在设置里点 Refresh now 重新授权）。没有发 GitHub Release。下面几条是更早的安装记录。
 - 用户日常用的是 `/Applications/Boring Notch.app`：Release 构建，ad-hoc 签名，**关闭 hardened runtime**。2026-12-05 晚用 `tools/dev/install.sh` 从 commit `826be585`（空闲 / Claude 运行时也显示额度）重新编译安装，安装包 `build/dist/kxisland-2.7.3-826be585.dmg` 就是这份（和安装的二进制指纹一致），同一份发布在 GitHub Release `v2.7.3-kx.2`（预发布，标签指向 `826be585`）。上一版 `kxisland-2.7.3-f1ddc7fe.dmg`（应用名加 kx version）还留在 `build/dist/`，对应 GitHub Release `v2.7.3-kx.1`（也还在）；更早的 `kxisland-2.7.3-3afcbc6b.dmg`（中文 / 英文界面 + 关于页）、`kxisland-2.7.3-54e1c3db.dmg`（额度条 + 从账号读额度）、`kxisland-2.7.3-69931b89.dmg`（阶段 1–5）都已移到废纸篓。安装包在 `build/dist/`（`build/` 不进 git）。
 - 额度条安装版验证：Release 二进制里有 `kxisland.quotaBar*` 键、没有调试命令；签名校验通过；启动后日志 `quota: timer every 60s`、`quota: read 5h=13 7d=36 changed=true`，bridge 正常监听，实时 hook 事件到达。Release 版不能截图，刘海画面要用户自己看。
 - **更新安装版：`bash tools/dev/install.sh`**（一条命令，约 20–40 秒）。它调用 `package.sh` 打包，然后挂载 DMG → 退出正在运行的那份（等进程真正退出）→ 先复制成 `Boring Notch.app.new` 再替换旧的 → 校验签名、核对安装的二进制和包里的一致 → 按路径打开并确认进程起来了。`SKIP_BUILD=1` 复用上次 Release 构建。代码没提交时包名带 `-dirty`，脚本会提示提交后再 `SKIP_BUILD=1 bash tools/dev/package.sh` 打一个干净名字的包。2026-12-05 实测：退出码 0，新安装版启动正常。
@@ -188,7 +189,7 @@
 
 ## 代码审查修复（2026-12-05 晚）
 
-全项目审查找到 5 个确定的 bug，已修（未提交、未装进安装版）：
+全项目审查找到 5 个确定的 bug，已修，提交为 `bd6ea267`，已装进安装版（见"安装版"第一条）：
 
 1. "本周窗口"费用：7 天重置时间已过（旧的额度数据）时不再从旧窗口一直算到现在，改为不算（显示无数据）。`ClaudeCostScanner.summarize`。
 2. 关掉"在收起的刘海中显示 Claude 用量"后，用量标签页的额度也停了。现在标签页可见时照样定时读取，`isEnabled` 只管收起刘海里显示不显示。`ClaudeQuotaModel.setUsageTabVisible`（标签页 onAppear / onDisappear 调用）。
