@@ -8,8 +8,10 @@
 //
 //  Uses Claude Code's own login (Keychain item "Claude Code-credentials") and
 //  the undocumented endpoint GET https://api.anthropic.com/api/oauth/usage.
-//  The token is only sent to api.anthropic.com, never logged or stored, and
-//  never refreshed here: Claude Code refreshes it the next time it runs.
+//  The token is only sent to api.anthropic.com, never logged or stored. The
+//  refresh token is never read or used here: when the login expires,
+//  ClaudeLoginRenewer starts Claude Code in the background so it renews the
+//  login itself.
 //
 
 import Foundation
@@ -25,7 +27,12 @@ enum ClaudeQuotaAccountStatus: Equatable {
     /// No Claude Code login in the Keychain.
     case notLoggedIn
     /// Token expired or rejected; Claude Code renews it the next time it runs.
+    /// Shown when automatic renewal is off (or skipped during its cooldown).
     case tokenExpired
+    /// Claude Code is running in the background to renew the login.
+    case renewing
+    /// Automatic renewal did not work; the reason is already localized.
+    case renewFailed(String)
     case rateLimited
     case failed(String)
 
@@ -36,6 +43,8 @@ enum ClaudeQuotaAccountStatus: Equatable {
         case .needsKeychainAccess: return String(localized: "Needs Keychain access: click Refresh now and allow")
         case .notLoggedIn: return String(localized: "No Claude Code login found")
         case .tokenExpired: return String(localized: "Login expired: open Claude Code once to renew it")
+        case .renewing: return String(localized: "Renewing the Claude login…")
+        case let .renewFailed(reason): return String(localized: "Could not renew the login: \(reason). Open Claude Code once.")
         case .rateLimited: return String(localized: "Rate limited, will retry later")
         case let .failed(reason): return String(localized: "Failed: \(reason)")
         }
@@ -85,6 +94,7 @@ enum ClaudeQuotaAccountFetcher {
         case needsKeychainAccess
         case notLoggedIn
         case tokenExpired
+        case renewFailed(String)
         case rateLimited
         case other(String)
 
@@ -93,6 +103,7 @@ enum ClaudeQuotaAccountFetcher {
             case .needsKeychainAccess: return .needsKeychainAccess
             case .notLoggedIn: return .notLoggedIn
             case .tokenExpired: return .tokenExpired
+            case let .renewFailed(reason): return .renewFailed(reason)
             case .rateLimited: return .rateLimited
             case let .other(reason): return .failed(reason)
             }
@@ -137,6 +148,23 @@ enum ClaudeQuotaAccountFetcher {
         let result = ClaudeQuotaAccountToken(accessToken: token, expiresAt: expiresAt)
         guard result.isUsable(at: Date()) else { return .failure(.tokenExpired) }
         return .success(result)
+    }
+
+    /// When Claude Code last wrote its login to the Keychain. Reads attributes
+    /// only (no secret), never shows a dialog. Nil when there is no item.
+    static func credentialsModificationDate() -> Date? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        let status: OSStatus = withKeychainInteraction(allowed: false) {
+            SecItemCopyMatching(query as CFDictionary, &item)
+        }
+        guard status == errSecSuccess, let attributes = item as? [String: Any] else { return nil }
+        return attributes[kSecAttrModificationDate as String] as? Date
     }
 
     /// The login keychain's ACL dialogs ignore kSecUseAuthenticationUI, so the

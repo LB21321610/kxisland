@@ -25,6 +25,7 @@ struct ClaudeSettingsView: View {
     @AppStorage(ClaudeQuotaSettings.refreshSecondsKey) private var quotaRefreshSeconds = ClaudeQuotaSettings.defaultRefreshSeconds
     @AppStorage(ClaudeQuotaSettings.useAccountKey) private var quotaUseAccount = true
     @AppStorage(ClaudeQuotaSettings.showWhenIdleKey) private var quotaShowWhenIdle = true
+    @AppStorage(ClaudeQuotaSettings.autoRenewKey) private var quotaAutoRenew = true
 
     var body: some View {
         Form {
@@ -90,6 +91,11 @@ struct ClaudeSettingsView: View {
                 .disabled(!quotaEnabled)
                 Toggle("Read usage from your Claude account", isOn: $quotaUseAccount)
                     .disabled(!quotaEnabled)
+                Toggle(isOn: $quotaAutoRenew) {
+                    Text("Renew the Claude login automatically")
+                    Text("When the login expires, kxisland starts Claude Code in the background for a few seconds so it can renew the login. Nothing is sent to the model.")
+                }
+                .disabled(!quotaEnabled || !quotaUseAccount)
                 if quotaUseAccount {
                     LabeledContent("Account") {
                         TimelineView(.periodic(from: .now, by: 30)) { context in

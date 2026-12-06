@@ -11,7 +11,9 @@
 //  "kxisland.debug.resolve" with object = "approve" | "deny" | "answer:<text>",
 //  plus "later" (snooze the popout card), "popstate" (log popout state) and
 //  "quota:reload" (read the Claude usage cache file now) and
-//  "quota:set:<key>=<value>" (write a usage-bar setting in-process).
+//  "quota:set:<key>=<value>" (write a usage-bar setting in-process) and
+//  "quota:renew" (run one Claude login renewal now, expired or not; skips the
+//  cooldown) and "quota:refresh" (same as the "Refresh now" button).
 //  Also "settings:<pane>" / "settings:close", "settingsshot:<dir>" (Settings
 //  window page by page) and "lang:en" / "lang:zh-Hans" (switch language;
 //  relaunches). "snapshot:<dir>" also writes titled windows as titled-N.png.
@@ -108,6 +110,20 @@ enum ClaudeIslandDebugControl {
         }
         if command == "quota:reload" {
             ClaudeQuotaModel.shared.reloadNow(reason: "debug command", userInitiated: false)
+            return
+        }
+        if command == "quota:refresh" {
+            // Same as the "Refresh now" button.
+            ClaudeQuotaModel.shared.reloadNow(reason: "debug refresh", userInitiated: true)
+            return
+        }
+        if command == "quota:renew" {
+            let modified = ClaudeQuotaAccountFetcher.credentialsModificationDate()
+            ClaudeIslandModel.logger.notice("debug quota:renew keychain modified \(String(describing: modified), privacy: .public)")
+            Task {
+                let outcome = await ClaudeLoginRenewer.shared.renew(userInitiated: true)
+                ClaudeIslandModel.logger.notice("debug quota:renew \(String(describing: outcome), privacy: .public)")
+            }
             return
         }
         if command.hasPrefix("quota:set:") {
@@ -248,7 +264,8 @@ enum ClaudeIslandDebugControl {
         let allowed = [ClaudeQuotaSettings.enabledKey, ClaudeQuotaSettings.windowKey,
                        ClaudeQuotaSettings.paletteKey, ClaudeQuotaSettings.refreshSecondsKey,
                        ClaudeQuotaSettings.valueKey, ClaudeQuotaSettings.useAccountKey,
-                       ClaudeQuotaSettings.showWhenIdleKey]
+                       ClaudeQuotaSettings.showWhenIdleKey, ClaudeQuotaSettings.autoRenewKey,
+                       ClaudeLoginRenewer.debugClaudePathKey, ClaudeQuotaSettings.debugTokenExpiredKey]
         let parts = assignment.split(separator: "=", maxSplits: 1).map(String.init)
         guard let key = parts.first, allowed.contains(key) else {
             ClaudeIslandModel.logger.notice("debug quota:set refused \(assignment, privacy: .public)")

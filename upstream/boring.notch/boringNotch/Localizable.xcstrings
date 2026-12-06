@@ -5846,6 +5846,38 @@
         }
       }
     },
+    "Claude Code could not be started (error %lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code could not be started (error %lld)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法启动 Claude Code（错误 %lld）"
+          }
+        }
+      }
+    },
+    "Claude Code did not renew it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code did not renew it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 没有续期"
+          }
+        }
+      }
+    },
     "Claude Code hooks" : {
       "localizations" : {
         "en" : {
@@ -5874,6 +5906,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude Code hooks 与卡片"
+          }
+        }
+      }
+    },
+    "Claude Code quit early (status %lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code quit early (status %lld)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 提前退出（状态 %lld）"
+          }
+        }
+      }
+    },
+    "Claude Code was not found" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code was not found"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到 Claude Code"
           }
         }
       }
@@ -7156,6 +7220,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法读取 Claude 设置：%@"
+          }
+        }
+      }
+    },
+    "Could not renew the login: %@. Open Claude Code once." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not renew the login: %@. Open Claude Code once."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法续期登录：%@。请打开一次 Claude Code。"
           }
         }
       }
@@ -20502,6 +20582,38 @@
         }
       }
     },
+    "Renew the Claude login automatically" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renew the Claude login automatically"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动续期 Claude 登录"
+          }
+        }
+      }
+    },
+    "Renewing the Claude login…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renewing the Claude login…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在续期 Claude 登录…"
+          }
+        }
+      }
+    },
     "Repeat" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -27015,6 +27127,22 @@
         }
       }
     },
+    "When the login expires, kxisland starts Claude Code in the background for a few seconds so it can renew the login. Nothing is sent to the model." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the login expires, kxisland starts Claude Code in the background for a few seconds so it can renew the login. Nothing is sent to the model."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录过期时，kxisland 会在后台启动 Claude Code 几秒钟，让它自己续期登录。不会向模型发送任何内容。"
+          }
+        }
+      }
+    },
     "Whichever is higher" : {
       "localizations" : {
         "en" : {
@@ -28162,6 +28290,22 @@
         }
       }
     },
+    "no working folder" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no working folder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有工作文件夹"
+          }
+        }
+      }
+    },
     "selected" : {
       "localizations" : {
         "ar" : {
@@ -28275,6 +28419,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "状态栏"
+          }
+        }
+      }
+    },
+    "the renewed login was not accepted" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the renewed login was not accepted"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "续期后的登录仍被拒绝"
           }
         }
       }

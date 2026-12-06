@@ -72,6 +72,9 @@ enum ClaudeQuotaSettings {
     static let useAccountKey = "kxisland.quotaUseAccount"
     /// Show the gauges in the closed notch when no music or Claude indicator is shown.
     static let showWhenIdleKey = "kxisland.quotaShowWhenIdle"
+    /// When the login has expired, start Claude Code in the background so it
+    /// renews it (see ClaudeLoginRenewer).
+    static let autoRenewKey = "kxisland.quotaAutoRenew"
 
     static let refreshChoices = [15, 30, 60, 120, 300, 600]
     static let defaultRefreshSeconds = 60
@@ -101,6 +104,15 @@ enum ClaudeQuotaSettings {
 
     static var showWhenIdle: Bool {
         UserDefaults.standard.object(forKey: showWhenIdleKey) as? Bool ?? true
+    }
+
+    #if DEBUG
+    /// Debug only: the account read reports an expired login (tests renewal).
+    static let debugTokenExpiredKey = "kxisland.debugTokenExpired"
+    #endif
+
+    static var autoRenew: Bool {
+        UserDefaults.standard.object(forKey: autoRenewKey) as? Bool ?? true
     }
 
     /// The account endpoint is asked at most this often, whatever the interval.
@@ -152,6 +164,7 @@ final class ClaudeQuotaModel: ObservableObject {
     @Published private(set) var refreshSeconds = ClaudeQuotaSettings.refreshSeconds
     @Published private(set) var useAccount = ClaudeQuotaSettings.useAccount
     @Published private(set) var showWhenIdle = ClaudeQuotaSettings.showWhenIdle
+    @Published private(set) var autoRenew = ClaudeQuotaSettings.autoRenew
     @Published private(set) var accountStatus: ClaudeQuotaAccountStatus = .idle
     @Published private(set) var accountCheckedAt: Date?
     /// Where `snapshot` came from: "account" or "status line".
@@ -233,6 +246,8 @@ final class ClaudeQuotaModel: ObservableObject {
         if value != self.value { self.value = value }
         let showWhenIdle = ClaudeQuotaSettings.showWhenIdle
         if showWhenIdle != self.showWhenIdle { self.showWhenIdle = showWhenIdle }
+        let autoRenew = ClaudeQuotaSettings.autoRenew
+        if autoRenew != self.autoRenew { self.autoRenew = autoRenew }
         let useAccount = ClaudeQuotaSettings.useAccount
         if useAccount != self.useAccount {
             self.useAccount = useAccount
@@ -313,8 +328,23 @@ final class ClaudeQuotaModel: ObservableObject {
         return true
     }
 
+    private typealias AccountResult = Result<ClaudeQuotaAccountUsage, ClaudeQuotaAccountFetcher.Failure>
+
     private func readAccount(userInitiated: Bool) async {
         lastAccountAttempt = Date()
+        var result = await fetchAccount(userInitiated: userInitiated)
+        if case .failure(.tokenExpired) = result, autoRenew || userInitiated {
+            result = await renewLogin(userInitiated: userInitiated)
+        }
+        finishAccount(result)
+    }
+
+    private func fetchAccount(userInitiated: Bool) async -> AccountResult {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: ClaudeQuotaSettings.debugTokenExpiredKey) {
+            return .failure(.tokenExpired)
+        }
+        #endif
         var usedCachedToken = false
         var token: ClaudeQuotaAccountToken
         if let cached = accountToken, cached.isUsable(at: Date()) {
@@ -323,7 +353,7 @@ final class ClaudeQuotaModel: ObservableObject {
         } else {
             switch await Self.readToken(allowPrompt: userInitiated) {
             case let .success(fresh): token = fresh
-            case let .failure(failure): return finishAccount(.failure(failure))
+            case let .failure(failure): return .failure(failure)
             }
         }
 
@@ -336,11 +366,44 @@ final class ClaudeQuotaModel: ObservableObject {
                 token = fresh
                 result = await ClaudeQuotaAccountFetcher.fetchUsage(token: token)
             case let .failure(failure):
-                return finishAccount(.failure(failure))
+                return .failure(failure)
             }
         }
         if case .success = result { accountToken = token }
-        finishAccount(result)
+        return result
+    }
+
+    /// The login has expired: let Claude Code renew it in the background, then
+    /// read the Keychain and the usage once more.
+    private func renewLogin(userInitiated: Bool) async -> AccountResult {
+        let renewer = ClaudeLoginRenewer.shared
+        if await renewer.isCoolingDown(userInitiated: userInitiated) {
+            ClaudeIslandModel.logger.info("quota: renew skipped cooldown")
+            // Keep showing why the last attempt failed.
+            if case let .renewFailed(reason) = accountStatus { return .failure(.renewFailed(reason)) }
+            return .failure(.tokenExpired)
+        }
+        let previous = accountStatus
+        accountStatus = .renewing
+        switch await renewer.renew(userInitiated: userInitiated) {
+        case .renewed:
+            accountToken = nil
+            let result = await fetchAccount(userInitiated: userInitiated)
+            if case .failure(.tokenExpired) = result {
+                // The Keychain changed but the login still does not work: do not
+                // start Claude Code again on every tick.
+                await renewer.startCooldown()
+                return .failure(.renewFailed(String(localized: "the renewed login was not accepted")))
+            }
+            return result
+        case .skippedCooldown:
+            if case let .renewFailed(reason) = previous { return .failure(.renewFailed(reason)) }
+            return .failure(.tokenExpired)
+        case .claudeNotFound:
+            return .failure(.renewFailed(String(localized: "Claude Code was not found")))
+        case let .failed(reason):
+            return .failure(.renewFailed(reason.summary))
+        }
     }
 
     private static func readToken(allowPrompt: Bool) async -> Result<ClaudeQuotaAccountToken, ClaudeQuotaAccountFetcher.Failure> {
@@ -349,7 +412,7 @@ final class ClaudeQuotaModel: ObservableObject {
         }.value
     }
 
-    private func finishAccount(_ result: Result<ClaudeQuotaAccountUsage, ClaudeQuotaAccountFetcher.Failure>) {
+    private func finishAccount(_ result: AccountResult) {
         accountCheckedAt = Date()
         switch result {
         case let .success(usage):
