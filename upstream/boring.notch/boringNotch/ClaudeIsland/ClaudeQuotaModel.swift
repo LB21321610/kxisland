@@ -117,8 +117,16 @@ enum ClaudeQuotaSettings {
 
     /// The account endpoint is asked at most this often, whatever the interval.
     static let minAccountInterval: TimeInterval = 60
-    /// Same for "Refresh now" clicks.
+    /// Same for "Refresh now" clicks and the read at a reset time.
     static let minManualAccountInterval: TimeInterval = 5
+
+    /// A window's reset time passed: read again this long after it, so the
+    /// gauge does not wait for the next timer tick.
+    static let resetReadDelay: TimeInterval = 3
+    /// If the account still answers with the old window, try again this often,
+    /// at most `resetReadRetries` times.
+    static let resetRetryDelay: TimeInterval = 20
+    static let resetReadRetries = 3
 
     static var refreshSeconds: Int {
         let value = UserDefaults.standard.integer(forKey: refreshSecondsKey)
@@ -175,6 +183,9 @@ final class ClaudeQuotaModel: ObservableObject {
     private(set) var lastReadAt: Date?
 
     private var timerTask: Task<Void, Never>?
+    /// Read scheduled just after the next reset time (see scheduleResetRead).
+    private var resetTask: Task<Void, Never>?
+    private var resetRetries = 0
     private var loadsInFlight = 0
     private var fileSnapshot: ClaudeUsageSnapshot?
     private var accountSnapshot: ClaudeUsageSnapshot?
@@ -271,6 +282,8 @@ final class ClaudeQuotaModel: ObservableObject {
         timerTask?.cancel()
         timerTask = nil
         guard isReading else {
+            resetTask?.cancel()
+            resetTask = nil
             ClaudeIslandModel.logger.info("quota: disabled, timer stopped")
             return
         }
@@ -284,20 +297,63 @@ final class ClaudeQuotaModel: ObservableObject {
         }
     }
 
-    private func load(userInitiated: Bool) {
+    /// `afterReset`: the read scheduled at a reset time. It skips the 60 s
+    /// account limit (not the backoff) and never asks for Keychain access.
+    private func load(userInitiated: Bool, afterReset: Bool = false) {
         // A background tick never overlaps a read that is still running (for
-        // example one waiting on a Keychain dialog).
+        // example one waiting on a Keychain dialog). That read reschedules the
+        // reset read when it finishes.
         guard userInitiated || loadsInFlight == 0 else { return }
         loadsInFlight += 1
         Task { @MainActor [weak self] in
             guard let self else { return }
             defer { self.loadsInFlight -= 1 }
             await self.readFile()
-            if self.shouldAskAccount(userInitiated: userInitiated) {
+            if self.shouldAskAccount(userInitiated: userInitiated, afterReset: afterReset) {
                 await self.readAccount(userInitiated: userInitiated)
             }
             self.lastReadAt = Date()
             self.publishNewest()
+            self.scheduleResetRead()
+        }
+    }
+
+    /// Reads again just after the earliest reset time of the shown data, so the
+    /// gauge goes from "waiting for new data" to the new window within seconds
+    /// instead of at the next timer tick. If a reset time has already passed
+    /// (the account still answered with the old window), tries a few more times.
+    private func scheduleResetRead() {
+        resetTask?.cancel()
+        resetTask = nil
+        guard isReading, let snapshot else { return }
+        let now = Date()
+        let resets = [snapshot.fiveHour?.resetsAt, snapshot.sevenDay?.resetsAt].compactMap { $0 }
+        // A reset time already passed: retry soon (a few times at most).
+        var retryDelay: TimeInterval?
+        if resets.contains(where: { $0 <= now }) {
+            if resetRetries < ClaudeQuotaSettings.resetReadRetries {
+                retryDelay = ClaudeQuotaSettings.resetRetryDelay
+            }
+        } else {
+            resetRetries = 0
+        }
+        let nextDelay = resets.filter { $0 > now }.min()
+            .map { $0.timeIntervalSince(now) + ClaudeQuotaSettings.resetReadDelay }
+        let isRetry: Bool
+        let delay: TimeInterval
+        switch (retryDelay, nextDelay) {
+        case let (retry?, next?): isRetry = retry <= next; delay = min(retry, next)
+        case let (retry?, nil): isRetry = true; delay = retry
+        case let (nil, next?): isRetry = false; delay = next
+        case (nil, nil): return
+        }
+        ClaudeIslandModel.logger.info("quota: reset read in \(Int(delay.rounded()), privacy: .public)s\(isRetry ? " (retry)" : "", privacy: .public)")
+        resetTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard let self, !Task.isCancelled else { return }
+            if isRetry { self.resetRetries += 1 }
+            ClaudeIslandModel.logger.info("quota: reload requested (reset time)")
+            self.load(userInitiated: false, afterReset: true)
         }
     }
 
@@ -314,7 +370,7 @@ final class ClaudeQuotaModel: ObservableObject {
         }
     }
 
-    private func shouldAskAccount(userInitiated: Bool) -> Bool {
+    private func shouldAskAccount(userInitiated: Bool, afterReset: Bool) -> Bool {
         guard useAccount else { return false }
         let now = Date()
         if userInitiated {
@@ -323,6 +379,10 @@ final class ClaudeQuotaModel: ObservableObject {
             return now.timeIntervalSince(last) >= ClaudeQuotaSettings.minManualAccountInterval
         }
         if let until = accountBackoffUntil, now < until { return false }
+        if afterReset {
+            guard let last = lastAccountAttempt else { return true }
+            return now.timeIntervalSince(last) >= ClaudeQuotaSettings.minManualAccountInterval
+        }
         if let last = lastAccountAttempt,
            now.timeIntervalSince(last) < ClaudeQuotaSettings.minAccountInterval { return false }
         return true
