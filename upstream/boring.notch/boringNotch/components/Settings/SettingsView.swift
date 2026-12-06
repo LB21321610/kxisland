@@ -39,6 +39,9 @@ struct SettingsView: View {
                 NavigationLink(value: "Calendar") {
                     Label("Calendar", systemImage: "calendar")
                 }
+                NavigationLink(value: "Weather") { // kxisland
+                    Label("Weather", systemImage: "cloud.sun")
+                }
                 NavigationLink(value: "HUD") {
                     Label("HUDs", systemImage: "dial.medium.fill")
                 }
@@ -82,6 +85,8 @@ struct SettingsView: View {
                     Media()
                 case "Calendar":
                     CalendarSettings()
+                case "Weather":
+                    WeatherSettingsView() // kxisland
                 case "HUD":
                     HUD()
                 case "Battery":

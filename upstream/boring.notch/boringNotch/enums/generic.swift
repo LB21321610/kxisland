@@ -29,6 +29,7 @@ public enum NotchViews {
     case shelf
     case claude // kxisland
     case usage // kxisland
+    case weather // kxisland
 }
 
 enum SettingsEnum {

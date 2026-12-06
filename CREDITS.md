@@ -33,3 +33,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Open-Meteo
+
+The Weather tab uses [Weather data by Open-Meteo.com](https://open-meteo.com/) (forecast API and geocoding API), offered under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The free API is for non-commercial use (under 10,000 calls a day). kxisland shows the data as Open-Meteo returns it, except that numbers are rounded and the first hour shows the current conditions. City search results come from the GeoNames database (CC BY 4.0) through Open-Meteo. The tab and the Weather settings pane link to Open-Meteo next to the data.
+
+天气标签页的数据来自 Open-Meteo（预报和城市搜索接口，CC BY 4.0 许可，免费版仅限非商业用途）。显示时数字做了四舍五入，第一个小时显示当前实况。城市搜索的数据来自 GeoNames（CC BY 4.0）。标签页和设置页在数据旁边放了 Open-Meteo 的链接。

@@ -18,7 +18,8 @@ let tabs = [
     TabModel(label: "Home", icon: "house.fill", view: .home),
     TabModel(label: "Shelf", icon: "tray.fill", view: .shelf),
     TabModel(label: "Claude", icon: "sparkle", view: .claude), // kxisland
-    TabModel(label: "Usage", icon: "gauge.with.dots.needle.67percent", view: .usage) // kxisland
+    TabModel(label: "Usage", icon: "gauge.with.dots.needle.67percent", view: .usage), // kxisland
+    TabModel(label: "Weather", icon: "cloud.sun.fill", view: .weather) // kxisland
 ]
 
 struct TabSelectionView: View {
@@ -49,6 +50,7 @@ struct TabSelectionView: View {
             }
         }
         .clipShape(Capsule())
+        .padding(.trailing, 12) // kxisland: keep the tabs clear of the camera
     }
 }
 

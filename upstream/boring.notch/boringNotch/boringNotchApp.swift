@@ -286,6 +286,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         ClaudeIslandModel.shared.start()
         ClaudeQuotaModel.shared.start()
         ClaudeCostModel.shared.start()
+        WeatherModel.shared.start() // kxisland
         ClaudePopoutController.shared.start()
         AppLanguage.reopenSettingsIfNeeded()
 

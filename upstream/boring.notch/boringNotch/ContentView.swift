@@ -404,6 +404,8 @@ struct ContentView: View {
                         ClaudeNotchView() // kxisland
                     case .usage:
                         ClaudeUsageTabView() // kxisland
+                    case .weather:
+                        WeatherTabView() // kxisland
                     }
                 }
                 .transition(

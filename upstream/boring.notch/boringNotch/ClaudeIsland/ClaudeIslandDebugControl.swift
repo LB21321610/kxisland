@@ -82,6 +82,7 @@ enum ClaudeIslandDebugControl {
             case "shelf": BoringViewCoordinator.shared.currentView = .shelf
             case "claude": BoringViewCoordinator.shared.currentView = .claude
             case "usage": BoringViewCoordinator.shared.currentView = .usage
+            case "weather": BoringViewCoordinator.shared.currentView = .weather
             default: BoringViewCoordinator.shared.currentView = .home
             }
             return
@@ -109,6 +110,10 @@ enum ClaudeIslandDebugControl {
         }
         if command.hasPrefix("cost:") {
             handleCost(String(command.dropFirst("cost:".count)))
+            return
+        }
+        if command.hasPrefix("weather:") {
+            handleWeather(String(command.dropFirst("weather:".count)))
             return
         }
         if command == "sessions" {
@@ -251,6 +256,71 @@ enum ClaudeIslandDebugControl {
             ModelsDevCatalogCache.shared.reloadFromDisk()
         } else {
             ClaudeIslandModel.logger.notice("debug cost: unknown \(command, privacy: .public)")
+        }
+    }
+
+    /// `weather:refresh` (ignores the one-minute gap), `weather:press` (as the
+    /// refresh button), `weather:wake` (posts a wake notification), `weather:dump`,
+    /// `weather:city:<name>` (first search result; empty clears the city),
+    /// `weather:search:<text>` (types into the Settings search field),
+    /// `weather:location:on|off` (the setting only, no permission request),
+    /// `weather:interval:<minutes>` (update interval, as the Settings picker),
+    /// `weather:fixture:<file>` (Open-Meteo JSON instead of the network; empty
+    /// goes back), `weather:url:<url>` (forecast URL; empty restores it) and
+    /// `weather:age:<minutes>` (move the fetch time back).
+    private static func handleWeather(_ command: String) {
+        let model = WeatherModel.shared
+        if command == "refresh" {
+            model.refresh(reason: "debug command", trigger: .forced)
+        } else if command == "press" {
+            // Same path as the tab's refresh button (one-minute gap applies).
+            model.refresh(reason: "refresh button", trigger: .user)
+        } else if command == "wake" {
+            // In-process wake notification (tests the observer, not real sleep).
+            NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
+        } else if command == "dump" {
+            model.debugDump()
+        } else if command.hasPrefix("city:") {
+            let name = String(command.dropFirst("city:".count))
+            guard !name.isEmpty else {
+                WeatherSettings.setCity(nil)
+                return
+            }
+            Task { @MainActor in
+                let language = AppLanguage.current == .chinese ? "zh" : "en"
+                switch await WeatherClient.search(name, language: language) {
+                case let .success(places):
+                    ClaudeIslandModel.logger.notice("weather: search \(name, privacy: .public) -> \(places.map(\.fullName).joined(separator: " | "), privacy: .public)")
+                    if let first = places.first { WeatherSettings.setCity(first) }
+                case let .failure(error):
+                    ClaudeIslandModel.logger.notice("weather: search failed \(error.localizedDescription, privacy: .public)")
+                }
+            }
+        } else if command.hasPrefix("interval:"), let minutes = Int(command.dropFirst("interval:".count)) {
+            UserDefaults.standard.set(minutes, forKey: WeatherSettings.refreshMinutesKey)
+        } else if command == "location:on" || command == "location:off" {
+            // Writes the setting only: unlike the Settings toggle, never asks for permission.
+            UserDefaults.standard.set(command == "location:on", forKey: WeatherSettings.useLocationKey)
+        } else if command.hasPrefix("search:") {
+            NotificationCenter.default.post(name: Notification.Name("kxisland.debugWeatherSearch"),
+                                            object: String(command.dropFirst("search:".count)))
+        } else if command.hasPrefix("fixture:") {
+            let path = String(command.dropFirst("fixture:".count))
+            model.debugFixture = path.isEmpty ? nil : URL(fileURLWithPath: path)
+            ClaudeIslandModel.logger.notice("weather: fixture \(path.isEmpty ? "off" : path, privacy: .public)")
+            model.refresh(reason: "debug fixture", trigger: .forced)
+        } else if command.hasPrefix("url:") {
+            let url = String(command.dropFirst("url:".count))
+            if url.isEmpty {
+                UserDefaults.standard.removeObject(forKey: WeatherClient.debugURLKey)
+            } else {
+                UserDefaults.standard.set(url, forKey: WeatherClient.debugURLKey)
+            }
+            ClaudeIslandModel.logger.notice("weather: url \(url.isEmpty ? "default" : url, privacy: .public)")
+        } else if command.hasPrefix("age:"), let minutes = Int(command.dropFirst("age:".count)) {
+            model.debugSetAge(minutes: minutes)
+        } else {
+            ClaudeIslandModel.logger.notice("debug weather: unknown \(command, privacy: .public)")
         }
     }
 

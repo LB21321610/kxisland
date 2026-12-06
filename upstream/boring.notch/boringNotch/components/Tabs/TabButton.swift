@@ -16,7 +16,9 @@ struct TabButton: View {
     var body: some View {
         Button(action: onClick) {
             Image(systemName: icon)
-                .padding(.horizontal, 15)
+                // kxisland: was .padding(.horizontal, 15). Five tabs overflowed under the
+                // camera; buttons now shrink to share the width left of it.
+                .frame(minWidth: 28, idealWidth: 46, maxWidth: 46)
                 .contentShape(Capsule())
         }
         .buttonStyle(PlainButtonStyle())
