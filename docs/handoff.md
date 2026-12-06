@@ -16,7 +16,7 @@
 | Claude 额度条（`docs/claude-quota-bar-plan.md`） | 完成，已装进安装版。基础部分在 `50c20135`；从账号读额度见"额度条"一节 | `50c20135` |
 | 中文 / 英文界面 + 关于页（`docs/localization-plan.md`） | 完成（2026-12-05）。见"界面语言"一节 | 见 git log |
 | 空闲 / Claude 运行时也显示额度 | 完成，已装进安装版并发布 `v2.7.3-kx.2`。见"额度条"下"空闲 / Claude 运行时也显示额度" | `826be585` |
-| Claude 用量标签页（`docs/claude-usage-tab-plan.md`） | 代码完成，Debug 版验证，账号额度已核对；**已装进安装版（21:10，未提交，包名带 -dirty）**。还等用户亲眼确认。见"用量标签页"一节 | 未提交 |
+| Claude 用量标签页（`docs/claude-usage-tab-plan.md`） | 完成，已提交并装进安装版（2026-12-05 21:10）。Debug 版验证，账号额度已核对；还等用户亲眼确认动画等。见"用量标签页"一节 | `c9927921` |
 
 阶段 1–5 都已完成，并已打包安装到 `/Applications/Boring Notch.app`（见"安装版"）。用户决定**暂不做阶段 6**，两个官方 app 已移到废纸篓（2026-12-04）。下一步见"下一步"。
 
@@ -42,7 +42,7 @@
 - 用户日常用的是 `/Applications/Boring Notch.app`：Release 构建，ad-hoc 签名，**关闭 hardened runtime**。2026-12-05 晚用 `tools/dev/install.sh` 从 commit `826be585`（空闲 / Claude 运行时也显示额度）重新编译安装，安装包 `build/dist/kxisland-2.7.3-826be585.dmg` 就是这份（和安装的二进制指纹一致），同一份发布在 GitHub Release `v2.7.3-kx.2`（预发布，标签指向 `826be585`）。上一版 `kxisland-2.7.3-f1ddc7fe.dmg`（应用名加 kx version）还留在 `build/dist/`，对应 GitHub Release `v2.7.3-kx.1`（也还在）；更早的 `kxisland-2.7.3-3afcbc6b.dmg`（中文 / 英文界面 + 关于页）、`kxisland-2.7.3-54e1c3db.dmg`（额度条 + 从账号读额度）、`kxisland-2.7.3-69931b89.dmg`（阶段 1–5）都已移到废纸篓。安装包在 `build/dist/`（`build/` 不进 git）。
 - 额度条安装版验证：Release 二进制里有 `kxisland.quotaBar*` 键、没有调试命令；签名校验通过；启动后日志 `quota: timer every 60s`、`quota: read 5h=13 7d=36 changed=true`，bridge 正常监听，实时 hook 事件到达。Release 版不能截图，刘海画面要用户自己看。
 - **更新安装版：`bash tools/dev/install.sh`**（一条命令，约 20–40 秒）。它调用 `package.sh` 打包，然后挂载 DMG → 退出正在运行的那份（等进程真正退出）→ 先复制成 `Boring Notch.app.new` 再替换旧的 → 校验签名、核对安装的二进制和包里的一致 → 按路径打开并确认进程起来了。`SKIP_BUILD=1` 复用上次 Release 构建。代码没提交时包名带 `-dirty`，脚本会提示提交后再 `SKIP_BUILD=1 bash tools/dev/package.sh` 打一个干净名字的包。2026-12-05 实测：退出码 0，新安装版启动正常。
-- **2026-12-05 21:10 用户要求安装用量标签页**：`install.sh` 从未提交的代码（基于 `71817f70`）编译安装，包 `build/dist/kxisland-2.7.3-71817f70-dirty.dmg`，安装的二进制 sha256 前缀 `699c9881f742`，签名校验通过，`/Applications` 里只剩这一份（旧版被脚本删掉，没有 `.app.new` 残留）。Release 二进制里有 `models-dev-v1.json`，没有 `cost:` 调试命令。启动后日志：价格从缓存读到 16 个模型，日志扫描复用缓存 101 ms，账号 `needsKeychainAccess`（要在设置里点 Refresh now 重新授权）。提交后要 `SKIP_BUILD=1 bash tools/dev/package.sh` 打干净名字的包，再删掉 `-dirty` 那个。
+- **2026-12-05 21:10 用户要求安装用量标签页**：`install.sh` 从未提交的代码（基于 `71817f70`）编译安装，包 `build/dist/kxisland-2.7.3-71817f70-dirty.dmg`，安装的二进制 sha256 前缀 `699c9881f742`，签名校验通过，`/Applications` 里只剩这一份（旧版被脚本删掉，没有 `.app.new` 残留）。Release 二进制里有 `models-dev-v1.json`，没有 `cost:` 调试命令。启动后日志：价格从缓存读到 16 个模型，日志扫描复用缓存 101 ms，账号 `needsKeychainAccess`（要在设置里点 Refresh now 重新授权）。随后提交为 `c9927921`，`SKIP_BUILD=1 package.sh` 打出 `build/dist/kxisland-2.7.3-c9927921.dmg`（里面的二进制也是 `699c9881f742`，和安装的一致），`-dirty` 包已移到废纸篓。还没发 GitHub Release。
 - 只打包不安装：`bash tools/dev/package.sh`（编 Release → 检查 Helpers/OpenIslandHooks、签名、hardened runtime 已关 → `build/dist/kxisland-<版本>-<commit>.dmg`）。
 - **每次换安装版都要重新授权钥匙串**：ad-hoc 签名跟着二进制变，而且**源码不变重新编译，二进制也会变**（实测 a21c… → 3d94…），所以"始终允许"每次都会失效。装完去设置 → Claude Code → Usage bar 点 Refresh now → 输入密码 →"始终允许"。不授权时额度条只用 statusLine 文件的数据（设置里 Account 显示 Needs Keychain access）。
 - **为什么关 hardened runtime**：开着时 ad-hoc 签名的主程序加载内置的 `MediaRemoteAdapter.framework` 会被 Library Validation 拒绝（"different Team IDs"），app 一启动就退出。Debug 构建本来就没开 runtime，所以开发版没这个问题。只有苹果公证才需要 hardened runtime。
