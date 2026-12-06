@@ -333,10 +333,20 @@ final class ClaudeQuotaModel: ObservableObject {
     private func readAccount(userInitiated: Bool) async {
         lastAccountAttempt = Date()
         var result = await fetchAccount(userInitiated: userInitiated)
-        if case .failure(.tokenExpired) = result, autoRenew || userInitiated {
+        // Account reading may have been turned off while waiting (a renewal
+        // takes up to ~14 s): its cleanup must not be undone.
+        guard useAccount else { return logDroppedAccountResult() }
+        // Only the switch decides: with it off, kxisland never starts Claude Code,
+        // not even for "Refresh now" (user's choice, 2026-12-06).
+        if case .failure(.tokenExpired) = result, autoRenew {
             result = await renewLogin(userInitiated: userInitiated)
+            guard useAccount else { return logDroppedAccountResult() }
         }
         finishAccount(result)
+    }
+
+    private func logDroppedAccountResult() {
+        ClaudeIslandModel.logger.info("quota: account result dropped, account reading is off")
     }
 
     private func fetchAccount(userInitiated: Bool) async -> AccountResult {
@@ -388,6 +398,8 @@ final class ClaudeQuotaModel: ObservableObject {
         switch await renewer.renew(userInitiated: userInitiated) {
         case .renewed:
             accountToken = nil
+            // Turned off meanwhile: do not read the Keychain again (readAccount drops the result).
+            guard useAccount else { return .failure(.tokenExpired) }
             let result = await fetchAccount(userInitiated: userInitiated)
             if case .failure(.tokenExpired) = result {
                 // The Keychain changed but the login still does not work: do not

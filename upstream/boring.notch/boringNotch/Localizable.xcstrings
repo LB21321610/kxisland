@@ -5910,18 +5910,66 @@
         }
       }
     },
-    "Claude Code quit early (status %lld)" : {
+    "Claude Code needs you to log in again" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude Code quit early (status %lld)"
+            "value" : "Claude Code needs you to log in again"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude Code 提前退出（状态 %lld）"
+            "value" : "Claude Code 需要重新登录"
+          }
+        }
+      }
+    },
+    "Claude Code quit early (exit code %lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code quit early (exit code %lld)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 提前退出（退出码 %lld）"
+          }
+        }
+      }
+    },
+    "Claude Code showed a screen kxisland does not recognise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code showed a screen kxisland does not recognise"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 显示了 kxisland 无法识别的画面"
+          }
+        }
+      }
+    },
+    "Claude Code was ended by signal %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code was ended by signal %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 被信号 %lld 终止"
           }
         }
       }
