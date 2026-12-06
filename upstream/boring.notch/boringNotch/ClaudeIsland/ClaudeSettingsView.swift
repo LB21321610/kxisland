@@ -17,6 +17,7 @@ struct ClaudeSettingsView: View {
     @AppStorage(ClaudePopoutSettings.completionEnabledKey) private var popoutCompletion = true
     @AppStorage(ClaudePopoutSettings.completionSecondsKey) private var completionSeconds = 5
     @ObservedObject private var quota = ClaudeQuotaModel.shared
+    @ObservedObject private var cost = ClaudeCostModel.shared
     @AppStorage(ClaudeQuotaSettings.enabledKey) private var quotaEnabled = true
     @AppStorage(ClaudeQuotaSettings.windowKey) private var quotaWindow: ClaudeQuotaWindowChoice = .both
     @AppStorage(ClaudeQuotaSettings.paletteKey) private var quotaPalette: ClaudeQuotaPaletteChoice = .neon
@@ -100,6 +101,12 @@ struct ClaudeSettingsView: View {
                 LabeledContent("Current") {
                     TimelineView(.periodic(from: .now, by: 30)) { context in
                         Text(Self.quotaSummary(quota.snapshot, source: quota.snapshotSource, remaining: quotaValue == .remaining, now: context.date))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                LabeledContent("Prices") {
+                    TimelineView(.periodic(from: .now, by: 60)) { context in
+                        Text(ClaudePricingStatusText.text(cost.pricingStatus, now: context.date))
                             .foregroundStyle(.secondary)
                     }
                 }

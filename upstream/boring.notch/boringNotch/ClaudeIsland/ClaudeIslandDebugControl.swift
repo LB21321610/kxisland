@@ -81,6 +81,7 @@ enum ClaudeIslandDebugControl {
             switch command.dropFirst("tab:".count) {
             case "shelf": BoringViewCoordinator.shared.currentView = .shelf
             case "claude": BoringViewCoordinator.shared.currentView = .claude
+            case "usage": BoringViewCoordinator.shared.currentView = .usage
             default: BoringViewCoordinator.shared.currentView = .home
             }
             return
@@ -104,6 +105,10 @@ enum ClaudeIslandDebugControl {
         }
         if command.hasPrefix("quota:set:") {
             setQuotaPreference(String(command.dropFirst("quota:set:".count)))
+            return
+        }
+        if command.hasPrefix("cost:") {
+            handleCost(String(command.dropFirst("cost:".count)))
             return
         }
         if command == "sessions" {
@@ -216,6 +221,37 @@ enum ClaudeIslandDebugControl {
             defaults.set(parts[1], forKey: key)
         }
         ClaudeIslandModel.logger.notice("debug quota:set \(assignment, privacy: .public)")
+    }
+
+    /// `cost:root:<dir>` scans <dir> instead of ~/.claude/projects (own,
+    /// fresh cache; `cost:root:` goes back), `cost:scan`, `cost:dump` (summary
+    /// and, for few rows, each row in the log), `cost:priceurl:<url>` (models.dev
+    /// URL; empty restores it), `cost:pricerefresh` (fetch prices now) and
+    /// `cost:priceload` (re-read the price cache file).
+    private static func handleCost(_ command: String) {
+        let model = ClaudeCostModel.shared
+        if command.hasPrefix("root:") {
+            let path = String(command.dropFirst("root:".count))
+            model.debugSetRoot(path.isEmpty ? nil : URL(fileURLWithPath: path, isDirectory: true))
+        } else if command == "scan" {
+            model.scan(reason: "debug command")
+        } else if command == "dump" {
+            model.debugDump()
+        } else if command.hasPrefix("priceurl:") {
+            let url = String(command.dropFirst("priceurl:".count))
+            if url.isEmpty {
+                UserDefaults.standard.removeObject(forKey: ModelsDevCatalogCache.debugURLKey)
+            } else {
+                UserDefaults.standard.set(url, forKey: ModelsDevCatalogCache.debugURLKey)
+            }
+            ClaudeIslandModel.logger.notice("cost: price url \(url.isEmpty ? "default" : url, privacy: .public)")
+        } else if command == "pricerefresh" {
+            ModelsDevCatalogCache.shared.refreshIfNeeded(force: true)
+        } else if command == "priceload" {
+            ModelsDevCatalogCache.shared.reloadFromDisk()
+        } else {
+            ClaudeIslandModel.logger.notice("debug cost: unknown \(command, privacy: .public)")
+        }
     }
 
     private static func dumpSessions() {

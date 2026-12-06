@@ -42,6 +42,31 @@ enum ClaudeQuotaAccountStatus: Equatable {
     }
 }
 
+/// Paid usage beyond the plan ("extra usage"). Amounts are in dollars (the
+/// endpoint sends cents). kxisland's own type: `ClaudeUsageSnapshot` belongs to
+/// open-vibe-island and is left alone.
+struct ClaudeExtraUsage: Equatable, Sendable {
+    let isEnabled: Bool
+    let usedDollars: Double?
+    let limitDollars: Double?
+    let utilization: Double?
+    let currency: String?
+
+    /// Used share of the monthly limit, 0–100.
+    var usedPercentage: Double? {
+        if let usedDollars, let limitDollars, limitDollars > 0 {
+            return usedDollars / limitDollars * 100
+        }
+        return utilization
+    }
+}
+
+/// One successful read of the usage endpoint.
+struct ClaudeQuotaAccountUsage: Sendable {
+    let snapshot: ClaudeUsageSnapshot
+    let extra: ClaudeExtraUsage?
+}
+
 struct ClaudeQuotaAccountToken: Sendable {
     let accessToken: String
     let expiresAt: Date?
@@ -129,7 +154,7 @@ enum ClaudeQuotaAccountFetcher {
 
     // MARK: Request
 
-    static func fetchUsage(token: ClaudeQuotaAccountToken) async -> Result<ClaudeUsageSnapshot, Failure> {
+    static func fetchUsage(token: ClaudeQuotaAccountToken) async -> Result<ClaudeQuotaAccountUsage, Failure> {
         var request = URLRequest(url: usageURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         request.setValue("Bearer \(token.accessToken)", forHTTPHeaderField: "Authorization")
         request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
@@ -154,24 +179,40 @@ enum ClaudeQuotaAccountFetcher {
         default:
             return .failure(.other("HTTP \(code)"))
         }
-        guard let snapshot = parse(data, fetchedAt: Date()) else {
+        guard let usage = parse(data, fetchedAt: Date()) else {
             return .failure(.other("Unexpected response"))
         }
-        return .success(snapshot)
+        return .success(usage)
     }
 
-    /// `five_hour` / `seven_day` with `utilization` (0–100) and ISO `resets_at`.
-    static func parse(_ data: Data, fetchedAt: Date) -> ClaudeUsageSnapshot? {
+    /// `five_hour` / `seven_day` with `utilization` (0–100) and ISO `resets_at`,
+    /// plus `extra_usage` (paid usage beyond the plan).
+    static func parse(_ data: Data, fetchedAt: Date) -> ClaudeQuotaAccountUsage? {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         func window(_ key: String) -> ClaudeUsageWindow? {
             guard let window = object[key] as? [String: Any],
                   let value = (window["utilization"] as? NSNumber)?.doubleValue else { return nil }
             return ClaudeUsageWindow(usedPercentage: value, resetsAt: date(window["resets_at"]))
         }
-        return ClaudeUsageSnapshot(
+        let snapshot = ClaudeUsageSnapshot(
             fiveHour: window("five_hour"),
             sevenDay: window("seven_day") ?? window("seven_day_oauth_apps"),
             cachedAt: fetchedAt
+        )
+        return ClaudeQuotaAccountUsage(snapshot: snapshot, extra: extraUsage(object["extra_usage"]))
+    }
+
+    /// `extra_usage`: `is_enabled`, `monthly_limit` and `used_credits` in cents,
+    /// `utilization` (0–100) and `currency`. Nil when the field is missing.
+    static func extraUsage(_ value: Any?) -> ClaudeExtraUsage? {
+        guard let extra = value as? [String: Any] else { return nil }
+        func number(_ key: String) -> Double? { (extra[key] as? NSNumber)?.doubleValue }
+        return ClaudeExtraUsage(
+            isEnabled: (extra["is_enabled"] as? NSNumber)?.boolValue ?? false,
+            usedDollars: number("used_credits").map { $0 / 100 },
+            limitDollars: number("monthly_limit").map { $0 / 100 },
+            utilization: number("utilization"),
+            currency: extra["currency"] as? String
         )
     }
 

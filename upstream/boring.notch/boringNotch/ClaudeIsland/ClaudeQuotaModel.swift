@@ -156,6 +156,9 @@ final class ClaudeQuotaModel: ObservableObject {
     @Published private(set) var accountCheckedAt: Date?
     /// Where `snapshot` came from: "account" or "status line".
     @Published private(set) var snapshotSource: String?
+    /// Extra usage from the account (the status line file has none, so a file
+    /// read never clears it). Nil until the account has been read.
+    @Published private(set) var extraUsage: ClaudeExtraUsage?
     private(set) var lastReadAt: Date?
 
     private var timerTask: Task<Void, Never>?
@@ -220,6 +223,7 @@ final class ClaudeQuotaModel: ObservableObject {
                 accountSnapshot = nil
                 accountToken = nil
                 accountStatus = .idle
+                extraUsage = nil
             }
             load(userInitiated: false)
         }
@@ -328,11 +332,13 @@ final class ClaudeQuotaModel: ObservableObject {
         }.value
     }
 
-    private func finishAccount(_ result: Result<ClaudeUsageSnapshot, ClaudeQuotaAccountFetcher.Failure>) {
+    private func finishAccount(_ result: Result<ClaudeQuotaAccountUsage, ClaudeQuotaAccountFetcher.Failure>) {
         accountCheckedAt = Date()
         switch result {
-        case let .success(snapshot):
+        case let .success(usage):
+            let snapshot = usage.snapshot
             accountSnapshot = snapshot.isEmpty ? nil : snapshot
+            if usage.extra != extraUsage { extraUsage = usage.extra }
             accountBackoff = 0
             accountBackoffUntil = nil
             if accountStatus != .ok { accountStatus = .ok }

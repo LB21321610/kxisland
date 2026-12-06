@@ -285,6 +285,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         ClaudeIslandModel.shared.start()
         ClaudeQuotaModel.shared.start()
+        ClaudeCostModel.shared.start()
         ClaudePopoutController.shared.start()
         AppLanguage.reopenSettingsIfNeeded()
 
