@@ -14,6 +14,8 @@ import SwiftUI
 struct WeatherTabView: View {
     @ObservedObject private var model = WeatherModel.shared
 
+    @EnvironmentObject var vm: BoringViewModel
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             WeatherTabContent(
@@ -27,7 +29,8 @@ struct WeatherTabView: View {
                 lastError: model.lastError,
                 now: context.date,
                 onRefresh: { WeatherModel.shared.refresh(reason: "refresh button", trigger: .user) },
-                onOpenSettings: { WeatherModel.openSettings() }
+                onOpenSettings: { WeatherModel.openSettings() },
+                compact: WeatherTabContent.isCompact(headerHeight: max(24, vm.effectiveClosedNotchHeight))
             )
         }
         .onAppear { WeatherModel.shared.setTabVisible(true) }
@@ -49,6 +52,8 @@ struct WeatherTabContent: View {
     let now: Date
     let onRefresh: () -> Void
     let onOpenSettings: () -> Void
+    /// Drops the hourly rain row, for a tall top row (see `isCompact`).
+    var compact = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Drives the column fade-in and the trace drawing when the tab appears.
@@ -56,6 +61,14 @@ struct WeatherTabContent: View {
 
     static let hourCount = 8
     static let dayCount = 5
+
+    /// The open notch is 190 pt for every screen, so the content gets what the
+    /// top row (the closed notch height, 24-45 pt) leaves. Above this the
+    /// content is taller than that and pushes the notch down (and its top row
+    /// up), so the hourly rain row goes. Measured with the `notch:` debug
+    /// command; see docs/adaptive-screen-plan.md.
+    static let compactAboveHeaderHeight: CGFloat = 34
+    static func isCompact(headerHeight: CGFloat) -> Bool { headerHeight > compactAboveHeaderHeight }
 
     private var age: TimeInterval? { fetchedAt.map { now.timeIntervalSince($0) } }
 
@@ -272,8 +285,8 @@ struct WeatherTabContent: View {
         case .loading:
             VStack(spacing: 0) {
                 headerRow
-                WeatherHourlyStrip.placeholder(count: Self.hourCount)
-                    .padding(.top, 4)
+                WeatherHourlyStrip.placeholder(count: Self.hourCount, showsRain: !compact)
+                    .padding(.top, 2)
                 divider
                 WeatherDailyStrip.placeholder(count: Self.dayCount)
             }
@@ -290,9 +303,10 @@ struct WeatherTabContent: View {
                         hours: Self.hoursStartingNow(forecast, now: now),
                         timeZone: forecast.timeZone,
                         appeared: appeared,
-                        reduceMotion: reduceMotion
+                        reduceMotion: reduceMotion,
+                        showsRain: !compact
                     )
-                    .padding(.top, 4)
+                    .padding(.top, 2)
                     divider
                     WeatherDailyStrip(
                         days: forecast.days(from: now, count: Self.dayCount),
@@ -331,7 +345,7 @@ struct WeatherTabContent: View {
         Rectangle()
             .fill(Color.white.opacity(0.12))
             .frame(height: 1)
-            .padding(.vertical, 6)
+            .padding(.vertical, 3)
     }
 
     /// "Next 8 hours" on the left; "Open-Meteo · 3 min ago" and refresh on the right.
@@ -386,6 +400,7 @@ private struct WeatherHourlyStrip: View {
     let timeZone: TimeZone
     let appeared: Bool
     let reduceMotion: Bool
+    var showsRain = true
 
     // Fixed row heights, so the trace can find the temperature row.
     static let timeHeight: CGFloat = 13
@@ -438,10 +453,12 @@ private struct WeatherHourlyStrip: View {
                 .padding(.horizontal, 3)
                 .background(Color.black)
                 .frame(height: Self.temperatureHeight)
-            Text(WeatherFormat.rain(hour.precipitationProbability) ?? "")
-                .font(.system(size: 10).monospacedDigit())
-                .foregroundStyle(WeatherPalette.rainColour(hour.precipitationProbability))
-                .frame(height: Self.rainHeight)
+            if showsRain {
+                Text(WeatherFormat.rain(hour.precipitationProbability) ?? "")
+                    .font(.system(size: 10).monospacedDigit())
+                    .foregroundStyle(WeatherPalette.rainColour(hour.precipitationProbability))
+                    .frame(height: Self.rainHeight)
+            }
         }
     }
 
@@ -468,14 +485,14 @@ private struct WeatherHourlyStrip: View {
     }
 
     /// Thin bars where the numbers will be.
-    static func placeholder(count: Int) -> some View {
+    static func placeholder(count: Int, showsRain: Bool) -> some View {
         HStack(spacing: 0) {
             ForEach(0..<count, id: \.self) { _ in
                 VStack(spacing: spacing) {
                     WeatherPlaceholder(width: 18, height: 4).frame(height: timeHeight)
                     WeatherPlaceholder(width: 14, height: 4).frame(height: iconHeight)
                     WeatherPlaceholder(width: 20, height: 5).frame(height: temperatureHeight)
-                    Color.clear.frame(height: rainHeight)
+                    if showsRain { Color.clear.frame(height: rainHeight) }
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -548,7 +565,7 @@ private struct WeatherDailyStrip: View {
         let high = days.map(\.high).max() ?? 0
         HStack(spacing: 14) {
             ForEach(Array(days.enumerated()), id: \.offset) { index, day in
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
                         Text(index == 0 ? WeatherFormat.todayText : WeatherFormat.weekday(day.date, timeZone))
                             .font(.system(size: 10))
@@ -603,7 +620,7 @@ private struct WeatherDailyStrip: View {
     static func placeholder(count: Int) -> some View {
         HStack(spacing: 14) {
             ForEach(0..<count, id: \.self) { _ in
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         WeatherPlaceholder(width: 18, height: 4)
                         WeatherPlaceholder(width: 12, height: 4)

@@ -17,6 +17,9 @@
 //  relaunches). "snapshot:<dir>" also writes titled windows as titled-N.png.
 //  "shelf:on" / "shelf:off" / "shelf:openByDefault=1|0" / "shelf:addtext:<t>" /
 //  "shelf:removetext:<t>" / "shelf:state" exercise the shelf-off tab bar fix.
+//  "notch:<w>x<h>" (e.g. notch:260x45) overrides the closed notch width / height
+//  used for layout, to simulate other screens; "notch:reset" removes it. Both
+//  close the notch first; send "open" afterwards.
 //
 
 #if DEBUG
@@ -125,6 +128,10 @@ enum ClaudeIslandDebugControl {
         }
         if command.hasPrefix("shelf:") {
             handleShelf(String(command.dropFirst("shelf:".count)))
+            return
+        }
+        if command.hasPrefix("notch:") {
+            handleNotchSize(String(command.dropFirst("notch:".count)))
             return
         }
         let model = ClaudeIslandModel.shared
@@ -368,6 +375,44 @@ enum ClaudeIslandDebugControl {
         for window in NSApp.windows {
             ClaudeIslandModel.logger.notice("window \(String(describing: type(of: window)), privacy: .public) visible=\(window.isVisible, privacy: .public) frame=\(NSStringFromRect(window.frame), privacy: .public) screen=\(NSStringFromRect(window.screen?.frame ?? .zero), privacy: .public)")
         }
+        for vm in ClaudeNotchRegistry.shared.viewModels {
+            ClaudeIslandModel.logger.notice("notch screen=\(vm.screenUUID ?? "nil", privacy: .public) closed=\(NSStringFromSize(vm.closedNotchSize), privacy: .public) effectiveHeight=\(vm.effectiveClosedNotchHeight, privacy: .public) size=\(NSStringFromSize(vm.notchSize), privacy: .public)")
+        }
+    }
+
+    /// `notch:<w>x<h>` writes the debug notch width / height read by
+    /// `getClosedNotchSize`; `notch:reset` removes them. Either side may be
+    /// omitted (`notch:260x`, `notch:x45`) to keep the real value.
+    private static func handleNotchSize(_ argument: String) {
+        let widthKey = "kxisland.debugNotchWidth"
+        let heightKey = "kxisland.debugNotchHeight"
+        if argument == "reset" {
+            UserDefaults.standard.removeObject(forKey: widthKey)
+            UserDefaults.standard.removeObject(forKey: heightKey)
+        } else {
+            let parts = argument.split(separator: "x", omittingEmptySubsequences: false)
+            guard parts.count == 2 else {
+                ClaudeIslandModel.logger.notice("debug notch: bad argument \(argument, privacy: .public)")
+                return
+            }
+            for (part, key) in [(parts[0], widthKey), (parts[1], heightKey)] {
+                if let value = Double(part) {
+                    UserDefaults.standard.set(value, forKey: key)
+                } else {
+                    UserDefaults.standard.removeObject(forKey: key)
+                }
+            }
+        }
+        // adjustWindowPosition (on notchHeightChanged) sets notchSize to the closed
+        // size even when the notch is open, so close first; close() also re-reads
+        // closedNotchSize. Open again with `open`.
+        for vm in ClaudeNotchRegistry.shared.viewModels {
+            if vm.notchState == .open { vm.close() }
+            vm.closedNotchSize = getClosedNotchSize(screenUUID: vm.screenUUID)
+        }
+        NotificationCenter.default.post(name: Notification.Name.notchHeightChanged, object: nil)
+        ClaudeIslandModel.logger.notice("debug notch: \(argument, privacy: .public)")
+        dumpWindows()
     }
 }
 #endif

@@ -74,5 +74,15 @@ enum MusicPlayerImageSizes {
         }
     }
 
+    #if DEBUG
+    // kxisland: debug override to simulate other screens (`notch:<w>x<h>` debug command).
+    if let width = UserDefaults.standard.object(forKey: "kxisland.debugNotchWidth") as? Double {
+        notchWidth = width
+    }
+    if let height = UserDefaults.standard.object(forKey: "kxisland.debugNotchHeight") as? Double {
+        notchHeight = height
+    }
+    #endif
+
     return .init(width: notchWidth, height: notchHeight)
 }
