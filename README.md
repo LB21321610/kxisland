@@ -10,8 +10,21 @@ It keeps what Boring Notch does (music, calendar, shelf, HUD) and adds:
 
 - Claude Code permission, question and finished cards in the notch: allow, deny or answer without switching windows.
 - A Claude indicator in the closed notch while Claude is working or waiting for you.
-- A Claude usage bar next to music in the closed notch.
+- A Claude usage bar in the closed notch: next to music, next to the Claude indicator, or on its own when the notch is idle.
 - A Chinese / English interface: Settings > General > Language. English is the default.
+
+## 📋 Roadmap
+
+- [x] Boring Notch features: music, calendar, shelf, HUD 🎧
+- [x] Claude Code permission, question and finished cards in the notch 🤖
+- [x] Claude indicator in the closed notch ✨
+- [x] Claude usage bar, also shown when no music is playing 📊
+- [x] Chinese / English interface 🌐
+- [ ] Time left until the Claude usage resets ⏱️
+- [ ] Battery level of paired devices 🔋
+- [ ] Quick app launcher 🚀
+- [ ] Bluetooth live activity: an AirPods-style animation when a device connects 🎧
+- [ ] Weather view ⛅
 
 ## Download
 
