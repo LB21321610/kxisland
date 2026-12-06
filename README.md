@@ -20,7 +20,7 @@ It keeps what Boring Notch does (music, calendar, shelf, HUD) and adds:
 - [x] Claude indicator in the closed notch ✨
 - [x] Claude usage bar, also shown when no music is playing 📊
 - [x] Chinese / English interface 🌐
-- [ ] Time left until the Claude usage resets ⏱️
+- [x] Time left until the Claude usage resets ⏱️
 - [ ] Battery level of paired devices 🔋
 - [ ] Quick app launcher 🚀
 - [ ] Bluetooth live activity: an AirPods-style animation when a device connects 🎧
