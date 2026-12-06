@@ -25,6 +25,8 @@ It keeps what Boring Notch does (music, calendar, shelf, HUD) and adds:
 - [ ] Quick app launcher 🚀
 - [ ] Bluetooth live activity: an AirPods-style animation when a device connects 🎧
 - [ ] Weather view ⛅
+- [ ] A new tab in the open notch with detailed Claude usage 📈
+- [ ] Support for other AI coding tools 🧩
 
 ## Download
 
