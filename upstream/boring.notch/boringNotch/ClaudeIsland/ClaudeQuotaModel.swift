@@ -171,6 +171,14 @@ final class ClaudeQuotaModel: ObservableObject {
     private var accountBackoff: TimeInterval = 0
     private var observers: [NSObjectProtocol] = []
     private var isStarted = false
+    /// The Usage tab is on screen: it needs the quota even when the
+    /// closed-notch gauges are turned off.
+    private var isUsageTabVisible = false
+
+    /// Usage is read on a timer when the closed-notch gauges are on or the
+    /// Usage tab is shown. `isEnabled` alone only decides what the closed
+    /// notch shows.
+    private var isReading: Bool { isEnabled || isUsageTabVisible }
 
     private init() {}
 
@@ -199,9 +207,18 @@ final class ClaudeQuotaModel: ObservableObject {
     /// Reads usage now. `userInitiated` (the "Refresh now" button) skips the
     /// account rate limit and lets macOS ask for Keychain access.
     func reloadNow(reason: String, userInitiated: Bool) {
-        guard isEnabled else { return }
+        guard isReading else { return }
         ClaudeIslandModel.logger.info("quota: reload requested (\(reason, privacy: .public))")
         load(userInitiated: userInitiated)
+    }
+
+    /// The Usage tab appeared or went away. With the closed-notch gauges off,
+    /// this starts (and stops) the reads the tab needs.
+    func setUsageTabVisible(_ visible: Bool) {
+        guard visible != isUsageTabVisible else { return }
+        let wasReading = isReading
+        isUsageTabVisible = visible
+        if isReading != wasReading { restartTimer() }
     }
 
     private func settingsDidChange() {
@@ -238,7 +255,7 @@ final class ClaudeQuotaModel: ObservableObject {
     private func restartTimer() {
         timerTask?.cancel()
         timerTask = nil
-        guard isEnabled else {
+        guard isReading else {
             ClaudeIslandModel.logger.info("quota: disabled, timer stopped")
             return
         }

@@ -423,13 +423,16 @@ final class ClaudeCostScanner: @unchecked Sendable {
     // MARK: Summary
 
     /// Sums `rows` with the current prices. `weekResetsAt` is the 7-day
-    /// window's reset time; the window is the 7 days before it.
+    /// window's reset time; the window is the 7 days before it. A reset time
+    /// that has already passed (old quota data) gives no week window: the
+    /// current window is unknown, and counting from the old one would add up
+    /// more than a week.
     static func summarize(_ rows: [ClaudeCostRow], weekResetsAt: Date?, hasNoLogs: Bool,
                           now: Date = Date(), calendar: Calendar = .current) -> ClaudeCostSummary {
         let today = calendar.startOfDay(for: now)
         let days = (0..<30).compactMap { calendar.date(byAdding: .day, value: $0 - 29, to: today) }
         let firstDay = days.first ?? today
-        let weekStart = weekResetsAt.map { $0.addingTimeInterval(-7 * 86_400) }
+        let weekStart = weekResetsAt.flatMap { $0 > now ? $0.addingTimeInterval(-7 * 86_400) : nil }
 
         var summary = ClaudeCostSummary()
         summary.hasNoLogs = hasNoLogs

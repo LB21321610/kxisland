@@ -48,6 +48,7 @@ final class ClaudeIslandModel: ObservableObject {
     private var bridgeClient = LocalBridgeClient()
     private var bridgeTask: Task<Void, Never>?
     private var reconnectTask: Task<Void, Never>?
+    private var nextReconnectDelay = ClaudeIslandModel.reconnectDelay
     private var isStarted = false
 
     private init() {}
@@ -95,6 +96,7 @@ final class ClaudeIslandModel: ObservableObject {
     func stop() {
         reconnectTask?.cancel()
         reconnectTask = nil
+        nextReconnectDelay = Self.reconnectDelay
         bridgeTask?.cancel()
         bridgeTask = nil
         bridgeClient.disconnect()
@@ -183,9 +185,10 @@ final class ClaudeIslandModel: ObservableObject {
 
     // MARK: - Bridge observer
 
+    /// Opens a new observer connection. Any failure schedules the next try
+    /// through `scheduleReconnect()`, which backs off.
     private func connectObserver() {
         bridgeTask?.cancel()
-        reconnectTask?.cancel()
         bridgeClient.disconnect()
 
         let client = LocalBridgeClient()
@@ -206,6 +209,7 @@ final class ClaudeIslandModel: ObservableObject {
                 try await client.send(.registerClient(role: .observer))
                 guard let self else { return }
                 self.isBridgeReady = true
+                self.nextReconnectDelay = Self.reconnectDelay
                 Self.logger.notice("Bridge observer registered")
             } catch {
                 guard let self, !Task.isCancelled else { return }
@@ -228,17 +232,17 @@ final class ClaudeIslandModel: ObservableObject {
         }
     }
 
+    /// Tries again after `nextReconnectDelay`: 2 s, doubling up to 30 s while
+    /// tries keep failing, back to 2 s once the observer registers.
     private func scheduleReconnect() {
         reconnectTask?.cancel()
+        let delay = nextReconnectDelay
+        nextReconnectDelay = min(delay * 2, Self.maxReconnectDelay)
         reconnectTask = Task { [weak self] in
-            var delay = Self.reconnectDelay
-            while !Task.isCancelled {
-                try? await Task.sleep(for: delay)
-                guard let self, !Task.isCancelled, self.isStarted else { return }
-                self.connectObserver()
-                if self.isBridgeReady { return }
-                delay = min(delay * 2, Self.maxReconnectDelay)
-            }
+            try? await Task.sleep(for: delay)
+            guard let self, !Task.isCancelled, self.isStarted else { return }
+            self.reconnectTask = nil
+            self.connectObserver()
         }
     }
 

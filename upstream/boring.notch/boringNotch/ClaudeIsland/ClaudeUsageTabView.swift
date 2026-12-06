@@ -34,8 +34,14 @@ struct ClaudeUsageTabView: View {
                 }
             )
         }
-        .onAppear { ClaudeCostModel.shared.setTabVisible(true) }
-        .onDisappear { ClaudeCostModel.shared.setTabVisible(false) }
+        .onAppear {
+            ClaudeQuotaModel.shared.setUsageTabVisible(true)
+            ClaudeCostModel.shared.setTabVisible(true)
+        }
+        .onDisappear {
+            ClaudeQuotaModel.shared.setUsageTabVisible(false)
+            ClaudeCostModel.shared.setTabVisible(false)
+        }
     }
 }
 
@@ -295,16 +301,19 @@ struct ClaudeUsageTabContent: View {
     /// 950, 4.5K, 93M, 1.2B: one decimal under 10, none above.
     static func tokens(_ value: Int) -> String {
         guard value >= 1000 else { return "\(value)" }
-        let units: [(Double, String)] = [(1e9, "B"), (1e6, "M"), (1e3, "K")]
+        let units: [(Double, String)] = [(1e3, "K"), (1e6, "M"), (1e9, "B")]
         let number = Double(value)
-        for (size, suffix) in units where number >= size {
-            let scaled = number / size
-            let text = scaled < 10
-                ? String(format: "%.1f", scaled).replacingOccurrences(of: ".0", with: "")
-                : String(Int(scaled.rounded()))
-            return text + suffix
+        var unit = units.lastIndex { number >= $0.0 } ?? 0
+        // 999,999 rounds to 1000K: show it as 1M instead.
+        if unit < units.count - 1, (number / units[unit].0).rounded() >= 1000 {
+            unit += 1
         }
-        return "\(value)"
+        let (size, suffix) = units[unit]
+        let scaled = number / size
+        let text = scaled < 10
+            ? String(format: "%.1f", scaled).replacingOccurrences(of: ".0", with: "")
+            : String(Int(scaled.rounded()))
+        return text + suffix
     }
 
     static func shortDate(_ date: Date) -> String {

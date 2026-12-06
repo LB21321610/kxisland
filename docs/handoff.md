@@ -186,6 +186,18 @@
 
 已知限制：快速模式（日志里 `speed`）按标准价算，实际是更高的价格；地区倍率（`inference_geo` 为 us 时 1.1 倍）也没算；Batch 折扣没算（Claude Code 不用 Batch）。
 
+## 代码审查修复（2026-12-05 晚）
+
+全项目审查找到 5 个确定的 bug，已修（未提交、未装进安装版）：
+
+1. "本周窗口"费用：7 天重置时间已过（旧的额度数据）时不再从旧窗口一直算到现在，改为不算（显示无数据）。`ClaudeCostScanner.summarize`。
+2. 关掉"在收起的刘海中显示 Claude 用量"后，用量标签页的额度也停了。现在标签页可见时照样定时读取，`isEnabled` 只管收起刘海里显示不显示。`ClaudeQuotaModel.setUsageTabVisible`（标签页 onAppear / onDisappear 调用）。
+3. 中文界面下摘要里 Claude 自己文本中的 `$1` 被换成工具名（逐个 `replacingOccurrences` 会二次替换）。改成一次扫描模板 `ClaudeCoreText.fill`。
+4. bridge 观察者重连没有退避（`connectObserver` 取消了调用它的重连任务，一直 2 秒）。改成 `nextReconnectDelay`：2 秒起翻倍到 30 秒，注册成功后回到 2 秒。
+5. token 数在单位边界显示成 "1000K"，改成进位到 "1M"。
+
+验证：Debug `xcodebuild` 成功，改动的文件没有新警告。`summarize`（直接编译真实文件）、`tokens`、`fill`（从文件原样抽出）用小程序测过；重连用同结构的小程序测过（间隔 0.2/0.4/0.9/1.7，注册成功后回到 0.2，时间缩小 10 倍）。Debug 版实测第 2 条：总开关关掉后日志 `quota: disabled, timer stopped`，打开用量标签页 → `quota: timer every 60s` 并读到额度，截图左列有数据，收起 → 定时器停止；测完已恢复开关并重新打开安装版。没有在真机上看第 1、3 条的界面效果。
+
 ## 界面语言（2026-12-05）
 
 计划见 `docs/localization-plan.md`。

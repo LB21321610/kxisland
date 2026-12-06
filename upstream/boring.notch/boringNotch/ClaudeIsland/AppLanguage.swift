@@ -101,14 +101,32 @@ enum ClaudeCoreText {
         for rule in rules {
             let range = NSRange(text.startIndex..., in: text)
             guard let match = rule.regex.firstMatch(in: text, range: range) else { continue }
-            var output = rule.template
-            for index in stride(from: match.numberOfRanges - 1, through: 1, by: -1) {
-                let group = Range(match.range(at: index), in: text).map { String(text[$0]) } ?? ""
-                output = output.replacingOccurrences(of: "$\(index)", with: group == "a tool" ? "工具" : group)
-            }
-            return output
+            return fill(rule.template, with: match, in: text)
         }
         return text
+    }
+
+    /// Puts the matched groups into `$1`…`$9` of the template in one pass, so
+    /// a group's own text (a command or tool output with "$1" in it) is never
+    /// substituted again.
+    static func fill(_ template: String, with match: NSTextCheckingResult, in text: String) -> String {
+        var output = ""
+        var rest = template[...]
+        while let dollar = rest.firstIndex(of: "$") {
+            output.append(contentsOf: rest[..<dollar])
+            let next = rest.index(after: dollar)
+            guard next < rest.endIndex, let index = rest[next].wholeNumberValue,
+                  index >= 1, index < match.numberOfRanges else {
+                output.append("$")
+                rest = rest[next...]
+                continue
+            }
+            let group = Range(match.range(at: index), in: text).map { String(text[$0]) } ?? ""
+            output.append(group == "a tool" ? "工具" : group)
+            rest = rest[rest.index(after: next)...]
+        }
+        output.append(contentsOf: rest)
+        return output
     }
 
     private static let exact: [String: String] = [
