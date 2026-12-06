@@ -1321,6 +1321,23 @@
         }
       }
     },
+    "A short line appears under the camera; the Claude usage gauges stay in place. Click the battery in the open notch to see all devices." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A short line appears under the camera; the Claude usage gauges stay in place. Click the battery in the open notch to see all devices."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提示会显示在摄像头下面那一行，Claude 额度条保持不动。展开刘海后点电量可以看所有设备。"
+          }
+        }
+      }
+    },
     "About" : {
       "localizations" : {
         "ar" : {
@@ -1920,6 +1937,74 @@
         }
       }
     },
+    "Add Device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Device"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加设备"
+          }
+        }
+      }
+    },
+    "Add Device…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Device…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加设备…"
+          }
+        }
+      }
+    },
+    "Add iPhone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add iPhone"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加 iPhone"
+          }
+        }
+      }
+    },
+    "Add iPhone…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add iPhone…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加 iPhone…"
+          }
+        }
+      }
+    },
     "Add manually" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2117,6 +2202,57 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "添加新的可视化器"
+          }
+        }
+      }
+    },
+    "Add your Bluetooth devices in Settings to see their battery here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add your Bluetooth devices in Settings to see their battery here."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在设置里添加蓝牙设备后，这里会显示它们的电量。"
+          }
+        }
+      }
+    },
+    "Added" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加"
+          }
+        }
+      }
+    },
+    "Added %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加 %@。"
           }
         }
       }
@@ -3020,6 +3156,23 @@
         }
       }
     },
+    "Apple device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple device"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 设备"
+          }
+        }
+      }
+    },
     "Approve this one in the terminal" : {
       "localizations" : {
         "en" : {
@@ -3903,6 +4056,23 @@
         }
       }
     },
+    "Battery is read only from devices you add. Other devices are never connected to, and nearby devices are searched for only while the Add iPhone window is open (up to 30 s). macOS asks for Bluetooth permission the first time, and may ask again after the app is updated." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Battery is read only from devices you add. Other devices are never connected to, and nearby devices are searched for only while the Add iPhone window is open (up to 30 s). macOS asks for Bluetooth permission the first time, and may ask again after the app is updated."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只读取你添加的设备的电量，从不连接其他设备；只有打开“添加 iPhone”窗口时才会搜索附近设备（最多 30 秒）。macOS 第一次会请求蓝牙权限，app 更新后可能会再问一次。"
+          }
+        }
+      }
+    },
     "Beta" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3916,6 +4086,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "测试版"
+          }
+        }
+      }
+    },
+    "Bluetooth access is off for this app. Turn it on in System Settings > Privacy & Security > Bluetooth." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth access is off for this app. Turn it on in System Settings > Privacy & Security > Bluetooth."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个 app 没有蓝牙权限。请在“系统设置 > 隐私与安全性 > 蓝牙”里打开。"
+          }
+        }
+      }
+    },
+    "Bluetooth is off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth is off."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙已关闭。"
           }
         }
       }
@@ -4731,6 +4935,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消"
+          }
+        }
+      }
+    },
+    "Case" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Case"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "充电盒"
           }
         }
       }
@@ -7272,6 +7493,23 @@
         }
       }
     },
+    "Could not read the battery. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not read the battery. Try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没读到电量，请再试一次。"
+          }
+        }
+      }
+    },
     "Could not renew the login: %@. Open Claude Code once." : {
       "localizations" : {
         "en" : {
@@ -8415,6 +8653,57 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "描述"
+          }
+        }
+      }
+    },
+    "Device battery" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device battery"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设备电量"
+          }
+        }
+      }
+    },
+    "Devices" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devices"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设备"
+          }
+        }
+      }
+    },
+    "Devices already paired with this Mac. Pair new ones in System Settings > Bluetooth first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devices already paired with this Mac. Pair new ones in System Settings > Bluetooth first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里是已经和这台 Mac 配对的设备。新设备请先在“系统设置 > 蓝牙”里配对。"
           }
         }
       }
@@ -10904,6 +11193,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "失败：%@"
+          }
+        }
+      }
+    },
+    "Farther away" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farther away"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "较远"
           }
         }
       }
@@ -13819,6 +14125,40 @@
         }
       }
     },
+    "Just now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Just now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刚刚"
+          }
+        }
+      }
+    },
+    "L" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左"
+          }
+        }
+      }
+    },
     "Language" : {
       "localizations" : {
         "en" : {
@@ -14016,6 +14356,23 @@
         }
       }
     },
+    "Left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左耳"
+          }
+        }
+      }
+    },
     "Licence" : {
       "localizations" : {
         "en" : {
@@ -14156,6 +14513,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录已过期：打开一次 Claude Code 即可续期"
+          }
+        }
+      }
+    },
+    "Looking for your iPhone…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Looking for your iPhone…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在找你的 iPhone…"
           }
         }
       }
@@ -14506,6 +14880,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "低电量模式：开"
+          }
+        }
+      }
+    },
+    "Low battery warning at" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low battery warning at"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低电量提醒"
           }
         }
       }
@@ -16641,6 +17032,23 @@
         }
       }
     },
+    "Needs matching again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs matching again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要重新匹配"
+          }
+        }
+      }
+    },
     "Neon" : {
       "localizations" : {
         "en" : {
@@ -16868,6 +17276,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有找到可用的应用"
+          }
+        }
+      }
+    },
+    "No answer from the iPhone. Keep it unlocked next to the Mac (accept the pairing request if it asks), then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No answer from the iPhone. Keep it unlocked next to the Mac (accept the pairing request if it asks), then try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone 没有回应。请把它解锁放在 Mac 旁边（如果弹出配对请求就点同意），然后再试一次。"
+          }
+        }
+      }
+    },
+    "No battery value yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No battery value yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有读到电量"
           }
         }
       }
@@ -17101,6 +17543,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暂无数据"
+          }
+        }
+      }
+    },
+    "No devices added yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No devices added yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有添加设备"
           }
         }
       }
@@ -17406,6 +17865,23 @@
         }
       }
     },
+    "No iPhone found nearby." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No iPhone found nearby."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "附近没有找到 iPhone。"
+          }
+        }
+      }
+    },
     "No images were provided" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17435,6 +17911,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有找到歌词"
+          }
+        }
+      }
+    },
+    "No paired Bluetooth devices" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No paired Bluetooth devices"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有已配对的蓝牙设备"
           }
         }
       }
@@ -17664,6 +18157,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未安装"
+          }
+        }
+      }
+    },
+    "Not read yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not read yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没读取"
           }
         }
       }
@@ -19483,6 +19993,23 @@
         }
       }
     },
+    "Put your iPhone right next to the Mac and unlock it. The closest one is at the top. If the iPhone asks to pair, accept it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put your iPhone right next to the Mac and unlock it. The closest one is at the top. If the iPhone asks to pair, accept it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把 iPhone 解锁后放在 Mac 旁边，离得最近的排在最上面。如果 iPhone 弹出配对请求，点同意。"
+          }
+        }
+      }
+    },
     "Question" : {
       "localizations" : {
         "en" : {
@@ -19916,6 +20443,23 @@
         }
       }
     },
+    "R" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "R"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右"
+          }
+        }
+      }
+    },
     "Rain" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19961,6 +20505,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "从 Claude 账号读取用量"
+          }
+        }
+      }
+    },
+    "Reading %@… If the iPhone asks to pair, accept it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading %@… If the iPhone asks to pair, accept it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在读取 %@… 如果 iPhone 弹出配对请求，点同意。"
           }
         }
       }
@@ -21361,6 +21922,23 @@
         }
       }
     },
+    "Right" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右耳"
+          }
+        }
+      }
+    },
     "Running" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -21462,6 +22040,23 @@
         }
       }
     },
+    "Search Again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search Again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新搜索"
+          }
+        }
+      }
+    },
     "Search failed: %@" : {
       "localizations" : {
         "en" : {
@@ -21490,6 +22085,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜索城市"
+          }
+        }
+      }
+    },
+    "Searching (up to 30 s)…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Searching (up to 30 s)…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在搜索（最多 30 秒）…"
           }
         }
       }
@@ -22252,6 +22864,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude 完成时显示卡片"
+          }
+        }
+      }
+    },
+    "Show battery in the open notch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show battery in the open notch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展开刘海时显示电量"
           }
         }
       }
@@ -23673,6 +24302,23 @@
         }
       }
     },
+    "Show when a device connects" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show when a device connects"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设备连上时提示"
+          }
+        }
+      }
+    },
     "Showers" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24919,6 +25565,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个文件不是有效的图片"
+          }
+        }
+      }
+    },
+    "The iPhone is no longer nearby. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The iPhone is no longer nearby. Try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 iPhone 已经不在附近，请再试一次。"
+          }
+        }
+      }
+    },
+    "This One" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This One"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "就是这台"
           }
         }
       }
@@ -26761,6 +27441,23 @@
         }
       }
     },
+    "Very close" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Very close"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "很近"
+          }
+        }
+      }
+    },
     "View on GitHub: pear-devs/pear-desktop" : {
       "localizations" : {
         "ar" : {
@@ -27836,6 +28533,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未经你同意绝不会使用摄像头，也不会录制或保存任何内容。"
+          }
+        }
+      }
+    },
+    "Your devices" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your devices"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的设备"
           }
         }
       }

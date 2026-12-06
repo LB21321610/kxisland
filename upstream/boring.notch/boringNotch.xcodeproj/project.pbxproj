@@ -1270,6 +1270,7 @@
 				INFOPLIST_KEY_LSBackgroundOnly = NO;
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "This app uses AppleEvents to control music";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Bluetooth is used only to read the battery level of devices you added in Settings > Devices. Other devices are never contacted.";
 				INFOPLIST_KEY_NSCalendarsUsageDescription = "This app uses the calendar to display your calendar events";
 				INFOPLIST_KEY_NSLocationUsageDescription = "This app uses your location to show the weather where you are. Only coordinates rounded to about 1 km are sent to Open-Meteo.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location is used to show the local weather. Only coordinates rounded to about 1 km are sent to Open-Meteo.";
@@ -1326,6 +1327,7 @@
 				INFOPLIST_KEY_LSBackgroundOnly = NO;
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "This app uses AppleEvents to control music";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Bluetooth is used only to read the battery level of devices you added in Settings > Devices. Other devices are never contacted.";
 				INFOPLIST_KEY_NSCalendarsUsageDescription = "This app uses the calendar to display your calendar events";
 				INFOPLIST_KEY_NSLocationUsageDescription = "This app uses your location to show the weather where you are. Only coordinates rounded to about 1 km are sent to Open-Meteo.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location is used to show the local weather. Only coordinates rounded to about 1 km are sent to Open-Meteo.";

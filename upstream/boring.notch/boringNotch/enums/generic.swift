@@ -30,6 +30,7 @@ public enum NotchViews {
     case claude // kxisland
     case usage // kxisland
     case weather // kxisland
+    case devices // kxisland: opened from the header battery strip, not a tab
 }
 
 enum SettingsEnum {

@@ -91,6 +91,7 @@ enum ClaudeIslandDebugControl {
             case "claude": BoringViewCoordinator.shared.currentView = .claude
             case "usage": BoringViewCoordinator.shared.currentView = .usage
             case "weather": BoringViewCoordinator.shared.currentView = .weather
+            case "devices": BoringViewCoordinator.shared.currentView = .devices
             default: BoringViewCoordinator.shared.currentView = .home
             }
             return
@@ -148,6 +149,10 @@ enum ClaudeIslandDebugControl {
         }
         if command.hasPrefix("notch:") {
             handleNotchSize(String(command.dropFirst("notch:".count)))
+            return
+        }
+        if command.hasPrefix("devices:") {
+            DeviceBatteryProbe.handle(String(command.dropFirst("devices:".count)))
             return
         }
         let model = ClaudeIslandModel.shared

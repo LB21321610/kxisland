@@ -25,6 +25,7 @@ struct ContentView: View {
     @ObservedObject var volumeManager = VolumeManager.shared
     @ObservedObject var claudeModel = ClaudeIslandModel.shared
     @ObservedObject var quotaModel = ClaudeQuotaModel.shared
+    @ObservedObject var deviceModel = DeviceBatteryModel.shared // kxisland
     @State private var hoverTask: Task<Void, Never>?
     @State private var isHovering: Bool = false
     @State private var anyDropDebounceTask: Task<Void, Never>?
@@ -120,6 +121,13 @@ struct ContentView: View {
             && quotaModel.isIdleGaugeVisible
     }
 
+    /// kxisland: the device banner is showing under the camera (nothing else
+    /// is using that row; the model waits for HUDs before showing one).
+    private var showsDeviceBanner: Bool {
+        deviceModel.banner != nil && vm.notchState == .closed && !vm.hideOnClosed
+            && !coordinator.sneakPeek.show && !coordinator.helloAnimationRunning
+    }
+
     var body: some View {
         // Calculate scale based on gesture progress only
         let gestureScale: CGFloat = {
@@ -168,6 +176,7 @@ struct ContentView: View {
                             .animation(.smooth, value: gestureProgress)
                             .animation(animationSpring, value: quotaModel.isGaugeVisible)
                             .animation(animationSpring, value: quotaModel.showWhenIdle)
+                            .animation(DeviceBannerMotion.resize, value: deviceModel.banner?.id) // kxisland: grow / shrink with the device row
                     }
                     .contentShape(Rectangle())
                     .onHover { hovering in
@@ -386,9 +395,16 @@ struct ContentView: View {
                               }
                           }
                       }
+
+                      // kxisland: device connected / low battery, on the row under the
+                      // camera only; the first row (and its Claude gauges) stays as it is.
+                      if showsDeviceBanner, let banner = deviceModel.banner {
+                          DeviceClosedBanner(banner: banner)
+                              .transition(DeviceBannerMotion.transition)
+                      }
                   }
               }
-              .conditionalModifier((coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard) || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed))) { view in
+              .conditionalModifier(showsDeviceBanner || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard) || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed))) { view in
                   view
                       .fixedSize()
               }
@@ -406,6 +422,8 @@ struct ContentView: View {
                         ClaudeUsageTabView() // kxisland
                     case .weather:
                         WeatherTabView() // kxisland
+                    case .devices:
+                        DevicesTabView() // kxisland
                     }
                 }
                 .transition(
