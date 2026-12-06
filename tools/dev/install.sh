@@ -32,11 +32,18 @@ if pgrep -f "Boring Notch.app/Contents/MacOS/Boring Notch" >/dev/null; then
   echo "Boring Notch is still running; quit it and run again"; exit 1
 fi
 
-# Copy next to the old app first, then swap, so a failed copy leaves the old one.
-rm -rf "$DEST.new"
-ditto "$SRC" "$DEST.new"
+# Copy first, then swap, so a failed copy leaves the old one. The copy is
+# staged in build/ (same volume, so the move is a rename; excluded from
+# Spotlight). Staging it as "$DEST.new" made Spotlight index the half-copied
+# folder under that name and keep it after the rename, so the app stopped
+# showing up in Spotlight search (2026-12-06).
+STAGE="$ROOT/build/install-staging"
+rm -rf "$STAGE" "$DEST.new"
+mkdir -p "$STAGE"
+ditto "$SRC" "$STAGE/Boring Notch.app"
 rm -rf "$DEST"
-mv "$DEST.new" "$DEST"
+mv "$STAGE/Boring Notch.app" "$DEST"
+rmdir "$STAGE"
 
 codesign --verify --deep --strict "$DEST"
 want="$(shasum -a 256 "$SRC/Contents/MacOS/Boring Notch" | cut -d' ' -f1)"
@@ -50,7 +57,16 @@ for _ in $(seq 1 20); do
 done
 pgrep -f "^$DEST/Contents/MacOS/Boring Notch" >/dev/null || { echo "installed app did not start"; exit 1; }
 
+spotlight="not indexed as an app yet (search may miss it for a while)"
+for _ in $(seq 1 20); do
+  if [ "$(mdls -raw -name kMDItemContentType "$DEST" 2>/dev/null)" = "com.apple.application-bundle" ]; then
+    spotlight="OK"; break
+  fi
+  sleep 1
+done
+
 echo "installed: $DEST (binary ${got:0:12}, signature OK, running)"
+echo "spotlight: $spotlight"
 case "$DMG" in *-dirty.dmg)
   echo "note: built from uncommitted changes; after committing run SKIP_BUILD=1 tools/dev/package.sh for a clean-named DMG";;
 esac
