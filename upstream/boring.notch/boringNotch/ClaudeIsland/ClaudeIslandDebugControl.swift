@@ -14,7 +14,8 @@
 //  "quota:set:<key>=<value>" (write a usage-bar setting in-process) and
 //  "quota:probe" (read the usage through Claude Code's /usage now; skips the
 //  cooldown and the 15-minute limit; logs the result, never the screen) and
-//  "quota:refresh" (same as the "Refresh now" button).
+//  "quota:refresh" (same as the "Refresh now" button) and
+//  "quota:state" (log the account status, backoff and Claude Code read times).
 //  Also "settings:<pane>" / "settings:close", "settingsshot:<dir>" (Settings
 //  window page by page) and "lang:en" / "lang:zh-Hans" (switch language;
 //  relaunches). "snapshot:<dir>" also writes titled windows as titled-N.png.
@@ -112,6 +113,10 @@ enum ClaudeIslandDebugControl {
         }
         if command == "quota:reload" {
             ClaudeQuotaModel.shared.reloadNow(reason: "debug command", userInitiated: false)
+            return
+        }
+        if command == "quota:state" {
+            ClaudeQuotaModel.shared.logDebugState()
             return
         }
         if command == "quota:refresh" {

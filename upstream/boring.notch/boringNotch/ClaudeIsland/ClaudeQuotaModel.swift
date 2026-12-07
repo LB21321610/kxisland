@@ -251,7 +251,10 @@ final class ClaudeQuotaModel: ObservableObject {
     }
 
     /// Reads usage now. `userInitiated` (the "Refresh now" button) skips the
-    /// account rate limit and lets macOS ask for Keychain access.
+    /// 60 s account limit and the Claude Code throttle and lets macOS ask for
+    /// Keychain access. It does not skip the backoff after a 429: then the
+    /// account is not asked, and the usage is read through Claude Code if that
+    /// is on (otherwise only the status line file is read).
     func reloadNow(reason: String, userInitiated: Bool) {
         guard isReading else { return }
         ClaudeIslandModel.logger.info("quota: reload requested (\(reason, privacy: .public))")
@@ -292,8 +295,16 @@ final class ClaudeQuotaModel: ObservableObject {
                 claudeCodeSnapshot = nil
                 lastClaudeCodeRead = nil
             }
+            let accountTurnedOn = useAccount && !self.useAccount
             self.useAccount = useAccount
             self.useClaudeCode = useClaudeCode
+            // Rate limited: the load below does not ask the account before the
+            // backoff ends, so it would not replace a status that no longer
+            // fits ("idle" after turning the account on, or "read through
+            // Claude Code" after turning that off).
+            if isAccountBackedOff, accountTurnedOn || !useClaudeCode, accountStatus != .rateLimited {
+                accountStatus = .rateLimited
+            }
             load(userInitiated: false)
         }
 
@@ -337,8 +348,8 @@ final class ClaudeQuotaModel: ObservableObject {
             await self.readFile()
             if self.shouldAskAccount(userInitiated: userInitiated, afterReset: afterReset) {
                 await self.readAccount(userInitiated: userInitiated)
-            } else if userInitiated, self.useAccount, let until = self.accountBackoffUntil, Date() < until {
-                await self.refreshDuringBackoff(until: until)
+            } else if self.isAccountBackedOff {
+                await self.readDuringBackoff(userInitiated: userInitiated)
             }
             self.lastReadAt = Date()
             self.publishNewest()
@@ -402,8 +413,9 @@ final class ClaudeQuotaModel: ObservableObject {
         guard useAccount else { return false }
         let now = Date()
         // Rate limited: nothing asks the endpoint before the backoff ends, not
-        // even "Refresh now" (it reads through Claude Code instead).
-        if let until = accountBackoffUntil, now < until { return false }
+        // even "Refresh now" (readDuringBackoff reads through Claude Code
+        // instead when that is on).
+        if isAccountBackedOff { return false }
         if userInitiated {
             // Repeated clicks re-read the file but do not hammer the endpoint.
             guard let last = lastAccountAttempt else { return true }
@@ -443,25 +455,43 @@ final class ClaudeQuotaModel: ObservableObject {
         finishAccount(result)
     }
 
+    /// Account reading is on and the endpoint is backed off after a 429.
+    private var isAccountBackedOff: Bool {
+        guard useAccount, let until = accountBackoffUntil else { return false }
+        return Date() < until
+    }
+
     /// 429 from the account endpoint: wait 5 minutes, doubling up to 30.
     private func applyRateLimitBackoff() {
+        // Two requests that overlapped (a background read and "Refresh now")
+        // can both get the 429: one burst doubles the backoff only once.
+        if let until = accountBackoffUntil, Date() < until {
+            ClaudeIslandModel.logger.info("quota: account already backed off")
+            return
+        }
         accountBackoff = min(max(accountBackoff * 2, 5 * 60), 30 * 60)
         accountBackoffUntil = Date().addingTimeInterval(accountBackoff)
         ClaudeIslandModel.logger.info("quota: account backoff \(Int(self.accountBackoff), privacy: .public)s")
     }
 
-    /// "Refresh now" while the account endpoint is backed off: the endpoint is
-    /// not asked; the usage is read through Claude Code if that is on.
-    private func refreshDuringBackoff(until: Date) async {
-        let left = Int(until.timeIntervalSinceNow.rounded())
-        ClaudeIslandModel.logger.info("quota: account skipped backoff \(left, privacy: .public)s left")
+    /// A read while the account endpoint is backed off: the endpoint is not
+    /// asked, not even by "Refresh now". The usage is read through Claude Code
+    /// if that is on; in the background with readThroughClaudeCode's own
+    /// throttle, so a window that resets during the backoff is still read early.
+    private func readDuringBackoff(userInitiated: Bool) async {
+        if userInitiated {
+            let left = Int((accountBackoffUntil ?? Date()).timeIntervalSinceNow.rounded())
+            ClaudeIslandModel.logger.info("quota: account skipped backoff \(left, privacy: .public)s left")
+        }
         guard useAccount, useClaudeCode else { return }
-        // Repeated clicks do not start Claude Code again and again.
-        let now = Date()
-        if let last = lastBackoffRefresh,
-           now.timeIntervalSince(last) < ClaudeQuotaSettings.minManualAccountInterval { return }
-        lastBackoffRefresh = now
-        await readThroughClaudeCode(after: .rateLimited, userInitiated: true)
+        if userInitiated {
+            // Repeated clicks do not start Claude Code again and again.
+            let now = Date()
+            if let last = lastBackoffRefresh,
+               now.timeIntervalSince(last) < ClaudeQuotaSettings.minManualAccountInterval { return }
+            lastBackoffRefresh = now
+        }
+        await readThroughClaudeCode(after: .rateLimited, userInitiated: userInitiated)
     }
 
     private func logDroppedAccountResult() {
@@ -510,7 +540,6 @@ final class ClaudeQuotaModel: ObservableObject {
     /// (in the background at most every `claudeCodeInterval`).
     private func readThroughClaudeCode(after failure: ClaudeQuotaAccountFetcher.Failure,
                                        userInitiated: Bool) async {
-        accountCheckedAt = Date()
         let probe = ClaudeCodeUsageProbe.shared
         var skip = userInitiated ? nil : claudeCodeSkipReason(now: Date())
         if skip == nil, await probe.isCoolingDown(userInitiated: userInitiated) { skip = "cooldown" }
@@ -520,6 +549,7 @@ final class ClaudeQuotaModel: ObservableObject {
             if case .claudeCodeFailed = accountStatus { return }
             let status: ClaudeQuotaAccountStatus = claudeCodeSnapshot != nil ? Self.viaClaudeCodeStatus(after: failure) : failure.status
             if accountStatus != status { accountStatus = status }
+            accountCheckedAt = checkedAt(for: status)
             return
         }
 
@@ -531,7 +561,6 @@ final class ClaudeQuotaModel: ObservableObject {
             if accountStatus == .readingViaClaudeCode { accountStatus = useAccount ? failure.status : .idle }
             return logDroppedAccountResult()
         }
-        accountCheckedAt = Date()
         switch outcome {
         case let .usage(reading, _):
             let now = Date()
@@ -549,6 +578,17 @@ final class ClaudeQuotaModel: ObservableObject {
             accountStatus = .claudeCodeFailed(String(localized: "Claude Code was not found"))
         case let .failed(reason):
             accountStatus = .claudeCodeFailed(reason.summary)
+        }
+        accountCheckedAt = checkedAt(for: accountStatus)
+    }
+
+    /// When the shown status was decided. A "read through Claude Code" status
+    /// gives the time Claude Code was last read, not the time a later read was
+    /// skipped (throttle, fresh status line, cooldown).
+    private func checkedAt(for status: ClaudeQuotaAccountStatus) -> Date {
+        switch status {
+        case .viaClaudeCode, .viaClaudeCodeRateLimited: return lastClaudeCodeRead ?? Date()
+        default: return Date()
         }
     }
 
@@ -673,3 +713,16 @@ final class ClaudeQuotaModel: ObservableObject {
         return now.timeIntervalSince(cachedAt) > ClaudeQuotaSettings.staleAfter
     }
 }
+
+#if DEBUG
+extension ClaudeQuotaModel {
+    /// Debug only: the account state in one log line (`quota:state`).
+    func logDebugState() {
+        let now = Date()
+        let backoffLeft = accountBackoffUntil.map { Int($0.timeIntervalSince(now).rounded()) } ?? 0
+        let checkedAgo = accountCheckedAt.map { Int(now.timeIntervalSince($0).rounded()) } ?? -1
+        let claudeCodeAgo = lastClaudeCodeRead.map { Int(now.timeIntervalSince($0).rounded()) } ?? -1
+        ClaudeIslandModel.logger.notice("quotastate status=\(String(describing: self.accountStatus), privacy: .public) checkedAgo=\(checkedAgo, privacy: .public)s backoff=\(Int(self.accountBackoff), privacy: .public)s left=\(backoffLeft, privacy: .public)s claudeCodeAgo=\(claudeCodeAgo, privacy: .public)s source=\(self.snapshotSource ?? "none", privacy: .public) useAccount=\(self.useAccount, privacy: .public) useClaudeCode=\(self.useClaudeCode, privacy: .public)")
+    }
+}
+#endif
