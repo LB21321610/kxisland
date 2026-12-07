@@ -2,7 +2,7 @@
 
 **English** | [中文](README.zh-CN.md)
 
-> **Test build, not a stable release.** The code went through reviews and the bugs they found are fixed ([details](#code-review)), but it has still only been checked on my own Mac and not on any other computer. It is a test build with some checking behind it, nothing more. Read the [disclaimer](#disclaimer) before installing.
+> **2.7.3-kx.10 is the first official release.** The code went through several reviews and the bugs they found are fixed ([details](#code-review)). It has still only been checked on my own Mac and not on any other computer. Read the [disclaimer](#disclaimer) before installing.
 
 kxisland is one macOS notch app made by combining [Boring Notch](https://github.com/TheBoredTeam/boring.notch) and [Open Island](https://github.com/Octane0411/open-vibe-island). The merge and the new features were written with Claude (through Claude Code).
 
@@ -10,7 +10,7 @@ It keeps everything Boring Notch does (music, calendar, shelf, HUD) and adds Cla
 
 ## Features
 
-Latest version: **2.7.3-kx.9**. Everything below is in that version.
+Latest version: **2.7.3-kx.10** (first official release). Everything below is in that version.
 
 ### Claude Code in the notch
 
@@ -83,6 +83,7 @@ Everything Boring Notch does is kept:
 
 ## Version history
 
+- **kx.10** (first official release): when the account endpoint is rate limited (429), usage is read through Claude Code and the endpoint is left alone until the back-off ends; six fixes from a review of that fallback; a security review of those fixes found no vulnerabilities.
 - **kx.9**: new About page: release name shows the kx version, "New features I made" lists what this version adds, and the Boring Notch team line at the bottom is removed.
 - **kx.8**: usage is read through Claude Code's `/usage` panel when the Keychain can't be used (Claude Code rewrites its Keychain item each time it renews the login, which takes away "Always Allow"). This replaces the kx.5 login renewal switch. Checked on my Mac through a real login expiry.
 - **kx.7**: refresh button on the Devices page.
@@ -95,7 +96,7 @@ Everything Boring Notch does is kept:
 
 Release notes from kx.5 on are in [`docs/release-notes/`](docs/release-notes/) and on the [Releases](https://github.com/LB21321610/kxisland/releases) page.
 
-**Not checked yet**: the location permission prompt for the Weather tab, the device connect line with real AirPods after the last timing change, an iPhone read after hours locked, and anything on another computer.
+**Not checked yet**: the location permission prompt for the Weather tab, the device connect line with real AirPods after the last timing change, an iPhone read after hours locked, a real 429 from the account endpoint (only simulated so far), and anything on another computer.
 
 ## Code review
 
@@ -137,7 +138,7 @@ Get the `.dmg` from [Releases](https://github.com/LB21321610/kxisland/releases).
 
 ## Disclaimer
 
-- This is a **test build**, not a final or stable release. Things may break or change at any time. Code reviews were done and their fixes were checked on my own Mac only; that is some checking, not a guarantee.
+- kx.10 is the first official release, but it is not guaranteed to be bug-free and things may still change. Code reviews were done and their fixes were checked on my own Mac only; that is some checking, not a guarantee.
 - It has **only been checked on my own computer** (an Apple silicon MacBook with a notch, macOS 26.6). It has not been tried on any other Mac, macOS version, display setup or Claude Code version. **It is not promised to work anywhere else.**
 - The software is provided **as is, without any warranty**, as stated in sections 15 and 16 of the GPL-3.0. You use it at your own risk. I am not responsible for crashes, data loss, changed settings or any other problem it causes.
 - Installing the hooks edits your Claude Code settings file (a backup is made first). Approving or denying a request in the notch has the same effect as doing it in Claude Code.
