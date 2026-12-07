@@ -31,6 +31,8 @@ enum ClaudeQuotaAccountStatus: Equatable {
     case tokenExpired
     /// The Keychain could not be used; the usage was read through Claude Code.
     case viaClaudeCode
+    /// The account endpoint was rate limited; the usage was read through Claude Code.
+    case viaClaudeCodeRateLimited
     /// Claude Code is running in the background to read the usage.
     case readingViaClaudeCode
     /// Reading through Claude Code did not work; the reason is already localized.
@@ -46,6 +48,7 @@ enum ClaudeQuotaAccountStatus: Equatable {
         case .notLoggedIn: return String(localized: "No Claude Code login found")
         case .tokenExpired: return String(localized: "Login expired: open Claude Code once to renew it")
         case .viaClaudeCode: return String(localized: "Read through Claude Code (Keychain not available)")
+        case .viaClaudeCodeRateLimited: return String(localized: "Read through Claude Code (account rate limited)")
         case .readingViaClaudeCode: return String(localized: "Reading usage through Claude Code…")
         case let .claudeCodeFailed(reason): return String(localized: "Could not read usage through Claude Code: \(reason)")
         case .rateLimited: return String(localized: "Rate limited, will retry later")

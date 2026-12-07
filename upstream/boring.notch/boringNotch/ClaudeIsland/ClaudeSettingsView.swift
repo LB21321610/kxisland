@@ -100,7 +100,7 @@ struct ClaudeSettingsView: View {
                     LabeledContent("Account") {
                         TimelineView(.periodic(from: .now, by: 30)) { context in
                             Text(Self.accountSummary(quota.accountStatus, checkedAt: quota.accountCheckedAt, now: context.date))
-                                .foregroundStyle(quota.accountStatus == .ok || quota.accountStatus == .viaClaudeCode ? Color.green : Color.secondary)
+                                .foregroundStyle(quota.accountStatus == .ok || quota.accountStatus == .viaClaudeCode || quota.accountStatus == .viaClaudeCodeRateLimited ? Color.green : Color.secondary)
                         }
                     }
                 }
@@ -194,6 +194,7 @@ struct ClaudeSettingsView: View {
         switch status {
         case .ok: return String(localized: "Connected · checked \(relative(checkedAt, now: now))")
         case .viaClaudeCode: return String(localized: "Read through Claude Code \(relative(checkedAt, now: now)) (Keychain not available)")
+        case .viaClaudeCodeRateLimited: return String(localized: "Read through Claude Code \(relative(checkedAt, now: now)) (account rate limited)")
         default: return status.summary
         }
     }

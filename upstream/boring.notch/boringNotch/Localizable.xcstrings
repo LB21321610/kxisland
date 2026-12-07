@@ -20553,6 +20553,22 @@
         }
       }
     },
+    "Read through Claude Code %@ (account rate limited)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read through Claude Code %@ (account rate limited)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@通过 Claude Code 读取（账号接口被限流）"
+          }
+        }
+      }
+    },
     "Read through Claude Code (Keychain not available)" : {
       "localizations" : {
         "en" : {
@@ -20565,6 +20581,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通过 Claude Code 读取（钥匙串不可用）"
+          }
+        }
+      }
+    },
+    "Read through Claude Code (account rate limited)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read through Claude Code (account rate limited)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过 Claude Code 读取（账号接口被限流）"
           }
         }
       }
