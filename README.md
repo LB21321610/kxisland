@@ -2,20 +2,69 @@
 
 **English** | [中文](README.zh-CN.md)
 
-> **Test build, not a stable release.** The code went through a review and the bugs it found are fixed ([details](#code-review)), but it has still only been checked on my own Mac and not on any other computer. It is a test build with some checking behind it, nothing more. Read the [disclaimer](#disclaimer) before installing.
+> **Test build, not a stable release.** The code went through reviews and the bugs they found are fixed ([details](#code-review)), but it has still only been checked on my own Mac and not on any other computer. It is a test build with some checking behind it, nothing more. Read the [disclaimer](#disclaimer) before installing.
 
 kxisland is one macOS notch app made by combining [Boring Notch](https://github.com/TheBoredTeam/boring.notch) and [Open Island](https://github.com/Octane0411/open-vibe-island). The merge and the new features were written with Claude (through Claude Code).
 
-It keeps what Boring Notch does (music, calendar, shelf, HUD) and adds:
+It keeps everything Boring Notch does (music, calendar, shelf, HUD) and adds Claude Code cards and usage, weather and device battery to the notch. The full list is under [Features](#features).
 
-- Claude Code permission, question and finished cards in the notch: allow, deny or answer without switching windows.
-- A Claude indicator in the closed notch while Claude is working or waiting for you.
-- A Claude usage bar in the closed notch: next to music, next to the Claude indicator, or on its own when the notch is idle.
-- A Usage tab in the open notch: what is left of the 5-hour and weekly quotas, and an estimated API cost of your Claude Code logs.
-- A Weather tab in the open notch: current conditions, the next 8 hours and 5 days, from Open-Meteo. Pick a city in Settings > Weather, or turn on "Use current location".
-- Automatic Claude login renewal: when Claude Code's sign-in expires, kxisland starts Claude Code in the background for a few seconds so it renews its own login, then reads the usage again.
-- Updates from this repository's Releases (Sparkle), signed and checked before installing.
-- A Chinese / English interface: Settings > General > Language. English is the default.
+## Features
+
+Latest version: **2.7.3-kx.8**. Everything below is in that version.
+
+### Claude Code in the notch
+
+- **Permission cards**: when Claude Code asks to run a tool, the notch opens with the request. Click **Allow** or **Deny**, or **Later** to put it off. Requests the notch can't answer say "Approve this one in the terminal".
+- **Question cards**: when Claude asks you a question, pick an option (several if it allows) or type your own answer, then **Submit**.
+- **Finished cards**: a short card with a summary when Claude finishes a task. Can be turned off.
+- The notch opens by itself for permission requests and questions, and goes back to the tab you were on afterwards. Can be turned off.
+- **Claude indicator** in the closed notch while Claude is working or waiting for you, next to the music if music is playing.
+- A **Claude tab** in the open notch lists the tracked sessions (running and waiting).
+- Sessions that were already running are picked up again when the app starts.
+- **Install / remove hooks** from Settings > Claude Code. A backup of `~/.claude/settings.json` is saved before every change.
+
+### Claude usage
+
+- **Usage bar** in the closed notch: how much of the 5-hour and weekly quotas is left, and the time until each resets. It sits next to the music or the Claude indicator, and can also show on its own when the notch is idle.
+- **Usage tab** in the open notch: both quotas with their reset times, extra usage (when your plan has it), and an estimated API cost of your Claude Code logs for today, this week's window and this month, from a built-in price table. Models without a price are left out and marked. The tab says where the numbers came from (for example "Claude Code · 3 min ago").
+- **Three ways to read usage**, the newest wins:
+  - your Claude account, using Claude Code's login in the Keychain (at most once a minute);
+  - Claude Code's status line while Claude is running;
+  - Claude Code's own `/usage` panel, when the Keychain can't be used. kxisland starts Claude Code hidden for a few seconds, at most every 15 minutes and not while Claude is running. Nothing is sent to the model. This also renews an expired Claude login.
+- Usage is read again right after a quota window resets.
+- **Refresh now** in Settings > Claude Code > Usage bar.
+
+### Weather
+
+- **Weather tab** in the open notch: temperature, feels-like, high / low, wind and humidity now; the next 8 hours; the next 5 days.
+- Data from Open-Meteo, with no account or key.
+- Pick a city in Settings > Weather (search works in English and Chinese), or turn on **Use current location** (off by default; location is looked up about 1 km accurate and never tracked).
+
+### Device battery
+
+- Battery of your **iPhone** and **Bluetooth devices** such as AirPods (left, right and case).
+- Add devices in Settings > Devices. **Add iPhone…** searches for a nearby iPhone only while that window is open (up to 30 s). **Add Device…** picks from devices already paired with this Mac. Other devices are never read or connected to.
+- The open notch shows the battery next to the header, iPhone first. Click it for the **Devices page** with every device and a refresh button.
+- When a device connects or drops below the low-battery level (20% by default), a short line slides in under the camera. The Claude usage bar stays where it is.
+- The iPhone is read every 10 minutes; connected Bluetooth devices every 5 minutes, and a few times right after they connect.
+
+### Interface and updates
+
+- **Chinese / English interface**: Settings > General > Language. English is the default.
+- **Updates from this repository's Releases** (Sparkle): checks once a day and asks before installing; **Check for Updates…** is in the menu bar icon and in Settings > About. Every update is signed and checked.
+- The tab bar stays even when the shelf is turned off, and every tab fits the open notch on each screen size.
+
+### From Boring Notch
+
+Everything Boring Notch does is kept:
+
+- **Music**: album art, controls, a visualizer and a live activity in the closed notch, for Apple Music, Spotify, YouTube Music and other apps that report what is playing.
+- **Calendar and reminders** in the open notch.
+- **Shelf**: drop files onto the notch to keep them for later or share them (AirDrop and other services).
+- **System HUD replacement** for volume, brightness and keyboard backlight (needs Accessibility access).
+- **Battery** of the Mac and charging alerts.
+- **Mirror**: a camera preview in the notch.
+- Gestures, hover and size settings, multiple displays, launch at login, and hiding the notch in full screen.
 
 ## 📋 Roadmap
 
@@ -32,26 +81,20 @@ It keeps what Boring Notch does (music, calendar, shelf, HUD) and adds:
 - [x] A new tab in the open notch with detailed Claude usage 📈
 - [ ] Support for other AI coding tools 🧩
 
-## What's new in 2.7.3-kx.5
+## Version history
 
-New:
+- **kx.8**: usage is read through Claude Code's `/usage` panel when the Keychain can't be used (Claude Code rewrites its Keychain item each time it renews the login, which takes away "Always Allow"). This replaces the kx.5 login renewal switch. Checked on my Mac through a real login expiry.
+- **kx.7**: refresh button on the Devices page.
+- **kx.6**: battery of the iPhone and Bluetooth devices; usage is read right after a quota window resets.
+- **kx.5**: Weather tab, automatic Claude login renewal, self-update from GitHub Releases, the tab bar no longer disappears when the shelf is off, and four fixes from a second review of the login renewal.
+- **kx.4**: five fixes from a review of the whole project (see [Code review](#code-review)).
+- **kx.3**: Usage tab with quotas and estimated cost.
+- **kx.2**: usage bar also shown when the notch is idle or Claude is running.
+- **kx.1**: Boring Notch and Open Island merged into one app.
 
-- **Weather tab**: the fifth tab in the open notch. Current temperature, feels-like, high / low, wind and humidity; the next 8 hours; the next 5 days. Data comes from Open-Meteo (no account or key). The location is a city you pick in Settings > Weather; "Use current location" is off by default and asks for location access only when you turn it on. The tab fits the open notch on every screen size, so the tab icons no longer jump when you switch to it.
-- **Claude login renewal**: when Claude Code's access token expires, the usage bar and Usage tab no longer stay on "Login expired". kxisland runs Claude Code hidden for a few seconds so it renews its own login, waits for the Keychain item to change, then reads the usage again. kxisland never reads the refresh token. It can be turned off in Settings > Claude Code ("Renew the Claude login automatically").
-- **Remote update**: the app updates itself from GitHub Releases (see [Install](#install), step 5).
+Release notes from kx.5 on are in [`docs/release-notes/`](docs/release-notes/) and on the [Releases](https://github.com/LB21321610/kxisland/releases) page.
 
-Fixed:
-
-- Turning off the shelf hid the whole tab bar, so the Claude, Usage and Weather tabs could not be reached. The tab bar now always shows; with the shelf off only the Shelf button is removed. Related: the notch no longer reopens on, or switches to, the Shelf tab when the shelf is off.
-- A second review (2026-12-06) of the login renewal found and fixed:
-  - Renewal pressed Return every 0.8 seconds whatever Claude Code showed, so it could pick the default item of a login or first-run menu (and open a browser login). It now reads the screen: a login or setup screen stops the attempt with "Claude Code needs you to log in again", the folder-trust prompt gets one Return, and `/status` is sent only once the input box shows. The screen is read in memory only and never logged.
-  - Turning off "Read usage from your Claude account" during a renewal was undone when the renewal finished.
-  - With automatic renewal off, "Refresh now" still started Claude Code.
-  - The failure reason showed the raw process status ("status 256") instead of the exit code or signal.
-
-  Four other suspected issues from that review could not be reproduced and were left unchanged.
-
-How this was checked: Debug and Release builds compile; the Release build is installed and running on my own Mac; renewal was tested with fake `claude` scripts and one run of the real Claude Code. **Not checked yet**: renewal of a token that has really expired, the location permission prompt for the Weather tab, and anything on another computer.
+**Not checked yet**: the location permission prompt for the Weather tab, the device connect line with real AirPods after the last timing change, an iPhone read after hours locked, and anything on another computer.
 
 ## Code review
 
@@ -80,22 +123,25 @@ Get the `.dmg` from [Releases](https://github.com/LB21321610/kxisland/releases).
    ```
 
 3. For the Claude features: Settings > Claude Code > **Install hooks**. This changes `~/.claude/settings.json`; a backup copy is saved next to it first.
-4. For the usage bar: Settings > Claude Code > Usage bar > **Refresh now**, then choose **Always Allow** in the Keychain prompt. Do this again after every update.
-5. Updates: from 2.7.3-kx.5 on, the app updates itself from this repository's Releases. It checks once a day and asks before installing; you can also click **Check for Updates…** in the menu bar icon or in Settings > About. Versions before kx.5 cannot do this: install kx.5 by hand once. After an update, do step 4 again.
+4. For the usage bar: Settings > Claude Code > Usage bar > **Refresh now**, then choose **Always Allow** in the Keychain prompt. If you skip this, or the access is lost later, usage is read through Claude Code instead (see [Claude usage](#claude-usage)).
+5. For device battery: Settings > Devices > **Add iPhone…** or **Add Device…**, and allow Bluetooth when macOS asks. macOS may ask again after an update.
+6. Updates: from 2.7.3-kx.5 on, the app updates itself from this repository's Releases. It checks once a day and asks before installing; you can also click **Check for Updates…** in the menu bar icon or in Settings > About. Versions before kx.5 cannot do this: install the latest version by hand once.
 
 ## Requirements
 
 - Apple silicon Mac (the build is arm64 only).
 - macOS 14 or later is the build target, but only macOS 26.6 has been tried.
 - Claude Code, signed in, for the Claude features.
+- Bluetooth, for device battery.
 
 ## Disclaimer
 
-- This is a **test build**, not a final or stable release. Things may break or change at any time. A code review was done and its fixes were checked on my own Mac only; that is some checking, not a guarantee.
+- This is a **test build**, not a final or stable release. Things may break or change at any time. Code reviews were done and their fixes were checked on my own Mac only; that is some checking, not a guarantee.
 - It has **only been checked on my own computer** (an Apple silicon MacBook with a notch, macOS 26.6). It has not been tried on any other Mac, macOS version, display setup or Claude Code version. **It is not promised to work anywhere else.**
 - The software is provided **as is, without any warranty**, as stated in sections 15 and 16 of the GPL-3.0. You use it at your own risk. I am not responsible for crashes, data loss, changed settings or any other problem it causes.
 - Installing the hooks edits your Claude Code settings file (a backup is made first). Approving or denying a request in the notch has the same effect as doing it in Claude Code.
-- Login renewal starts Claude Code in the background for a few seconds (with hooks turned off) when its sign-in has expired. Turn it off in Settings > Claude Code if you do not want that.
+- When the Keychain can't be used, kxisland starts Claude Code in the background for a few seconds (with hooks turned off) to read its `/usage` panel, which also renews an expired sign-in. Turn it off in Settings > Claude Code ("Read usage through Claude Code when the Keychain can't be used") if you do not want that.
+- Device battery reads only the devices you add. The iPhone is reached over Bluetooth Low Energy for about a second at a time.
 - The Weather tab sends the chosen city's (or your current location's) coordinates to Open-Meteo. Open-Meteo's free service is for non-commercial use.
 - The usage bar reads Claude Code's own sign-in from your Keychain and asks Anthropic for your usage through an undocumented endpoint, which may stop working at any time.
 - This project is not made, endorsed or supported by the Boring Notch team, the Open Island authors or Anthropic. Please do not report problems with this build to them.
@@ -115,7 +161,7 @@ GPL-3.0, the same as both original projects (see [`upstream/boring.notch/LICENSE
 ### Layout
 
 - `upstream/open-vibe-island/`: Open Island (Swift package, macOS 14+, Swift 6.2). Agent hooks, bridge socket, session state, approval, question and finished cards.
-- `upstream/boring.notch/`: Boring Notch (Xcode project, macOS 14+). Notch window, music, calendar, shelf, HUD, plus the kxisland code in `boringNotch/ClaudeIsland/`.
+- `upstream/boring.notch/`: Boring Notch (Xcode project, macOS 14+). Notch window, music, calendar, shelf, HUD, plus the kxisland code (Claude, usage, weather, devices) in `boringNotch/ClaudeIsland/`.
 - `tools/dev/`: test, package and install scripts.
 - `docs/`: plans and the handoff notes (in Chinese).
 
