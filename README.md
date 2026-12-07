@@ -10,7 +10,7 @@ It keeps everything Boring Notch does (music, calendar, shelf, HUD) and adds Cla
 
 ## Features
 
-Latest version: **2.7.3-kx.8**. Everything below is in that version.
+Latest version: **2.7.3-kx.9**. Everything below is in that version.
 
 ### Claude Code in the notch
 
@@ -83,6 +83,7 @@ Everything Boring Notch does is kept:
 
 ## Version history
 
+- **kx.9**: new About page: release name shows the kx version, "New features I made" lists what this version adds, and the Boring Notch team line at the bottom is removed.
 - **kx.8**: usage is read through Claude Code's `/usage` panel when the Keychain can't be used (Claude Code rewrites its Keychain item each time it renews the login, which takes away "Always Allow"). This replaces the kx.5 login renewal switch. Checked on my Mac through a real login expiry.
 - **kx.7**: refresh button on the Devices page.
 - **kx.6**: battery of the iPhone and Bluetooth devices; usage is read right after a quota window resets.

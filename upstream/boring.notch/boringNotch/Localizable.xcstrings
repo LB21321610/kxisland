@@ -3305,6 +3305,22 @@
         }
       }
     },
+    "Automatic updates from this project's GitHub Releases" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic updates from this project's GitHub Releases"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从本项目的 GitHub Releases 自动更新"
+          }
+        }
+      }
+    },
     "Automatically check for updates" : {
       "localizations" : {
         "ar" : {
@@ -5390,6 +5406,22 @@
         }
       }
     },
+    "Chinese / English interface" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chinese / English interface"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中文 / 英文界面"
+          }
+        }
+      }
+    },
     "Choose Application" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6243,6 +6275,22 @@
         }
       }
     },
+    "Claude indicator in the closed notch, next to music when it plays" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude indicator in the closed notch, next to music when it plays"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起的刘海里的 Claude 指示，放歌时显示在音乐旁边"
+          }
+        }
+      }
+    },
     "Claude needs you (%lld)" : {
       "localizations" : {
         "en" : {
@@ -6255,6 +6303,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude 需要你处理（%lld）"
+          }
+        }
+      }
+    },
+    "Claude quota bar: 5-hour and weekly limits left, and time until each resets" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude quota bar: 5-hour and weekly limits left, and time until each resets"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 额度条：5 小时和本周额度还剩多少，以及各自还有多久重置"
           }
         }
       }
@@ -14933,102 +14997,18 @@
         }
       }
     },
-    "Made with 🫶🏻 by not so boring not.people" : {
+    "Made with Claude. It combines Boring Notch and Open Island into one notch app: music, calendar, shelf and HUD come from Boring Notch; the Claude permission, question and finished cards come from Open Island." : {
       "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Made with 🫶🏻 by not so boring not.people"
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Vyrobeno s 🫶🏻 ne tak nudnými ne lidmi"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Gemacht mit 🫶🏻 durch nicht so boring not.people"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Made with 🫶🏻 by not so boring not.people"
-          }
-        },
-        "en-GB" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Made with 🫶🏻 by not so boring not.people"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Hecho con 🫶🏻 por gente no tan aburrida"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Fait avec 🫶🏻 par des personnes pas si ennuyeuses - boring not.people"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Made with 🫶🏻 by not so boring not.people"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Realizzato col 🫶🏻 da not so boring not.people"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "지루하지 않은 비사람들이 🫶🏻 마음을 담아 만들었습니다"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Zrobione z 🫶🏻 przez niezbyt nudnych ludzi"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Made with 🫶🏻 by not so boring not.people"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Made with 🫶🏻 by not so boring not.people"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "O kadar da sıkıcı olmayan insanlar tarafından 🫶🏻 ile yapılmıştır"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Made with 🫶🏻 by not so boring not.people"
+            "value" : "Made with Claude. It combines Boring Notch and Open Island into one notch app: music, calendar, shelf and HUD come from Boring Notch; the Claude permission, question and finished cards come from Open Island."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "不那么无趣的 not.people 团队 用🫶🏻出品"
+            "state" : "translated",
+            "value" : "由 Claude 制作，把 Boring Notch 和 Open Island 合并成一个刘海应用：音乐、日历、暂存器和 HUD 来自 Boring Notch；Claude 的权限、提问和完成卡片来自 Open Island。"
           }
         }
       }
@@ -16932,6 +16912,22 @@
         }
       }
     },
+    "NEW" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NEW"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新"
+          }
+        }
+      }
+    },
     "Name" : {
       "localizations" : {
         "ar" : {
@@ -17193,6 +17189,22 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "永不隐藏"
+          }
+        }
+      }
+    },
+    "New features I made" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New features I made"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我新做的功能"
           }
         }
       }
@@ -25715,22 +25727,6 @@
         }
       }
     },
-    "This version was made with Claude. It combines Boring Notch and Open Island into one notch app and adds: Claude permission, question and finished cards in the notch; a Claude indicator in the closed notch; a Claude usage bar next to music; and a Chinese / English interface." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This version was made with Claude. It combines Boring Notch and Open Island into one notch app and adds: Claude permission, question and finished cards in the notch; a Claude indicator in the closed notch; a Claude usage bar next to music; and a Chinese / English interface."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个版本由 Claude 制作：把 Boring Notch 和 Open Island 合并成一个刘海应用，并新增了：刘海里的 Claude 权限、提问和完成卡片；收起时的 Claude 状态指示；音乐旁边的 Claude 额度条；以及中文 / 英文界面。"
-          }
-        }
-      }
-    },
     "This week left" : {
       "localizations" : {
         "en" : {
@@ -26973,6 +26969,22 @@
         }
       }
     },
+    "Usage tab: both limits, extra usage, and estimated Claude Code cost" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usage tab: both limits, extra usage, and estimated Claude Code cost"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用量标签页：两个额度、超额用量，以及估算的 Claude Code 费用"
+          }
+        }
+      }
+    },
     "Use current location" : {
       "localizations" : {
         "en" : {
@@ -27716,6 +27728,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "天气数据已过期"
+          }
+        }
+      }
+    },
+    "Weather tab: now, the next 8 hours and the next 5 days" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weather tab: now, the next 8 hours and the next 5 days"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "天气标签页：当前、未来 8 小时和未来 5 天"
           }
         }
       }
@@ -28948,6 +28976,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "https://github.com/pear-devs/pear-desktop"
+          }
+        }
+      }
+    },
+    "iPhone and Bluetooth device battery, with a notice when a device connects or runs low" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone and Bluetooth device battery, with a notice when a device connects or runs low"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone 和蓝牙设备电量，设备连上或电量低时会提示"
           }
         }
       }

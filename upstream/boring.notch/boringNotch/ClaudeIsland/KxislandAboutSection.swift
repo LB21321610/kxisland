@@ -2,8 +2,9 @@
 //  KxislandAboutSection.swift
 //  boringNotch
 //
-//  kxisland: Settings > About. Says how this build was made and links each
-//  source repository (this project and the two apps it combines).
+//  kxisland: Settings > About. Says how this build was made, marks the
+//  features made for kxisland itself, and links each source repository
+//  (this project and the two apps it combines).
 //
 
 import SwiftUI
@@ -25,12 +26,44 @@ struct KxislandAboutSection: View {
                    url: URL(string: "https://github.com/Octane0411/open-vibe-island")!),
     ]
 
+    /// Features made for kxisland itself: neither Boring Notch nor Open Island has them.
+    private let newFeatures: [LocalizedStringKey] = [
+        "Claude indicator in the closed notch, next to music when it plays",
+        "Claude quota bar: 5-hour and weekly limits left, and time until each resets",
+        "Usage tab: both limits, extra usage, and estimated Claude Code cost",
+        "Weather tab: now, the next 8 hours and the next 5 days",
+        "iPhone and Bluetooth device battery, with a notice when a device connects or runs low",
+        "Automatic updates from this project's GitHub Releases",
+        "Chinese / English interface",
+    ]
+
     var body: some View {
         Section {
             Text(verbatim: "Boring Notch kx version")
                 .font(.headline)
-            Text("This version was made with Claude. It combines Boring Notch and Open Island into one notch app and adds: Claude permission, question and finished cards in the notch; a Claude indicator in the closed notch; a Claude usage bar next to music; and a Chinese / English interface.")
+            Text("Made with Claude. It combines Boring Notch and Open Island into one notch app: music, calendar, shelf and HUD come from Boring Notch; the Claude permission, question and finished cards come from Open Island.")
                 .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text("New features I made")
+                        .font(.subheadline.weight(.semibold))
+                    Text("NEW")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .foregroundStyle(.white)
+                        .background(Capsule().fill(Color.effectiveAccent))
+                }
+                ForEach(newFeatures.indices, id: \.self) { index in
+                    Label {
+                        Text(newFeatures[index])
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "sparkle")
+                            .foregroundStyle(Color.effectiveAccent)
+                    }
+                }
+            }
             HStack(spacing: 12) {
                 ForEach(repositories) { repository in
                     Button {

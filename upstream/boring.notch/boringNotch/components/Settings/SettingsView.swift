@@ -856,6 +856,16 @@ struct About: View {
     @State private var showBuildNumber: Bool = false
     let updaterController: SPUStandardUpdaterController
     @Environment(\.openWindow) var openWindow
+
+    /// "kx.8" from "2.7.3-kx.8"; builds without a kx suffix (Debug) show the app name.
+    private var kxReleaseName: String {
+        let version = Bundle.main.releaseVersionNumber ?? ""
+        if let range = version.range(of: "-kx.") {
+            return "kx." + version[range.upperBound...]
+        }
+        return "Boring Notch kx version"
+    }
+
     var body: some View {
         VStack {
             Form {
@@ -863,7 +873,9 @@ struct About: View {
                     HStack {
                         Text("Release name")
                         Spacer()
-                        Text(Defaults[.releaseName])
+                        // kxisland: name the release after the kx build (kx.8, …) so it
+                        // always matches the installed version.
+                        Text(verbatim: kxReleaseName)
                             .foregroundStyle(.secondary)
                     }
                     HStack {
@@ -889,16 +901,6 @@ struct About: View {
 
                 KxislandAboutSection() // kxisland: replaces the single GitHub button
             }
-            VStack(spacing: 0) {
-                Divider()
-                Text("Made with 🫶🏻 by not so boring not.people")
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 5)
-                    .padding(.bottom, 7)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 10)
-            }
-            .frame(maxWidth: .infinity, alignment: .center)
         }
         .toolbar {
             //            Button("Welcome window") {
