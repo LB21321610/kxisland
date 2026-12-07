@@ -6083,18 +6083,18 @@
         }
       }
     },
-    "Claude Code did not renew it" : {
+    "Claude Code did not show the usage" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude Code did not renew it"
+            "value" : "Claude Code did not show the usage"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude Code 没有续期"
+            "value" : "Claude Code 没有显示用量"
           }
         }
       }
@@ -6163,6 +6163,22 @@
         }
       }
     },
+    "Claude Code rewrites its Keychain item each time it renews the login, which takes away kxisland's access. kxisland then starts Claude Code in the background for a few seconds and reads its /usage panel, at most every 15 minutes (Refresh now reads at once). This also renews an expired login. Nothing is sent to the model." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code rewrites its Keychain item each time it renews the login, which takes away kxisland's access. kxisland then starts Claude Code in the background for a few seconds and reads its /usage panel, at most every 15 minutes (Refresh now reads at once). This also renews an expired login. Nothing is sent to the model."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 每次续期登录都会改写它的钥匙串项，kxisland 的访问权限会因此失效。这时 kxisland 会在后台启动 Claude Code 几秒钟，读取它的 /usage 面板，最多每 15 分钟一次（点“立即刷新”会马上读取）。过期的登录也会顺带续期。不会向模型发送任何内容。"
+          }
+        }
+      }
+    },
     "Claude Code showed a screen kxisland does not recognise" : {
       "localizations" : {
         "en" : {
@@ -6207,6 +6223,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "找不到 Claude Code"
+          }
+        }
+      }
+    },
+    "Claude Code · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code · %@"
           }
         }
       }
@@ -7510,18 +7542,18 @@
         }
       }
     },
-    "Could not renew the login: %@. Open Claude Code once." : {
+    "Could not read usage through Claude Code: %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not renew the login: %@. Open Claude Code once."
+            "value" : "Could not read usage through Claude Code: %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法续期登录：%@。请打开一次 Claude Code。"
+            "value" : "无法通过 Claude Code 读取用量：%@"
           }
         }
       }
@@ -20493,6 +20525,38 @@
         }
       }
     },
+    "Read through Claude Code %@ (Keychain not available)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read through Claude Code %@ (Keychain not available)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@通过 Claude Code 读取（钥匙串不可用）"
+          }
+        }
+      }
+    },
+    "Read through Claude Code (Keychain not available)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read through Claude Code (Keychain not available)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过 Claude Code 读取（钥匙串不可用）"
+          }
+        }
+      }
+    },
     "Read usage from your Claude account" : {
       "localizations" : {
         "en" : {
@@ -20505,6 +20569,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "从 Claude 账号读取用量"
+          }
+        }
+      }
+    },
+    "Read usage through Claude Code when the Keychain can't be used" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read usage through Claude Code when the Keychain can't be used"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钥匙串不可用时通过 Claude Code 读取用量"
           }
         }
       }
@@ -20522,6 +20602,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在读取 %@… 如果 iPhone 弹出配对请求，点同意。"
+          }
+        }
+      }
+    },
+    "Reading usage through Claude Code…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading usage through Claude Code…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在通过 Claude Code 读取用量…"
           }
         }
       }
@@ -21187,38 +21283,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重命名文件"
-          }
-        }
-      }
-    },
-    "Renew the Claude login automatically" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renew the Claude login automatically"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自动续期 Claude 登录"
-          }
-        }
-      }
-    },
-    "Renewing the Claude login…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renewing the Claude login…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在续期 Claude 登录…"
           }
         }
       }
@@ -27872,22 +27936,6 @@
         }
       }
     },
-    "When the login expires, kxisland starts Claude Code in the background for a few seconds so it can renew the login. Nothing is sent to the model." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "When the login expires, kxisland starts Claude Code in the background for a few seconds so it can renew the login. Nothing is sent to the model."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登录过期时，kxisland 会在后台启动 Claude Code 几秒钟，让它自己续期登录。不会向模型发送任何内容。"
-          }
-        }
-      }
-    },
     "Whichever is higher" : {
       "localizations" : {
         "en" : {
@@ -28137,18 +28185,18 @@
         }
       }
     },
-    "With account reading on, the notch asks Anthropic for your plan usage (the same numbers as /usage in Claude Code) using Claude Code's login in your Keychain, at most once a minute. The first time, click Refresh now and allow Keychain access. The Claude Code status line is used too; whichever is newer wins." : {
+    "With account reading on, the notch asks Anthropic for your plan usage (the same numbers as /usage in Claude Code) using Claude Code's login in your Keychain, at most once a minute. The first time, click Refresh now and allow Keychain access. When the Keychain can't be used, the usage can be read through Claude Code instead. The Claude Code status line is used too; whichever is newer wins." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "With account reading on, the notch asks Anthropic for your plan usage (the same numbers as /usage in Claude Code) using Claude Code's login in your Keychain, at most once a minute. The first time, click Refresh now and allow Keychain access. The Claude Code status line is used too; whichever is newer wins."
+            "value" : "With account reading on, the notch asks Anthropic for your plan usage (the same numbers as /usage in Claude Code) using Claude Code's login in your Keychain, at most once a minute. The first time, click Refresh now and allow Keychain access. When the Keychain can't be used, the usage can be read through Claude Code instead. The Claude Code status line is used too; whichever is newer wins."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开启账号读取后，刘海会用钥匙串里 Claude Code 的登录信息向 Anthropic 查询你的套餐用量（和 Claude Code 里 /usage 的数字相同），最多每分钟一次。第一次使用请点击“立即刷新”并允许访问钥匙串。同时也会读取 Claude Code 状态栏的数据，以较新的为准。"
+            "value" : "开启账号读取后，刘海会用钥匙串里 Claude Code 的登录信息向 Anthropic 查询你的套餐用量（和 Claude Code 里 /usage 的数字相同），最多每分钟一次。第一次使用请点击“立即刷新”并允许访问钥匙串。钥匙串不可用时，可以改为通过 Claude Code 读取。同时也会读取 Claude Code 状态栏的数据，以较新的为准。"
           }
         }
       }
@@ -29181,22 +29229,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "状态栏"
-          }
-        }
-      }
-    },
-    "the renewed login was not accepted" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "the renewed login was not accepted"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "续期后的登录仍被拒绝"
           }
         }
       }

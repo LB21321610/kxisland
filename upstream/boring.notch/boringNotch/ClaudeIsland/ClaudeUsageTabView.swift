@@ -78,7 +78,9 @@ struct ClaudeUsageTabContent: View {
 
     // MARK: Quota column
 
-    private var showsExtra: Bool { extra?.isEnabled == true }
+    /// Only the account has extra usage; the status line and Claude Code's
+    /// /usage panel do not, so an older account value is not shown with them.
+    private var showsExtra: Bool { extra?.isEnabled == true && snapshotSource == "account" }
 
     @ViewBuilder
     private var quotaColumn: some View {
@@ -128,9 +130,11 @@ struct ClaudeUsageTabContent: View {
     private var sourceText: String {
         guard let cachedAt = snapshot?.cachedAt else { return "" }
         let ago = ClaudeRelativeTime.text(cachedAt, now: now)
-        return snapshotSource == "account"
-            ? String(localized: "Account · \(ago)")
-            : String(localized: "Status line · \(ago)")
+        switch snapshotSource {
+        case "account": return String(localized: "Account · \(ago)")
+        case "Claude Code": return String(localized: "Claude Code · \(ago)")
+        default: return String(localized: "Status line · \(ago)")
+        }
     }
 
     private var fiveHourRow: ClaudeUsageBarRow.Content {

@@ -25,7 +25,7 @@ struct ClaudeSettingsView: View {
     @AppStorage(ClaudeQuotaSettings.refreshSecondsKey) private var quotaRefreshSeconds = ClaudeQuotaSettings.defaultRefreshSeconds
     @AppStorage(ClaudeQuotaSettings.useAccountKey) private var quotaUseAccount = true
     @AppStorage(ClaudeQuotaSettings.showWhenIdleKey) private var quotaShowWhenIdle = true
-    @AppStorage(ClaudeQuotaSettings.autoRenewKey) private var quotaAutoRenew = true
+    @AppStorage(ClaudeQuotaSettings.useClaudeCodeKey) private var quotaUseClaudeCode = ClaudeQuotaSettings.useClaudeCode
 
     var body: some View {
         Form {
@@ -91,16 +91,16 @@ struct ClaudeSettingsView: View {
                 .disabled(!quotaEnabled)
                 Toggle("Read usage from your Claude account", isOn: $quotaUseAccount)
                     .disabled(!quotaEnabled)
-                Toggle(isOn: $quotaAutoRenew) {
-                    Text("Renew the Claude login automatically")
-                    Text("When the login expires, kxisland starts Claude Code in the background for a few seconds so it can renew the login. Nothing is sent to the model.")
+                Toggle(isOn: $quotaUseClaudeCode) {
+                    Text("Read usage through Claude Code when the Keychain can't be used")
+                    Text("Claude Code rewrites its Keychain item each time it renews the login, which takes away kxisland's access. kxisland then starts Claude Code in the background for a few seconds and reads its /usage panel, at most every 15 minutes (Refresh now reads at once). This also renews an expired login. Nothing is sent to the model.")
                 }
                 .disabled(!quotaEnabled || !quotaUseAccount)
                 if quotaUseAccount {
                     LabeledContent("Account") {
                         TimelineView(.periodic(from: .now, by: 30)) { context in
                             Text(Self.accountSummary(quota.accountStatus, checkedAt: quota.accountCheckedAt, now: context.date))
-                                .foregroundStyle(quota.accountStatus == .ok ? Color.green : Color.secondary)
+                                .foregroundStyle(quota.accountStatus == .ok || quota.accountStatus == .viaClaudeCode ? Color.green : Color.secondary)
                         }
                     }
                 }
@@ -123,7 +123,7 @@ struct ClaudeSettingsView: View {
             } header: {
                 Text("Usage bar")
             } footer: {
-                Text("With account reading on, the notch asks Anthropic for your plan usage (the same numbers as /usage in Claude Code) using Claude Code's login in your Keychain, at most once a minute. The first time, click Refresh now and allow Keychain access. The Claude Code status line is used too; whichever is newer wins.")
+                Text("With account reading on, the notch asks Anthropic for your plan usage (the same numbers as /usage in Claude Code) using Claude Code's login in your Keychain, at most once a minute. The first time, click Refresh now and allow Keychain access. When the Keychain can't be used, the usage can be read through Claude Code instead. The Claude Code status line is used too; whichever is newer wins.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -190,8 +190,12 @@ struct ClaudeSettingsView: View {
     }
 
     private static func accountSummary(_ status: ClaudeQuotaAccountStatus, checkedAt: Date?, now: Date) -> String {
-        guard status == .ok, let checkedAt else { return status.summary }
-        return String(localized: "Connected · checked \(relative(checkedAt, now: now))")
+        guard let checkedAt else { return status.summary }
+        switch status {
+        case .ok: return String(localized: "Connected · checked \(relative(checkedAt, now: now))")
+        case .viaClaudeCode: return String(localized: "Read through Claude Code \(relative(checkedAt, now: now)) (Keychain not available)")
+        default: return status.summary
+        }
     }
 
     private static func relative(_ date: Date, now: Date) -> String {

@@ -3,9 +3,11 @@
 //  boringNotch
 //
 //  kxisland: Claude usage (rate limit) reading for the quota gauge shown next
-//  to music in the closed notch. The data comes from the cache file written by
-//  the Claude Code statusLine script (`/tmp/open-island-rl.json`); this model
-//  only reads it on a timer.
+//  to music in the closed notch. Three sources, the newest wins: the cache file
+//  written by the Claude Code statusLine script (`/tmp/open-island-rl.json`),
+//  the Claude account (Claude Code's login in the Keychain), and, when the
+//  Keychain cannot be used, Claude Code's own /usage panel
+//  (ClaudeCodeUsageProbe, at most every 15 minutes in the background).
 //
 
 import AppKit
@@ -72,9 +74,12 @@ enum ClaudeQuotaSettings {
     static let useAccountKey = "kxisland.quotaUseAccount"
     /// Show the gauges in the closed notch when no music or Claude indicator is shown.
     static let showWhenIdleKey = "kxisland.quotaShowWhenIdle"
-    /// When the login has expired, start Claude Code in the background so it
-    /// renews it (see ClaudeLoginRenewer).
-    static let autoRenewKey = "kxisland.quotaAutoRenew"
+    /// When the Keychain cannot be used (no access, or the login expired),
+    /// read the usage through Claude Code (see ClaudeCodeUsageProbe).
+    static let useClaudeCodeKey = "kxisland.quotaUseClaudeCode"
+    /// The earlier "Renew the Claude login automatically" switch; its value is
+    /// kept until the new switch is set.
+    static let legacyAutoRenewKey = "kxisland.quotaAutoRenew"
 
     static let refreshChoices = [15, 30, 60, 120, 300, 600]
     static let defaultRefreshSeconds = 60
@@ -107,13 +112,23 @@ enum ClaudeQuotaSettings {
     }
 
     #if DEBUG
-    /// Debug only: the account read reports an expired login (tests renewal).
+    /// Debug only: the account read reports an expired login (tests reading through Claude Code).
     static let debugTokenExpiredKey = "kxisland.debugTokenExpired"
     #endif
 
-    static var autoRenew: Bool {
-        UserDefaults.standard.object(forKey: autoRenewKey) as? Bool ?? true
+    static var useClaudeCode: Bool {
+        let defaults = UserDefaults.standard
+        return defaults.object(forKey: useClaudeCodeKey) as? Bool
+            ?? defaults.object(forKey: legacyAutoRenewKey) as? Bool
+            ?? true
     }
+
+    /// Background reads through Claude Code start it (~280 MB) for a few
+    /// seconds: at most this often (CodexBar's floor), unless a window has
+    /// reset since. "Refresh now" always reads.
+    static let claudeCodeInterval: TimeInterval = 15 * 60
+    /// After a reset time, an early read waits at least this long after the last one.
+    static let claudeCodeResetInterval: TimeInterval = 2 * 60
 
     /// The account endpoint is asked at most this often, whatever the interval.
     static let minAccountInterval: TimeInterval = 60
@@ -172,10 +187,10 @@ final class ClaudeQuotaModel: ObservableObject {
     @Published private(set) var refreshSeconds = ClaudeQuotaSettings.refreshSeconds
     @Published private(set) var useAccount = ClaudeQuotaSettings.useAccount
     @Published private(set) var showWhenIdle = ClaudeQuotaSettings.showWhenIdle
-    @Published private(set) var autoRenew = ClaudeQuotaSettings.autoRenew
+    @Published private(set) var useClaudeCode = ClaudeQuotaSettings.useClaudeCode
     @Published private(set) var accountStatus: ClaudeQuotaAccountStatus = .idle
     @Published private(set) var accountCheckedAt: Date?
-    /// Where `snapshot` came from: "account" or "status line".
+    /// Where `snapshot` came from: "account", "status line" or "Claude Code".
     @Published private(set) var snapshotSource: String?
     /// Extra usage from the account (the status line file has none, so a file
     /// read never clears it). Nil until the account has been read.
@@ -189,6 +204,9 @@ final class ClaudeQuotaModel: ObservableObject {
     private var loadsInFlight = 0
     private var fileSnapshot: ClaudeUsageSnapshot?
     private var accountSnapshot: ClaudeUsageSnapshot?
+    /// Last usage read through Claude Code, and when.
+    private var claudeCodeSnapshot: ClaudeUsageSnapshot?
+    private var lastClaudeCodeRead: Date?
     private var accountToken: ClaudeQuotaAccountToken?
     private var lastAccountAttempt: Date?
     private var accountBackoffUntil: Date?
@@ -257,17 +275,21 @@ final class ClaudeQuotaModel: ObservableObject {
         if value != self.value { self.value = value }
         let showWhenIdle = ClaudeQuotaSettings.showWhenIdle
         if showWhenIdle != self.showWhenIdle { self.showWhenIdle = showWhenIdle }
-        let autoRenew = ClaudeQuotaSettings.autoRenew
-        if autoRenew != self.autoRenew { self.autoRenew = autoRenew }
         let useAccount = ClaudeQuotaSettings.useAccount
-        if useAccount != self.useAccount {
-            self.useAccount = useAccount
+        let useClaudeCode = ClaudeQuotaSettings.useClaudeCode
+        if useAccount != self.useAccount || useClaudeCode != self.useClaudeCode {
             if !useAccount {
                 accountSnapshot = nil
                 accountToken = nil
                 accountStatus = .idle
                 extraUsage = nil
             }
+            if !useAccount || !useClaudeCode {
+                claudeCodeSnapshot = nil
+                lastClaudeCodeRead = nil
+            }
+            self.useAccount = useAccount
+            self.useClaudeCode = useClaudeCode
             load(userInitiated: false)
         }
 
@@ -392,15 +414,16 @@ final class ClaudeQuotaModel: ObservableObject {
 
     private func readAccount(userInitiated: Bool) async {
         lastAccountAttempt = Date()
-        var result = await fetchAccount(userInitiated: userInitiated)
-        // Account reading may have been turned off while waiting (a renewal
-        // takes up to ~14 s): its cleanup must not be undone.
+        let result = await fetchAccount(userInitiated: userInitiated)
+        // Account reading may have been turned off while waiting (a Keychain
+        // dialog can take long): its cleanup must not be undone.
         guard useAccount else { return logDroppedAccountResult() }
         // Only the switch decides: with it off, kxisland never starts Claude Code,
         // not even for "Refresh now" (user's choice, 2026-12-06).
-        if case .failure(.tokenExpired) = result, autoRenew {
-            result = await renewLogin(userInitiated: userInitiated)
-            guard useAccount else { return logDroppedAccountResult() }
+        if case let .failure(failure) = result, useClaudeCode,
+           failure == .needsKeychainAccess || failure == .tokenExpired {
+            await readThroughClaudeCode(after: failure, userInitiated: userInitiated)
+            return
         }
         finishAccount(result)
     }
@@ -443,39 +466,70 @@ final class ClaudeQuotaModel: ObservableObject {
         return result
     }
 
-    /// The login has expired: let Claude Code renew it in the background, then
-    /// read the Keychain and the usage once more.
-    private func renewLogin(userInitiated: Bool) async -> AccountResult {
-        let renewer = ClaudeLoginRenewer.shared
-        if await renewer.isCoolingDown(userInitiated: userInitiated) {
-            ClaudeIslandModel.logger.info("quota: renew skipped cooldown")
-            // Keep showing why the last attempt failed.
-            if case let .renewFailed(reason) = accountStatus { return .failure(.renewFailed(reason)) }
-            return .failure(.tokenExpired)
+    /// The Keychain could not be used: read the usage from Claude Code's /usage
+    /// panel instead (in the background at most every `claudeCodeInterval`).
+    private func readThroughClaudeCode(after failure: ClaudeQuotaAccountFetcher.Failure,
+                                       userInitiated: Bool) async {
+        accountCheckedAt = Date()
+        accountToken = nil
+        ClaudeIslandModel.logger.info("quota: account failed \(String(describing: failure), privacy: .public)")
+        let probe = ClaudeCodeUsageProbe.shared
+        var skip = userInitiated ? nil : claudeCodeSkipReason(now: Date())
+        if skip == nil, await probe.isCoolingDown(userInitiated: userInitiated) { skip = "cooldown" }
+        if let skip {
+            ClaudeIslandModel.logger.info("quota: claude code skipped \(skip, privacy: .public)")
+            // Keep showing the last result of reading through Claude Code.
+            if case .claudeCodeFailed = accountStatus { return }
+            let status: ClaudeQuotaAccountStatus = claudeCodeSnapshot != nil ? .viaClaudeCode : failure.status
+            if accountStatus != status { accountStatus = status }
+            return
         }
+
         let previous = accountStatus
-        accountStatus = .renewing
-        switch await renewer.renew(userInitiated: userInitiated) {
-        case .renewed:
-            accountToken = nil
-            // Turned off meanwhile: do not read the Keychain again (readAccount drops the result).
-            guard useAccount else { return .failure(.tokenExpired) }
-            let result = await fetchAccount(userInitiated: userInitiated)
-            if case .failure(.tokenExpired) = result {
-                // The Keychain changed but the login still does not work: do not
-                // start Claude Code again on every tick.
-                await renewer.startCooldown()
-                return .failure(.renewFailed(String(localized: "the renewed login was not accepted")))
-            }
-            return result
-        case .skippedCooldown:
-            if case let .renewFailed(reason) = previous { return .failure(.renewFailed(reason)) }
-            return .failure(.tokenExpired)
-        case .claudeNotFound:
-            return .failure(.renewFailed(String(localized: "Claude Code was not found")))
-        case let .failed(reason):
-            return .failure(.renewFailed(reason.summary))
+        accountStatus = .readingViaClaudeCode
+        let outcome = await probe.read(userInitiated: userInitiated)
+        // Turned off meanwhile: settingsDidChange already cleaned up.
+        guard useAccount, useClaudeCode else {
+            if accountStatus == .readingViaClaudeCode { accountStatus = useAccount ? failure.status : .idle }
+            return logDroppedAccountResult()
         }
+        accountCheckedAt = Date()
+        switch outcome {
+        case let .usage(reading, _):
+            let now = Date()
+            let snapshot = ClaudeUsageSnapshot(
+                fiveHour: reading.session.map { ClaudeUsageWindow(usedPercentage: $0.usedPercentage, resetsAt: $0.resetsAt) },
+                sevenDay: reading.week.map { ClaudeUsageWindow(usedPercentage: $0.usedPercentage, resetsAt: $0.resetsAt) },
+                cachedAt: now
+            )
+            claudeCodeSnapshot = snapshot
+            lastClaudeCodeRead = now
+            accountStatus = .viaClaudeCode
+        case .skippedCooldown:
+            accountStatus = previous
+        case .claudeNotFound:
+            accountStatus = .claudeCodeFailed(String(localized: "Claude Code was not found"))
+        case let .failed(reason):
+            accountStatus = .claudeCodeFailed(reason.summary)
+        }
+    }
+
+    /// Why a background read through Claude Code is not needed now, or nil.
+    private func claudeCodeSkipReason(now: Date) -> String? {
+        // Claude Code is running: its status line keeps the gauge current.
+        if let cachedAt = fileSnapshot?.cachedAt,
+           now.timeIntervalSince(cachedAt) < ClaudeQuotaSettings.claudeCodeInterval {
+            return "fresh status line"
+        }
+        guard let last = lastClaudeCodeRead else { return nil }
+        let elapsed = now.timeIntervalSince(last)
+        if elapsed >= ClaudeQuotaSettings.claudeCodeInterval { return nil }
+        // A window shown from Claude Code has reset since: read early.
+        let resets = [claudeCodeSnapshot?.fiveHour?.resetsAt, claudeCodeSnapshot?.sevenDay?.resetsAt].compactMap { $0 }
+        if resets.contains(where: { $0 <= now }), elapsed >= ClaudeQuotaSettings.claudeCodeResetInterval {
+            return nil
+        }
+        return "throttle"
     }
 
     private static func readToken(allowPrompt: Bool) async -> Result<ClaudeQuotaAccountToken, ClaudeQuotaAccountFetcher.Failure> {
@@ -511,6 +565,7 @@ final class ClaudeQuotaModel: ObservableObject {
         let candidates: [(String, ClaudeUsageSnapshot)] = [
             accountSnapshot.map { ("account", $0) },
             fileSnapshot.map { ("status line", $0) },
+            claudeCodeSnapshot.map { ("Claude Code", $0) },
         ].compactMap { $0 }
         let newest = candidates.max {
             ($0.1.cachedAt ?? .distantPast) < ($1.1.cachedAt ?? .distantPast)

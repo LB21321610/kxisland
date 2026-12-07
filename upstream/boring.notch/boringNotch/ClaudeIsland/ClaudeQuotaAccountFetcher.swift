@@ -9,9 +9,9 @@
 //  Uses Claude Code's own login (Keychain item "Claude Code-credentials") and
 //  the undocumented endpoint GET https://api.anthropic.com/api/oauth/usage.
 //  The token is only sent to api.anthropic.com, never logged or stored. The
-//  refresh token is never read or used here: when the login expires,
-//  ClaudeLoginRenewer starts Claude Code in the background so it renews the
-//  login itself.
+//  refresh token is never read or used here. Claude Code rewrites this item
+//  whenever it renews the login, which takes away kxisland's Keychain access;
+//  ClaudeCodeUsageProbe then reads the usage through Claude Code instead.
 //
 
 import Foundation
@@ -27,12 +27,14 @@ enum ClaudeQuotaAccountStatus: Equatable {
     /// No Claude Code login in the Keychain.
     case notLoggedIn
     /// Token expired or rejected; Claude Code renews it the next time it runs.
-    /// Shown when automatic renewal is off (or skipped during its cooldown).
+    /// Shown when reading through Claude Code is off.
     case tokenExpired
-    /// Claude Code is running in the background to renew the login.
-    case renewing
-    /// Automatic renewal did not work; the reason is already localized.
-    case renewFailed(String)
+    /// The Keychain could not be used; the usage was read through Claude Code.
+    case viaClaudeCode
+    /// Claude Code is running in the background to read the usage.
+    case readingViaClaudeCode
+    /// Reading through Claude Code did not work; the reason is already localized.
+    case claudeCodeFailed(String)
     case rateLimited
     case failed(String)
 
@@ -43,8 +45,9 @@ enum ClaudeQuotaAccountStatus: Equatable {
         case .needsKeychainAccess: return String(localized: "Needs Keychain access: click Refresh now and allow")
         case .notLoggedIn: return String(localized: "No Claude Code login found")
         case .tokenExpired: return String(localized: "Login expired: open Claude Code once to renew it")
-        case .renewing: return String(localized: "Renewing the Claude login…")
-        case let .renewFailed(reason): return String(localized: "Could not renew the login: \(reason). Open Claude Code once.")
+        case .viaClaudeCode: return String(localized: "Read through Claude Code (Keychain not available)")
+        case .readingViaClaudeCode: return String(localized: "Reading usage through Claude Code…")
+        case let .claudeCodeFailed(reason): return String(localized: "Could not read usage through Claude Code: \(reason)")
         case .rateLimited: return String(localized: "Rate limited, will retry later")
         case let .failed(reason): return String(localized: "Failed: \(reason)")
         }
@@ -94,7 +97,6 @@ enum ClaudeQuotaAccountFetcher {
         case needsKeychainAccess
         case notLoggedIn
         case tokenExpired
-        case renewFailed(String)
         case rateLimited
         case other(String)
 
@@ -103,7 +105,6 @@ enum ClaudeQuotaAccountFetcher {
             case .needsKeychainAccess: return .needsKeychainAccess
             case .notLoggedIn: return .notLoggedIn
             case .tokenExpired: return .tokenExpired
-            case let .renewFailed(reason): return .renewFailed(reason)
             case .rateLimited: return .rateLimited
             case let .other(reason): return .failed(reason)
             }

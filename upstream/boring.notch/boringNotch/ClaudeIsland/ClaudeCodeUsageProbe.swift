@@ -1,30 +1,35 @@
 //
-//  ClaudeLoginRenewer.swift
+//  ClaudeCodeUsageProbe.swift
 //  boringNotch
 //
-//  kxisland: renews Claude Code's login when its access token has expired, so
-//  the usage gauge recovers without the user opening a terminal.
+//  kxisland: reads the plan usage through Claude Code when the Keychain item
+//  "Claude Code-credentials" cannot be read (Claude Code rewrites it on every
+//  login renewal, which takes away kxisland's "Always Allow").
 //
-//  kxisland never touches the refresh token. Instead it starts `claude` in the
-//  background for a few seconds (in a pseudo-terminal nobody sees), waits for
-//  its input box and sends `/status`, which makes Claude Code renew its own
-//  login. Success means the Keychain item "Claude Code-credentials" was
-//  rewritten. The screen is read only in memory (never logged): Return is
-//  pressed only to confirm the folder-trust prompt, and a login or setup
-//  screen stops the attempt, so no menu item is ever picked blindly.
-//  Hooks are turned off for that run (`disableAllHooks`), so the notch does not
-//  show it as a session, and `/status` sends nothing to the model.
-//  Same approach as CodexBar's delegated refresh.
+//  Starts `claude` for a few seconds in a pseudo-terminal nobody sees, waits
+//  for its input box, sends `/usage` and reads the panel once its "Refreshing
+//  usage…" line is gone (ClaudeTerminalScreen + ClaudeUsageScreenParser).
+//  Starting Claude Code also renews an expired login by itself. The screen is
+//  read only in memory (never logged): Return is pressed only to confirm the
+//  folder-trust prompt, and a login or setup screen stops the attempt, so no
+//  menu item is ever picked blindly. Hooks are turned off for that run
+//  (`disableAllHooks`), so the notch does not show it as a session, and
+//  `/usage` sends nothing to the model. The panel is closed with Esc and
+//  Claude Code quits with `/exit` (a killed Claude Code falls back to its
+//  classic renderer on the next launch). Same approach as CodexBar's CLI
+//  usage source.
 //
 
 import Darwin
 import Foundation
 
-actor ClaudeLoginRenewer {
-    static let shared = ClaudeLoginRenewer()
+actor ClaudeCodeUsageProbe {
+    static let shared = ClaudeCodeUsageProbe()
 
     enum Outcome: Equatable, Sendable {
-        case renewed
+        /// `keychainChanged`: Claude Code rewrote its Keychain item meanwhile
+        /// (it renewed the login).
+        case usage(ClaudeUsageScreenReading, keychainChanged: Bool)
         /// A background attempt failed less than `failureCooldown` ago.
         case skippedCooldown
         case claudeNotFound
@@ -32,17 +37,17 @@ actor ClaudeLoginRenewer {
     }
 
     enum FailureReason: Equatable, Sendable {
-        /// Claude Code ran but the Keychain item did not change.
-        case notRenewed
+        /// The /usage panel did not show usage in time (or kept refreshing).
+        case usageNotShown
         /// Claude Code showed a login or first-run setup screen.
         case needsLogin
         /// A screen with choices kxisland does not know (nothing was picked).
         case unexpectedScreen
         /// The input box never appeared.
         case promptNotSeen
-        /// Claude Code quit before renewing (its exit code).
+        /// Claude Code quit early (its exit code).
         case exited(Int32)
-        /// Claude Code was ended by a signal before renewing (signal number).
+        /// Claude Code was ended by a signal (signal number).
         case killed(Int32)
         /// The pseudo-terminal or the process could not be started (errno).
         case launch(Int32)
@@ -50,10 +55,10 @@ actor ClaudeLoginRenewer {
 
         var logText: String {
             switch self {
-            case .notRenewed: return "not renewed within \(Int(ClaudeLoginRenewer.timeout))s"
+            case .usageNotShown: return "usage not shown within \(Int(ClaudeCodeUsageProbe.timeout))s"
             case .needsLogin: return "needs login"
             case .unexpectedScreen: return "unexpected screen"
-            case .promptNotSeen: return "prompt not seen within \(Int(ClaudeLoginRenewer.timeout))s"
+            case .promptNotSeen: return "prompt not seen within \(Int(ClaudeCodeUsageProbe.timeout))s"
             case let .exited(code): return "claude exited (code \(code))"
             case let .killed(signal): return "claude killed by signal \(signal)"
             case let .launch(code): return "launch failed (errno \(code))"
@@ -63,7 +68,7 @@ actor ClaudeLoginRenewer {
 
         var summary: String {
             switch self {
-            case .notRenewed, .promptNotSeen: return String(localized: "Claude Code did not renew it")
+            case .usageNotShown, .promptNotSeen: return String(localized: "Claude Code did not show the usage")
             case .needsLogin: return String(localized: "Claude Code needs you to log in again")
             case .unexpectedScreen: return String(localized: "Claude Code showed a screen kxisland does not recognise")
             case let .exited(code): return String(localized: "Claude Code quit early (exit code \(Int(code)))")
@@ -75,7 +80,12 @@ actor ClaudeLoginRenewer {
     }
 
     static let failureCooldown: TimeInterval = 10 * 60
-    static let timeout: TimeInterval = 10
+    static let timeout: TimeInterval = 20
+    /// The panel must be on screen, done refreshing and unchanged this long.
+    static let settleTime: TimeInterval = 0.5
+    /// Big enough for the whole /usage panel without scrolling.
+    static let screenRows = 50
+    static let screenColumns = 100
 
     #if DEBUG
     /// Debug only: use this path for `claude` (a missing file makes the lookup fail).
@@ -94,44 +104,45 @@ actor ClaudeLoginRenewer {
         return Date() < cooldownUntil
     }
 
-    /// Renews the login. Only one attempt runs at a time: later callers wait for
+    /// Reads the usage. Only one attempt runs at a time: later callers wait for
     /// the same result. After a failure, background attempts are skipped for
     /// `failureCooldown`; `userInitiated` ("Refresh now") ignores that.
-    func renew(userInitiated: Bool) async -> Outcome {
+    func read(userInitiated: Bool) async -> Outcome {
         if let running { return await running.value }
         if isCoolingDown(userInitiated: userInitiated) {
-            ClaudeIslandModel.logger.info("quota: renew skipped cooldown")
+            ClaudeIslandModel.logger.info("quota: claude code skipped cooldown")
             return .skippedCooldown
         }
         let task = Task<Outcome, Never> { await self.attempt() }
         running = task
         let outcome = await task.value
         running = nil
-        cooldownUntil = outcome == .renewed ? nil : Date().addingTimeInterval(Self.failureCooldown)
+        if case .usage = outcome {
+            cooldownUntil = nil
+        } else {
+            cooldownUntil = Date().addingTimeInterval(Self.failureCooldown)
+        }
         return outcome
-    }
-
-    /// Treats the last attempt as failed (its result did not work after all).
-    func startCooldown() {
-        cooldownUntil = Date().addingTimeInterval(Self.failureCooldown)
     }
 
     private func attempt() async -> Outcome {
         let started = Date()
-        ClaudeIslandModel.logger.info("quota: renew start")
+        ClaudeIslandModel.logger.info("quota: claude code start")
         guard let claude = await resolveClaude() else {
-            ClaudeIslandModel.logger.info("quota: renew failed claude not found")
+            ClaudeIslandModel.logger.info("quota: claude code failed claude not found")
             return .claudeNotFound
         }
         let outcome = await Task.detached(priority: .utility) {
             Self.run(claude: claude)
         }.value
         switch outcome {
-        case .renewed:
-            let seconds = Date().timeIntervalSince(started)
-            ClaudeIslandModel.logger.info("quota: renew ok \(String(format: "%.1f", seconds), privacy: .public)s")
+        case let .usage(reading, keychainChanged):
+            let seconds = String(format: "%.1f", Date().timeIntervalSince(started))
+            let five = reading.session?.usedPercentage ?? -1
+            let seven = reading.week?.usedPercentage ?? -1
+            ClaudeIslandModel.logger.info("quota: claude code ok 5h=\(five, privacy: .public) 7d=\(seven, privacy: .public) in \(seconds, privacy: .public)s keychain=\(keychainChanged ? "changed" : "same", privacy: .public)")
         case let .failed(reason):
-            ClaudeIslandModel.logger.info("quota: renew failed \(reason.logText, privacy: .public)")
+            ClaudeIslandModel.logger.info("quota: claude code failed \(reason.logText, privacy: .public)")
         case .skippedCooldown, .claudeNotFound:
             break
         }
@@ -210,8 +221,8 @@ actor ClaudeLoginRenewer {
     }
 
     /// Claude Code keeps transcripts in ~/.claude/projects/<cwd with every
-    /// character other than A–Z, a–z, 0–9 replaced by "-">. `/status` normally
-    /// leaves none; remove any an earlier run may have left.
+    /// character other than A–Z, a–z, 0–9 replaced by "-">. `/usage` leaves one;
+    /// remove it, and any an earlier run may have left.
     private nonisolated static func removeTranscripts(for directory: URL) {
         let name = String(directory.path.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
         let fm = FileManager.default
@@ -227,7 +238,7 @@ actor ClaudeLoginRenewer {
     /// PID of the process group being run, for `terminateRunning()`.
     private nonisolated static let runningGroup = RunningGroup()
 
-    /// Kills a renewal still running (called when the app quits).
+    /// Kills a probe still running (called when the app quits).
     nonisolated static func terminateRunning() {
         if let pid = runningGroup.pid { killpg(pid, SIGKILL) }
     }
@@ -241,7 +252,7 @@ actor ClaudeLoginRenewer {
 
         var master: Int32 = -1
         var slave: Int32 = -1
-        var size = winsize(ws_row: 24, ws_col: 80, ws_xpixel: 0, ws_ypixel: 0)
+        var size = winsize(ws_row: UInt16(screenRows), ws_col: UInt16(screenColumns), ws_xpixel: 0, ws_ypixel: 0)
         guard openpty(&master, &slave, nil, nil, &size) == 0 else { return .failed(.launch(errno)) }
 
         let pid: pid_t
@@ -255,22 +266,23 @@ actor ClaudeLoginRenewer {
         close(slave)
         runningGroup.pid = pid
 
-        // Read the output into memory (unread, a full buffer would stall claude);
-        // never logged. Answers the terminal's cursor-position query.
-        let screen = ScreenBuffer()
+        // Replay the output onto a screen in memory (unread, a full buffer
+        // would stall claude); never logged. Answers the terminal's
+        // cursor-position query.
+        let screen = LockedScreen(rows: screenRows, columns: screenColumns)
         let draining = RunningFlag()
         let drained = DispatchSemaphore(value: 0)
         let output = master
         let reader = Thread {
-            var buffer = [UInt8](repeating: 0, count: 4096)
+            var buffer = [UInt8](repeating: 0, count: 8192)
             var descriptor = pollfd(fd: output, events: Int16(POLLIN), revents: 0)
             while draining.isSet {
                 let ready = poll(&descriptor, 1, 200)
                 if ready > 0 {
-                    let count = read(output, &buffer, buffer.count)
+                    let count = Darwin.read(output, &buffer, buffer.count)
                     if count <= 0 { break }
                     let chunk = Array(buffer[0..<count])
-                    screen.append(chunk)
+                    screen.feed(chunk)
                     if ScreenText.containsCursorQuery(chunk) { Self.writeAll(output, "\u{1b}[1;1R") }
                 }
                 if ready < 0, errno != EINTR { break }
@@ -282,21 +294,24 @@ actor ClaudeLoginRenewer {
         let start = Date()
         var stage = Stage.starting
         var exitStatus: Int32?
-        var renewed = false
+        var reading: ClaudeUsageScreenReading?
         var failure: FailureReason?
         var confirmedTrust = false
         while Date().timeIntervalSince(start) < timeout {
-            if case .starting = stage {
-                switch ScreenText.classify(screen.text()) {
-                case .needsLogin:
-                    failure = .needsLogin
+            let kind = ScreenText.classify(screen.compactText)
+            if kind == .needsLogin {
+                failure = .needsLogin
+                break
+            }
+            switch stage {
+            case .starting:
+                switch kind {
                 case .trust:
                     // Claude Code asks once per folder; Return keeps the default "Yes".
                     // Only once: a redraw of the same prompt gets no second Return.
                     if !confirmedTrust {
                         confirmedTrust = true
-                        ClaudeIslandModel.logger.info("quota: renew confirmed folder trust")
-                        screen.clear()
+                        ClaudeIslandModel.logger.info("quota: claude code confirmed folder trust")
                         writeAll(master, "\r")
                     }
                 case .otherChoice:
@@ -305,31 +320,52 @@ actor ClaudeLoginRenewer {
                     // Let the first frame settle so keystrokes are not dropped.
                     if screen.quietFor(0.4) {
                         let seconds = String(format: "%.1f", Date().timeIntervalSince(start))
-                        ClaudeIslandModel.logger.info("quota: renew prompt ready \(seconds, privacy: .public)s")
-                        writeAll(master, "/status")
+                        ClaudeIslandModel.logger.info("quota: claude code prompt ready \(seconds, privacy: .public)s")
+                        writeAll(master, "/usage")
                         Thread.sleep(forTimeInterval: 0.3)
                         writeAll(master, "\r")
-                        stage = .sentStatus
+                        stage = .sentUsage
                     }
-                case .unknown:
+                case .unknown, .needsLogin:
                     break
                 }
-                if failure != nil { break }
+            case .sentUsage:
+                // The panel has its own "Esc to cancel" footer: only the usage counts here.
+                if screen.quietFor(settleTime),
+                   let parsed = ClaudeUsageScreenParser.parse(lines: screen.lines, now: Date()) {
+                    reading = parsed
+                }
             }
-            if changed(since: baseline) {
-                renewed = true
-                break
-            }
+            if failure != nil || reading != nil { break }
             var status: Int32 = 0
             if waitpid(pid, &status, WNOHANG) == pid {
                 exitStatus = status
-                // It may have renewed just before quitting.
-                renewed = changed(since: baseline)
                 break
             }
-            Thread.sleep(forTimeInterval: 0.25)
+            Thread.sleep(forTimeInterval: 0.1)
         }
 
+        // Quit politely when the input box was reached: Esc closes the panel,
+        // /exit quits. Otherwise (or if it does not quit in time) signals.
+        if exitStatus == nil, case .sentUsage = stage {
+            writeAll(master, "\u{1b}")
+            Thread.sleep(forTimeInterval: 0.3)
+            writeAll(master, "/exit")
+            Thread.sleep(forTimeInterval: 0.3)
+            writeAll(master, "\r")
+            let deadline = Date().addingTimeInterval(2)
+            while Date() < deadline {
+                var status: Int32 = 0
+                if waitpid(pid, &status, WNOHANG) == pid {
+                    exitStatus = status
+                    break
+                }
+                Thread.sleep(forTimeInterval: 0.1)
+            }
+            if exitStatus == nil {
+                ClaudeIslandModel.logger.info("quota: claude code did not quit after /exit")
+            }
+        }
         stop(group: pid, alreadyReaped: exitStatus != nil)
         runningGroup.pid = nil
         draining.isSet = false
@@ -337,16 +373,17 @@ actor ClaudeLoginRenewer {
         close(master)
         screen.clear()
 
-        if renewed { return .renewed }
+        let keychainChanged = ClaudeQuotaAccountFetcher.credentialsModificationDate() != baseline
+        if let reading { return .usage(reading, keychainChanged: keychainChanged) }
         if let failure { return .failed(failure) }
-        if let exitStatus { return .failed(Self.reason(forWaitStatus: exitStatus)) }
+        if let exitStatus, case .starting = stage { return .failed(Self.reason(forWaitStatus: exitStatus)) }
         if case .starting = stage { return .failed(.promptNotSeen) }
-        return .failed(.notRenewed)
+        return .failed(.usageNotShown)
     }
 
     private enum Stage {
         case starting
-        case sentStatus
+        case sentUsage
     }
 
     /// Decodes a `waitpid` status (the WIFEXITED / WEXITSTATUS / WTERMSIG
@@ -355,13 +392,6 @@ actor ClaudeLoginRenewer {
         let signal = status & 0x7F
         if signal == 0 { return .exited((status >> 8) & 0xFF) }
         return .killed(signal)
-    }
-
-    /// The Keychain item exists and was written after `baseline`. A missing item
-    /// (Claude Code may delete and re-add it) does not count yet.
-    private nonisolated static func changed(since baseline: Date?) -> Bool {
-        guard let date = ClaudeQuotaAccountFetcher.credentialsModificationDate() else { return false }
-        return date != baseline
     }
 
     private nonisolated static func spawn(claude: URL, directory: URL, terminal: Int32) -> Result<pid_t, SpawnError> {
@@ -438,9 +468,9 @@ private struct SpawnError: Error {
     let code: Int32
 }
 
-/// What Claude Code's screen shows, judged from its output with escape codes
-/// and all spaces removed (the TUI moves the cursor instead of printing
-/// spaces), lowercased. Phrases checked against Claude Code 2.1.337.
+/// What Claude Code's screen shows, judged from the screen's text with all
+/// whitespace removed, lowercased (ClaudeTerminalScreen.compactText).
+/// Phrases checked against Claude Code 2.1.337.
 enum ScreenText {
     enum Kind: Equatable {
         case unknown
@@ -474,41 +504,6 @@ enum ScreenText {
         return .unknown
     }
 
-    /// Removes escape sequences, control characters and whitespace; lowercases.
-    static func normalize(_ bytes: [UInt8]) -> String {
-        var kept = [UInt8]()
-        kept.reserveCapacity(bytes.count)
-        var index = 0
-        while index < bytes.count {
-            let byte = bytes[index]
-            if byte == 0x1B, index + 1 < bytes.count {
-                let kind = bytes[index + 1]
-                index += 2
-                switch kind {
-                case UInt8(ascii: "["):
-                    // CSI: parameters, then one final byte 0x40–0x7E.
-                    while index < bytes.count, !(0x40...0x7E).contains(bytes[index]) { index += 1 }
-                    index += 1
-                case UInt8(ascii: "]"), UInt8(ascii: "P"), UInt8(ascii: "_"), UInt8(ascii: "^"):
-                    // OSC / DCS / APC / PM: up to BEL or ESC \.
-                    while index < bytes.count, bytes[index] != 0x07, bytes[index] != 0x1B { index += 1 }
-                    if index < bytes.count, bytes[index] == 0x1B { index += 1 }
-                    index += 1
-                case UInt8(ascii: "("), UInt8(ascii: ")"):
-                    index += 1
-                default:
-                    break
-                }
-                continue
-            }
-            if byte >= 0x20, byte != 0x7F { kept.append(byte) }
-            index += 1
-        }
-        let text = String(decoding: kept, as: UTF8.self)
-        return String(text.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) }
-            .map(Character.init)).lowercased()
-    }
-
     static func containsCursorQuery(_ bytes: [UInt8]) -> Bool {
         let query: [UInt8] = [0x1B, 0x5B, 0x36, 0x6E] // ESC [ 6 n
         guard bytes.count >= query.count else { return false }
@@ -519,31 +514,33 @@ enum ScreenText {
     }
 }
 
-/// Claude Code's recent output, in memory only, shared with the reader thread.
-private final class ScreenBuffer: @unchecked Sendable {
-    private static let limit = 32 * 1024
+/// The screen of the running Claude Code, in memory only, shared with the
+/// reader thread.
+private final class LockedScreen: @unchecked Sendable {
     private let lock = NSLock()
-    private var bytes = [UInt8]()
+    private var screen: ClaudeTerminalScreen
     private var lastOutput = Date()
 
-    func append(_ chunk: [UInt8]) {
+    init(rows: Int, columns: Int) {
+        screen = ClaudeTerminalScreen(rows: rows, columns: columns)
+    }
+
+    func feed(_ chunk: [UInt8]) {
         lock.withLock {
-            bytes.append(contentsOf: chunk)
-            if bytes.count > Self.limit { bytes.removeFirst(bytes.count - Self.limit) }
+            screen.feed(chunk)
             lastOutput = Date()
         }
     }
 
-    func text() -> String {
-        ScreenText.normalize(lock.withLock { bytes })
-    }
+    var lines: [String] { lock.withLock { screen.lines } }
+    var compactText: String { lock.withLock { screen.compactText } }
 
     func quietFor(_ seconds: TimeInterval) -> Bool {
         lock.withLock { Date().timeIntervalSince(lastOutput) >= seconds }
     }
 
     func clear() {
-        lock.withLock { bytes.removeAll() }
+        lock.withLock { screen.clear() }
     }
 }
 

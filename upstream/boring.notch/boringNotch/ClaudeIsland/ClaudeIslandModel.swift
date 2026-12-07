@@ -103,8 +103,8 @@ final class ClaudeIslandModel: ObservableObject {
         bridgeServer.stop()
         isBridgeReady = false
         isStarted = false
-        // A background login renewal must not outlive the app.
-        ClaudeLoginRenewer.terminateRunning()
+        // A background Claude Code run must not outlive the app.
+        ClaudeCodeUsageProbe.terminateRunning()
         Self.logger.notice("Bridge stopped")
     }
 
