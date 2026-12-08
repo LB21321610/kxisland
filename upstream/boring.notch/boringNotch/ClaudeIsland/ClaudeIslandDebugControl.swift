@@ -278,7 +278,7 @@ enum ClaudeIslandDebugControl {
                        ClaudeQuotaSettings.showWhenIdleKey, ClaudeQuotaSettings.useClaudeCodeKey,
                        ClaudeQuotaSettings.legacyAutoRenewKey,
                        ClaudeCodeUsageProbe.debugClaudePathKey, ClaudeQuotaSettings.debugTokenExpiredKey,
-                       ClaudeQuotaSettings.debugRateLimitedKey]
+                       ClaudeQuotaSettings.debugRateLimitedKey, ClaudeQuotaSettings.debugSecurityToolFailsKey]
         let parts = assignment.split(separator: "=", maxSplits: 1).map(String.init)
         guard let key = parts.first, allowed.contains(key) else {
             ClaudeIslandModel.logger.notice("debug quota:set refused \(assignment, privacy: .public)")

@@ -10,8 +10,10 @@
 //  the undocumented endpoint GET https://api.anthropic.com/api/oauth/usage.
 //  The token is only sent to api.anthropic.com, never logged or stored. The
 //  refresh token is never read or used here. Claude Code rewrites this item
-//  whenever it renews the login, which takes away kxisland's Keychain access;
-//  ClaudeCodeUsageProbe then reads the usage through Claude Code instead.
+//  whenever it renews the login, which takes away kxisland's Keychain access,
+//  so the token is read through /usr/bin/security first (trusted by the item's
+//  ACL). If neither read works, ClaudeCodeUsageProbe reads the usage through
+//  Claude Code instead.
 //
 
 import Foundation
@@ -116,9 +118,84 @@ enum ClaudeQuotaAccountFetcher {
 
     // MARK: Keychain
 
-    /// Reads Claude Code's OAuth token. With `allowPrompt == false` macOS is not
-    /// allowed to show its "allow access" dialog; the read fails instead.
+    /// Reads Claude Code's OAuth token: first through /usr/bin/security, which
+    /// the item's ACL trusts (Claude Code itself reads and writes the item that
+    /// way), so it keeps working without a dialog after Claude Code renews the
+    /// login; if that fails, through the Keychain API as before. With
+    /// `allowPrompt == false` macOS is not allowed to show its "allow access"
+    /// dialog for the Keychain API read; that read fails instead.
     static func readToken(allowPrompt: Bool) -> Result<ClaudeQuotaAccountToken, Failure> {
+        switch readTokenViaSecurityTool() {
+        case let .success(token):
+            ClaudeIslandModel.logger.info("quota: token via security ok prompt=\(allowPrompt, privacy: .public)")
+            return checkUsable(token)
+        case .notFound:
+            ClaudeIslandModel.logger.info("quota: token via security not found prompt=\(allowPrompt, privacy: .public)")
+            return .failure(.notLoggedIn)
+        case let .failed(reason):
+            ClaudeIslandModel.logger.info("quota: token via security failed \(reason, privacy: .public) prompt=\(allowPrompt, privacy: .public)")
+            return readTokenViaKeychainAPI(allowPrompt: allowPrompt)
+        }
+    }
+
+    private enum SecurityToolResult {
+        case success(ClaudeQuotaAccountToken)
+        case notFound
+        /// Exit code, timeout or unexpected output; never the output itself.
+        case failed(String)
+    }
+
+    static let securityToolPath = "/usr/bin/security"
+    private static let securityToolTimeout: TimeInterval = 5
+
+    /// `security find-generic-password -s <service> -w`, run directly (no
+    /// shell). stdout is kept in memory only; stderr is discarded.
+    private static func readTokenViaSecurityTool() -> SecurityToolResult {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: securityToolPath)
+        #if DEBUG
+        // Debug only: make this read fail (tests the Keychain API fallback).
+        if UserDefaults.standard.bool(forKey: ClaudeQuotaSettings.debugSecurityToolFailsKey) {
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/false")
+        }
+        #endif
+        process.arguments = ["find-generic-password", "-s", keychainService, "-w"]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+
+        // Read stdout while the process runs, so a full pipe cannot stall it.
+        var output = Data()
+        let drained = DispatchSemaphore(value: 0)
+        let finished = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in finished.signal() }
+        do {
+            try process.run()
+        } catch {
+            return .failed("launch")
+        }
+        DispatchQueue.global(qos: .utility).async {
+            output = pipe.fileHandleForReading.readDataToEndOfFile()
+            drained.signal()
+        }
+        if finished.wait(timeout: .now() + securityToolTimeout) == .timedOut {
+            process.terminate()
+            _ = finished.wait(timeout: .now() + 1)
+            _ = drained.wait(timeout: .now() + 1)
+            return .failed("timeout")
+        }
+        _ = drained.wait(timeout: .now() + 1)
+
+        let code = process.terminationStatus
+        if process.terminationReason == .exit, code == 44 { return .notFound }  // errSecItemNotFound
+        guard process.terminationReason == .exit, code == 0 else { return .failed("exit \(code)") }
+        let text = String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let token = parseToken(Data(text.utf8)) else { return .failed("unexpected output") }
+        return .success(token)
+    }
+
+    private static func readTokenViaKeychainAPI(allowPrompt: Bool) -> Result<ClaudeQuotaAccountToken, Failure> {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: keychainService,
@@ -140,18 +217,28 @@ enum ClaudeQuotaAccountFetcher {
             return .failure(.other("Keychain error \(status)"))
         }
 
-        guard let data = item as? Data,
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard let data = item as? Data, let token = parseToken(data) else {
+            return .failure(.notLoggedIn)
+        }
+        return checkUsable(token)
+    }
+
+    /// The item's secret is JSON: `claudeAiOauth.accessToken` and
+    /// `claudeAiOauth.expiresAt` (milliseconds). Nil when it is not.
+    private static func parseToken(_ data: Data) -> ClaudeQuotaAccountToken? {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let oauth = object["claudeAiOauth"] as? [String: Any],
               let token = oauth["accessToken"] as? String, !token.isEmpty else {
-            return .failure(.notLoggedIn)
+            return nil
         }
         let expiresAt = (oauth["expiresAt"] as? NSNumber).map {
             Date(timeIntervalSince1970: $0.doubleValue / 1000)
         }
-        let result = ClaudeQuotaAccountToken(accessToken: token, expiresAt: expiresAt)
-        guard result.isUsable(at: Date()) else { return .failure(.tokenExpired) }
-        return .success(result)
+        return ClaudeQuotaAccountToken(accessToken: token, expiresAt: expiresAt)
+    }
+
+    private static func checkUsable(_ token: ClaudeQuotaAccountToken) -> Result<ClaudeQuotaAccountToken, Failure> {
+        token.isUsable(at: Date()) ? .success(token) : .failure(.tokenExpired)
     }
 
     /// When Claude Code last wrote its login to the Keychain. Reads attributes

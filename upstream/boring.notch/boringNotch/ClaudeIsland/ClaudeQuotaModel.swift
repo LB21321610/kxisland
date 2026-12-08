@@ -116,6 +116,9 @@ enum ClaudeQuotaSettings {
     static let debugTokenExpiredKey = "kxisland.debugTokenExpired"
     /// Debug only: the account read reports HTTP 429 (tests the rate-limit fallback).
     static let debugRateLimitedKey = "kxisland.debugRateLimited"
+    /// Debug only: reading the token through /usr/bin/security fails (tests the
+    /// Keychain API fallback).
+    static let debugSecurityToolFailsKey = "kxisland.debugSecurityToolFails"
     #endif
 
     static var useClaudeCode: Bool {
