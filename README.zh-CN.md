@@ -94,7 +94,7 @@ Boring Notch 原有的功能都保留：
 - **kx.2**：刘海空闲或 Claude 运行时也显示额度条。
 - **kx.1**：把 Boring Notch 和 Open Island 合并成一个应用。
 
-kx.5 起的更新说明在 [`docs/release-notes/`](docs/release-notes/) 和 [Releases](https://github.com/LB21321610/kxisland/releases) 页面。
+kx.5 起的更新说明在 [Releases](https://github.com/LB21321610/kxisland/releases) 页面。
 
 **还没验证**：天气标签页的定位权限弹窗、最后一次调整时机后真 AirPods 连上时的提示、iPhone 锁屏几小时后还能不能读到、账号接口真正返回 429 的情况（目前只模拟过），以及在任何其他电脑上的表现。
 
@@ -165,7 +165,7 @@ GPL-3.0，和两个原项目相同（见 [`upstream/boring.notch/LICENSE`](upstr
 - `upstream/open-vibe-island/`：Open Island（Swift package，macOS 14+，Swift 6.2）。Agent Hooks、bridge socket、会话状态，以及权限、问题、完成卡片。
 - `upstream/boring.notch/`：Boring Notch（Xcode 工程，macOS 14+）。刘海窗口、音乐、日历、暂存器、HUD，kxisland 自己的代码（Claude、用量、天气、设备）在 `boringNotch/ClaudeIsland/`。
 - `tools/dev/`：测试、打包和安装脚本。
-- `docs/`：计划和交接文档（中文）。
+- `docs/`：计划、交接文档和更新说明草稿（中文）。只在本地保留，不放进仓库。
 
 两个上游都是用 `git subtree` 压缩导入的。远程名：`upstream-island`、`upstream-notch`。
 

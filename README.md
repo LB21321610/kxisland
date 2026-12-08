@@ -94,7 +94,7 @@ Everything Boring Notch does is kept:
 - **kx.2**: usage bar also shown when the notch is idle or Claude is running.
 - **kx.1**: Boring Notch and Open Island merged into one app.
 
-Release notes from kx.5 on are in [`docs/release-notes/`](docs/release-notes/) and on the [Releases](https://github.com/LB21321610/kxisland/releases) page.
+Release notes from kx.5 on are on the [Releases](https://github.com/LB21321610/kxisland/releases) page.
 
 **Not checked yet**: the location permission prompt for the Weather tab, the device connect line with real AirPods after the last timing change, an iPhone read after hours locked, a real 429 from the account endpoint (only simulated so far), and anything on another computer.
 
@@ -165,7 +165,7 @@ GPL-3.0, the same as both original projects (see [`upstream/boring.notch/LICENSE
 - `upstream/open-vibe-island/`: Open Island (Swift package, macOS 14+, Swift 6.2). Agent hooks, bridge socket, session state, approval, question and finished cards.
 - `upstream/boring.notch/`: Boring Notch (Xcode project, macOS 14+). Notch window, music, calendar, shelf, HUD, plus the kxisland code (Claude, usage, weather, devices) in `boringNotch/ClaudeIsland/`.
 - `tools/dev/`: test, package and install scripts.
-- `docs/`: plans and the handoff notes (in Chinese).
+- `docs/`: plans, handoff notes and release-note drafts (in Chinese). Kept locally, not in this repository.
 
 Both upstreams are squashed `git subtree` imports. Remotes: `upstream-island`, `upstream-notch`.
 
