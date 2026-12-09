@@ -146,6 +146,11 @@ final class ClaudePopoutController: ObservableObject {
         let hasPendingRequest = Self.pendingSessions(in: model.state)
             .contains { !snoozedRequestKeys.contains(Self.requestKey(for: $0)) }
         if hasPendingRequest, ClaudePopoutSettings.requestsEnabled { return }
+        // kxisland: the conversation is open in the notch; the reply shows there.
+        if ClaudeChatController.shared.selectedID == notice.sessionID {
+            ClaudeIslandModel.logger.notice("popout completion skipped: conversation open")
+            return
+        }
 
         ClaudeIslandModel.logger.notice("popout completion session=\(notice.sessionID, privacy: .public)")
         present(.completion(notice))

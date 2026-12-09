@@ -517,6 +517,22 @@
         }
       }
     },
+    "%@ Copied; paste it in Claude." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Copied; paste it in Claude."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已复制，请在 Claude 里粘贴。"
+          }
+        }
+      }
+    },
     "%@ tok" : {
       "localizations" : {
         "en" : {
@@ -1654,6 +1670,22 @@
         }
       }
     },
+    "Accessibility" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accessibility"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "辅助功能"
+          }
+        }
+      }
+    },
     "Accessibility access is required to replace system notifications with the Boring Notch HUD. This allows the app to intercept media and brightness events to display custom HUD overlays." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2706,6 +2738,22 @@
         }
       }
     },
+    "Allowed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allowed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已允许"
+          }
+        }
+      }
+    },
     "Also show usage when the notch is idle" : {
       "localizations" : {
         "en" : {
@@ -3634,6 +3682,22 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "自动切换显示器"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回"
           }
         }
       }
@@ -6308,6 +6372,70 @@
         }
       }
     },
+    "Claude is hidden (Cmd-H)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude is hidden (Cmd-H)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 被隐藏了（Cmd-H）。"
+          }
+        }
+      }
+    },
+    "Claude is replying; your message will wait until it finishes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude is replying; your message will wait until it finishes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 正在回复，消息会排在这轮之后。"
+          }
+        }
+      }
+    },
+    "Claude is still running." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude is still running."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 还在运行。"
+          }
+        }
+      }
+    },
+    "Claude isn't running." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude isn't running."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 没有在运行。"
+          }
+        }
+      }
+    },
     "Claude needs you (%lld)" : {
       "localizations" : {
         "en" : {
@@ -6352,6 +6480,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude 正在运行（%lld）"
+          }
+        }
+      }
+    },
+    "Claude stays in the background. Not when its window is minimised, hidden or on another desktop." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude stays in the background. Not when its window is minimised, hidden or on another desktop."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 留在后台发送；窗口最小化、隐藏或在别的桌面时发不了。"
+          }
+        }
+      }
+    },
+    "Claude's Send button wasn't available." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude's Send button wasn't available."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 的发送按钮不可用。"
+          }
+        }
+      }
+    },
+    "Claude's window is minimised." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude's window is minimised."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 的窗口最小化了。"
+          }
+        }
+      }
+    },
+    "Claude's window is on another desktop." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude's window is on another desktop."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 的窗口在别的桌面。"
           }
         }
       }
@@ -7656,6 +7848,22 @@
         }
       }
     },
+    "Couldn't find Claude's message box." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't find Claude's message box."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到 Claude 的输入框。"
+          }
+        }
+      }
+    },
     "Couldn't find the location" : {
       "localizations" : {
         "en" : {
@@ -7688,6 +7896,22 @@
         }
       }
     },
+    "Couldn't find this session in Claude's sidebar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't find this session in Claude's sidebar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Claude 的侧边栏里找不到这个会话。"
+          }
+        }
+      }
+    },
     "Couldn't get the weather" : {
       "localizations" : {
         "en" : {
@@ -7700,6 +7924,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法获取天气"
+          }
+        }
+      }
+    },
+    "Couldn't put the text in Claude's message box." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't put the text in Claude's message box."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没能把文字写进 Claude 的输入框。"
           }
         }
       }
@@ -10990,6 +11230,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "扩大拖放检测区域"
+          }
+        }
+      }
+    },
+    "Experimental" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimental"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实验功能"
           }
         }
       }
@@ -15714,6 +15970,22 @@
         }
       }
     },
+    "Maybe sent; check in Claude. The text was copied." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maybe sent; check in Claude. The text was copied."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可能已发送，请在 Claude 里看一下。文字已复制。"
+          }
+        }
+      }
+    },
     "Media" : {
       "localizations" : {
         "ar" : {
@@ -16310,6 +16582,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中"
+          }
+        }
+      }
+    },
+    "Message Claude" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message Claude"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "给 Claude 发消息"
           }
         }
       }
@@ -17310,6 +17598,22 @@
         }
       }
     },
+    "No Accessibility permission." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Accessibility permission."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有辅助功能权限。"
+          }
+        }
+      }
+    },
     "No Action" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18027,6 +18331,22 @@
         }
       }
     },
+    "No messages yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No messages yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有消息"
+          }
+        }
+      }
+    },
     "No paired Bluetooth devices" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18188,6 +18508,22 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "不是现在"
+          }
+        }
+      }
+    },
+    "Not allowed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not allowed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未允许"
           }
         }
       }
@@ -18820,6 +19156,38 @@
         }
       }
     },
+    "Only Claude desktop app sessions can be sent to from here." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only Claude desktop app sessions can be sent to from here."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里只能给 Claude 桌面版的会话发消息。"
+          }
+        }
+      }
+    },
+    "Only used to type messages from the notch into Claude desktop app sessions. If sending still fails after you allow it, restart kxisland. Updates may need it allowed again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only used to type messages from the notch into Claude desktop app sessions. If sending still fails after you allow it, restart kxisland. Updates may need it allowed again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只用来把刘海里打的消息写进 Claude 桌面版的会话。授权后如果仍发不出去，请重启 kxisland。更新后可能需要重新授权。"
+          }
+        }
+      }
+    },
     "Open" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19205,6 +19573,22 @@
         }
       }
     },
+    "Open in Claude" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in Claude"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Claude 中打开"
+          }
+        }
+      }
+    },
     "Open notch on hover" : {
       "localizations" : {
         "ar" : {
@@ -19301,6 +19685,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "悬停时打开刘海"
+          }
+        }
+      }
+    },
+    "Open session" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open session"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开会话"
           }
         }
       }
@@ -22595,6 +22995,86 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "所选动画"
+          }
+        }
+      }
+    },
+    "Send messages to Claude desktop app sessions from the notch" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send messages to Claude desktop app sessions from the notch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从刘海给 Claude 桌面版会话发消息"
+          }
+        }
+      }
+    },
+    "Sending from the notch is experimental and off (Settings > Claude Code)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending from the notch is experimental and off (Settings > Claude Code)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从刘海发送是实验功能，现在关着（设置 > Claude Code）。"
+          }
+        }
+      }
+    },
+    "Sending needs Accessibility permission. If it still fails after you allow it, restart kxisland." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending needs Accessibility permission. If it still fails after you allow it, restart kxisland."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发送需要辅助功能权限。授权后如果仍发不出去，请重启 kxisland。"
+          }
+        }
+      }
+    },
+    "Sending…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发送中…"
+          }
+        }
+      }
+    },
+    "Sent" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已发送"
           }
         }
       }
@@ -26925,6 +27405,22 @@
         }
       }
     },
+    "Unstable; not recommended. It works by driving the Claude desktop app's window: it switches sessions in the app's sidebar behind your other windows, and if the window is closed it pops it open for a moment. It depends on the desktop app's internal layout and private macOS calls, so an update to either can break it. If a send fails, the text is copied to the clipboard; it is never sent to another session. Viewing conversations in the notch works without this." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unstable; not recommended. It works by driving the Claude desktop app's window: it switches sessions in the app's sidebar behind your other windows, and if the window is closed it pops it open for a moment. It depends on the desktop app's internal layout and private macOS calls, so an update to either can break it. If a send fails, the text is copied to the clipboard; it is never sent to another session. Viewing conversations in the notch works without this."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "功能不稳定，不建议开启。它靠操控 Claude 桌面版的窗口来发送：在你的其他窗口后面切换桌面版侧边栏里的会话；窗口关着时会短暂弹出窗口。它依赖桌面版的内部界面结构和 macOS 私有接口，两者任何一个更新都可能让它失效。发送失败时文字会复制到剪贴板，不会发到别的会话。不开也能在刘海里看对话。"
+          }
+        }
+      }
+    },
     "Update every" : {
       "localizations" : {
         "en" : {
@@ -27398,6 +27894,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已用"
+          }
+        }
+      }
+    },
+    "Used %lld tools" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used %lld tools"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用了 %lld 个工具"
           }
         }
       }

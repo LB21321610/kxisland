@@ -34,6 +34,38 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Perch
+
+Sending a message from the notch into a Claude desktop app session follows [Perch](https://github.com/asafofer/perch) by Asaf Ofer and Perch contributors (MIT): mapping Claude Code session ids to the desktop app's `local_` sessions through `claude-code-sessions/*.json`, and typing into the session's message box and pressing Send through the Accessibility API, keeping the user's draft. kxisland's `ClaudeDesktopComposer.swift` and `ClaudeDesktopSessionIndex.swift` are written from that approach and changed where the desktop app here behaves differently (sidebar rows are links, labels are localised, the sidebar may be collapsed).
+
+从刘海给 Claude 桌面版会话发消息参考了 Perch 的做法：用 `claude-code-sessions` 对照会话 ID，用辅助功能接口写入输入框、按发送并保留草稿。
+
+Perch licence:
+
+```text
+MIT License
+
+Copyright (c) 2026 Asaf Ofer and Perch contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Open-Meteo
 
 The Weather tab uses [Weather data by Open-Meteo.com](https://open-meteo.com/) (forecast API and geocoding API), offered under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The free API is for non-commercial use (under 10,000 calls a day). kxisland shows the data as Open-Meteo returns it, except that numbers are rounded and the first hour shows the current conditions. City search results come from the GeoNames database (CC BY 4.0) through Open-Meteo. The tab and the Weather settings pane link to Open-Meteo next to the data.

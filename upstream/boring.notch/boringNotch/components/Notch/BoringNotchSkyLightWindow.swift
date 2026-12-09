@@ -109,6 +109,11 @@ class BoringNotchSkyLightWindow: NSPanel {
     
     private var observers: Set<AnyCancellable> = []
     
-    override var canBecomeKey: Bool { false }
+    /// kxisland: true only while a Claude text box (chat box, a question's
+    /// free-form answer) is on screen, so the notch can take typing there and
+    /// otherwise never takes the keyboard. See ClaudeChatKeyboard.
+    static var allowsKeyboard = false
+
+    override var canBecomeKey: Bool { Self.allowsKeyboard }
     override var canBecomeMain: Bool { false }
 }

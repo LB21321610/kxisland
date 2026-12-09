@@ -28,6 +28,14 @@
 //  "viz:trace:<seconds>" logs the bar levels 5 times a second;
 //  "viz:processes" logs every Core Audio process; "viz:hold:1|0" keeps the
 //  tap off (random bars) for comparison.
+//  "ax:probe" logs AXIsProcessTrusted() in this process and in the XPC helper,
+//  and how many windows the Claude desktop app shows to this process (read
+//  only); "ax:prompt" asks for Accessibility through the helper (as Settings).
+//  "chat:lookup:<uuid>" logs the desktop session for a Claude Code session id,
+//  "chat:tail:<uuid>" the transcript tail (roles and lengths, never the text),
+//  "chat:dry:<uuid>|<text>" runs every send step but does not press Send,
+//  "chat:send:<uuid>|<text>" sends for real (test sessions only),
+//  "chat:select:<uuid>" opens the notch on that conversation.
 //
 
 #if DEBUG
@@ -108,7 +116,7 @@ enum ClaudeIslandDebugControl {
         }
         if command == "popstate" {
             let vm = ClaudeNotchRegistry.shared.selectedViewModel
-            ClaudeIslandModel.logger.notice("popstate presentation=\(String(describing: ClaudePopoutController.shared.presentation), privacy: .public) notch=\(String(describing: vm?.notchState), privacy: .public) view=\(String(describing: BoringViewCoordinator.shared.currentView), privacy: .public) preventClose=\(SharingStateManager.shared.preventNotchClose, privacy: .public)")
+            ClaudeIslandModel.logger.notice("popstate presentation=\(String(describing: ClaudePopoutController.shared.presentation), privacy: .public) notch=\(String(describing: vm?.notchState), privacy: .public) view=\(String(describing: BoringViewCoordinator.shared.currentView), privacy: .public) preventClose=\(SharingStateManager.shared.preventNotchClose, privacy: .public) keyWindow=\(NSApp.keyWindow.map { String(describing: type(of: $0)) } ?? "nil", privacy: .public) allowsKeyboard=\(BoringNotchSkyLightWindow.allowsKeyboard, privacy: .public) appActive=\(NSApp.isActive, privacy: .public)")
             return
         }
         if command == "dump" {
@@ -163,6 +171,14 @@ enum ClaudeIslandDebugControl {
         }
         if command.hasPrefix("viz:") {
             handleViz(String(command.dropFirst("viz:".count)))
+            return
+        }
+        if command == "ax:probe" || command == "ax:prompt" {
+            axProbe(prompt: command == "ax:prompt")
+            return
+        }
+        if command.hasPrefix("chat:") {
+            handleChat(String(command.dropFirst("chat:".count)))
             return
         }
         if command.hasPrefix("devices:") {
@@ -414,6 +430,64 @@ enum ClaudeIslandDebugControl {
             model.debugSetAge(minutes: minutes)
         } else {
             ClaudeIslandModel.logger.notice("debug weather: unknown \(command, privacy: .public)")
+        }
+    }
+
+    private static func handleChat(_ argument: String) {
+        let parts = argument.split(separator: ":", maxSplits: 1).map(String.init)
+        guard parts.count == 2 else { return }
+        let verb = parts[0]
+        let rest = parts[1].split(separator: "|", maxSplits: 1).map(String.init)
+        let id = rest[0]
+        let text = rest.count > 1 ? rest[1] : ""
+        Task { @MainActor in
+            let desktop = await ClaudeDesktopSessionIndex.shared.lookup(cliSessionID: id)
+            switch verb {
+            case "lookup":
+                ClaudeIslandModel.logger.notice("chat:lookup \(id, privacy: .public) -> \(desktop.map { "\($0.localID) shared=\($0.titleIsShared) archived=\($0.isArchived) titleLength=\($0.title.count)" } ?? "none", privacy: .public)")
+            case "tail":
+                let path = ClaudeIslandModel.shared.sessions.first { $0.id == id }?.claudeMetadata?.transcriptPath
+                let url = ClaudeTranscriptTail.transcriptURL(sessionID: id, knownPath: path)
+                let messages = url.map { ClaudeTranscriptTail.read(url: $0) } ?? []
+                ClaudeIslandModel.logger.notice("chat:tail \(id, privacy: .public) url=\(url != nil, privacy: .public) \(messages.map { "\($0.role == .user ? "U" : "A")\($0.text.count)t\($0.toolCount)" }.joined(separator: " "), privacy: .public)")
+            case "dry", "send":
+                guard let desktop, !text.isEmpty else {
+                    ClaudeIslandModel.logger.notice("chat:\(verb, privacy: .public) no desktop session or no text")
+                    return
+                }
+                let result = await ClaudeDesktopComposer.shared.send(text, to: desktop, allowDeepLink: false, dryRun: verb == "dry")
+                ClaudeIslandModel.logger.notice("chat:\(verb, privacy: .public) result \(String(describing: result), privacy: .public)")
+            case "select":
+                guard let session = ClaudeIslandModel.shared.sessions.first(where: { $0.id == id }) else {
+                    ClaudeIslandModel.logger.notice("chat:select no such session")
+                    return
+                }
+                BoringViewCoordinator.shared.currentView = .claude
+                ClaudeNotchRegistry.shared.selectedViewModel?.open()
+                ClaudeChatController.shared.select(session)
+            default:
+                break
+            }
+        }
+    }
+
+    /// Where does the Accessibility grant land: main app or XPC helper?
+    private static func axProbe(prompt: Bool) {
+        let mainTrusted = AXIsProcessTrusted()
+        var claudeWindows = "not running"
+        if let claude = NSRunningApplication.runningApplications(withBundleIdentifier: "com.anthropic.claudefordesktop").first {
+            let app = AXUIElementCreateApplication(claude.processIdentifier)
+            AXUIElementSetMessagingTimeout(app, 1)
+            var value: AnyObject?
+            let error = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value)
+            claudeWindows = "error=\(error.rawValue) count=\((value as? [AXUIElement])?.count ?? -1)"
+        }
+        Task {
+            let helperTrusted = prompt
+                ? await XPCHelperClient.shared.ensureAccessibilityAuthorization(promptIfNeeded: true)
+                : await XPCHelperClient.shared.isAccessibilityAuthorized()
+            let mainAfter = AXIsProcessTrusted()
+            ClaudeIslandModel.logger.notice("ax:probe prompt=\(prompt, privacy: .public) main=\(mainTrusted, privacy: .public) helper=\(helperTrusted, privacy: .public) mainAfter=\(mainAfter, privacy: .public) claudeWindows=\(claudeWindows, privacy: .public)")
         }
     }
 

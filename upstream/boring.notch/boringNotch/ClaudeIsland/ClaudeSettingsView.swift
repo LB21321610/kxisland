@@ -26,6 +26,9 @@ struct ClaudeSettingsView: View {
     @AppStorage(ClaudeQuotaSettings.useAccountKey) private var quotaUseAccount = true
     @AppStorage(ClaudeQuotaSettings.showWhenIdleKey) private var quotaShowWhenIdle = true
     @AppStorage(ClaudeQuotaSettings.useClaudeCodeKey) private var quotaUseClaudeCode = ClaudeQuotaSettings.useClaudeCode
+    @AppStorage(ClaudeChatSettings.sendEnabledKey) private var chatSendEnabled = false
+    @State private var accessibilityTrusted = ClaudeDesktopComposer.isTrusted
+    private let trustTicker = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
 
     var body: some View {
         Form {
@@ -40,6 +43,34 @@ struct ClaudeSettingsView: View {
                 }
             } header: {
                 Text("Status")
+            }
+
+            Section {
+                Toggle(isOn: $chatSendEnabled) {
+                    Text("Send messages to Claude desktop app sessions from the notch")
+                    Text("Unstable; not recommended. It works by driving the Claude desktop app's window: it switches sessions in the app's sidebar behind your other windows, and if the window is closed it pops it open for a moment. It depends on the desktop app's internal layout and private macOS calls, so an update to either can break it. If a send fails, the text is copied to the clipboard; it is never sent to another session. Viewing conversations in the notch works without this.")
+                }
+                LabeledContent {
+                    HStack {
+                        Text(accessibilityTrusted ? String(localized: "Allowed") : String(localized: "Not allowed"))
+                            .foregroundStyle(accessibilityTrusted ? .green : .secondary)
+                        if !accessibilityTrusted {
+                            Button("Allow") {
+                                Task {
+                                    _ = await XPCHelperClient.shared.ensureAccessibilityAuthorization(promptIfNeeded: true)
+                                    accessibilityTrusted = ClaudeDesktopComposer.isTrusted
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Text("Accessibility")
+                    Text("Only used to type messages from the notch into Claude desktop app sessions. If sending still fails after you allow it, restart kxisland. Updates may need it allowed again.")
+                }
+                .onReceive(trustTicker) { _ in accessibilityTrusted = ClaudeDesktopComposer.isTrusted }
+                .disabled(!chatSendEnabled)
+            } header: {
+                Text("Experimental")
             }
 
             Section {

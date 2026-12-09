@@ -12,6 +12,7 @@ import SwiftUI
 struct ClaudeNotchView: View {
     @ObservedObject private var model = ClaudeIslandModel.shared
     @ObservedObject private var popout = ClaudePopoutController.shared
+    @ObservedObject private var chat = ClaudeChatController.shared
 
     var body: some View {
         Group {
@@ -26,6 +27,8 @@ struct ClaudeNotchView: View {
                 }
             } else if case let .completion(notice) = popout.presentation {
                 ClaudeCompletionCard(notice: notice)
+            } else if let id = chat.selectedID, let session = model.sessions.first(where: { $0.id == id }) {
+                ClaudeSessionChatView(session: session)
             } else {
                 ClaudeSessionList(sessions: model.sessions, isBridgeReady: model.isBridgeReady)
             }
@@ -33,6 +36,8 @@ struct ClaudeNotchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.horizontal, 4)
         .transition(.opacity)
+        // Closing the notch or leaving the tab goes back to the list (drafts are kept).
+        .onDisappear { chat.deselect() }
     }
 }
 
@@ -239,6 +244,8 @@ struct ClaudeQuestionCard: View {
                 .textFieldStyle(.roundedBorder)
                 .font(.callout)
                 .onSubmit { if isComplete { submit() } }
+                .onAppear { ClaudeChatKeyboard.allow() }
+                .onDisappear { ClaudeChatKeyboard.release() }
             }
         }
     }
@@ -383,10 +390,43 @@ struct ClaudeSessionList: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.never)
+            .claudeScrollKeepsNotchOpen()
         }
     }
 
     private func row(_ session: AgentSession) -> some View {
+        ClaudeSessionRow(session: session)
+    }
+
+    static func color(for phase: SessionPhase) -> Color {
+        switch phase {
+        case .running: return ClaudeIslandStyle.accent
+        case .waitingForApproval, .waitingForAnswer: return ClaudeIslandStyle.attention
+        case .completed: return .green
+        }
+    }
+}
+
+/// A session in the list; tap to open the conversation.
+private struct ClaudeSessionRow: View {
+    let session: AgentSession
+    @State private var hovering = false
+
+    var body: some View {
+        Button {
+            ClaudeChatController.shared.select(session)
+        } label: {
+            content
+                .padding(.horizontal, 4)
+                .padding(.vertical, 2)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(hovering ? 0.08 : 0)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
+
+    private var content: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Circle()
                 .fill(color(for: session.phase))
@@ -415,11 +455,5 @@ struct ClaudeSessionList: View {
         }
     }
 
-    private func color(for phase: SessionPhase) -> Color {
-        switch phase {
-        case .running: return ClaudeIslandStyle.accent
-        case .waitingForApproval, .waitingForAnswer: return ClaudeIslandStyle.attention
-        case .completed: return .green
-        }
-    }
+    private func color(for phase: SessionPhase) -> Color { ClaudeSessionList.color(for: phase) }
 }
