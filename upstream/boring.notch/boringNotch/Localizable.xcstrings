@@ -3189,6 +3189,23 @@
         }
       }
     },
+    "Audio bars" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio bars"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频条"
+          }
+        }
+      }
+    },
     "Aurora" : {
       "localizations" : {
         "en" : {
@@ -7134,6 +7151,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已连接 · %@检查"
+          }
+        }
+      }
+    },
+    "Connecting to %@'s audio…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting to %@'s audio…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在读取 %@ 的声音…"
           }
         }
       }
@@ -11556,6 +11590,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "雾"
+          }
+        }
+      }
+    },
+    "Following the music from %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Following the music from %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在跟随 %@ 的音乐。"
+          }
+        }
+      }
+    },
+    "Follows the music once something plays." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follows the music once something plays."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放音乐时会跟着节奏跳。"
           }
         }
       }
@@ -18969,6 +19037,23 @@
         }
       }
     },
+    "Open Privacy Settings…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Privacy Settings…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开隐私设置…"
+          }
+        }
+      }
+    },
     "Open Reminder Settings" : {
       "localizations" : {
         "ar" : {
@@ -20517,6 +20602,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "雨"
+          }
+        }
+      }
+    },
+    "Random animation: audio capture failed (%@)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Random animation: audio capture failed (%@)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "随机动画：读取声音失败（%@）。"
+          }
+        }
+      }
+    },
+    "Random animation: can't read %@'s audio (for example, music playing in a browser)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Random animation: can't read %@'s audio (for example, music playing in a browser)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "随机动画：读不到 %@ 的声音（比如在浏览器里放的音乐）。"
+          }
+        }
+      }
+    },
+    "Random animation: needs macOS 14.2 or later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Random animation: needs macOS 14.2 or later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "随机动画：需要 macOS 14.2 或更高版本。"
+          }
+        }
+      }
+    },
+    "Random animation: no sound received from %@. If you denied audio recording, allow Boring Notch in System Settings > Privacy & Security > Screen & System Audio Recording > System Audio Recording Only." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Random animation: no sound received from %@. If you denied audio recording, allow Boring Notch in System Settings > Privacy & Security > Screen & System Audio Recording > System Audio Recording Only."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "随机动画：没有收到 %@ 的声音。如果你拒绝过录音权限，请在 系统设置 > 隐私与安全性 > 录屏与系统录音 > 仅系统录音 里允许 Boring Notch。"
           }
         }
       }
@@ -29305,6 +29458,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "状态栏"
+          }
+        }
+      }
+    },
+    "this player" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "this player"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个播放器"
           }
         }
       }

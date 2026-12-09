@@ -1213,6 +1213,7 @@ struct Appearance: View {
                     isOn: $useMusicVisualizer.animation()
                 )
                 .disabled(true)
+                if useMusicVisualizer { MusicRhythmStatusRow() } // kxisland
                 if !useMusicVisualizer {
                     if customVisualizers.count > 0 {
                         Picker(

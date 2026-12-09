@@ -13,6 +13,8 @@ class AudioSpectrum: NSView {
     private var barScales: [CGFloat] = []
     private var isPlaying: Bool = true
     private var animationTimer: Timer?
+    // kxisland: true while MusicRhythmController feeds real audio levels.
+    private var usesLiveLevels = false
     
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -55,7 +57,7 @@ class AudioSpectrum: NSView {
     }
     
     private func startAnimating() {
-        guard animationTimer == nil else { return }
+        guard animationTimer == nil, !usesLiveLevels else { return }
         animationTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in
             self?.updateBars()
         }
@@ -101,6 +103,42 @@ class AudioSpectrum: NSView {
         } else {
             stopAnimating()
         }
+    }
+
+    // kxisland: follow the real music (MusicAudioTap.swift).
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil {
+            MusicRhythmController.shared.attach(self)
+        } else {
+            MusicRhythmController.shared.detach(self)
+        }
+    }
+
+    /// kxisland: real bar scales (0.35...1), or nil to go back to the random animation.
+    func setLiveLevels(_ levels: [CGFloat]?) {
+        guard let levels else {
+            guard usesLiveLevels else { return }
+            usesLiveLevels = false
+            if isPlaying { startAnimating() } else { resetBars() }
+            return
+        }
+        if !usesLiveLevels {
+            usesLiveLevels = true
+            animationTimer?.invalidate()
+            animationTimer = nil
+            barLayers.forEach { $0.removeAllAnimations() }
+        }
+        guard isPlaying else { return }
+        // No implicit animation: animating these layers makes the notch's SwiftUI
+        // hosting view lay out on every update (measured, about +1% CPU).
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (i, barLayer) in barLayers.enumerated() where i < levels.count {
+            barLayer.transform = CATransform3DMakeScale(1, levels[i], 1)
+            barScales[i] = levels[i]
+        }
+        CATransaction.commit()
     }
 }
 

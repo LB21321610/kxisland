@@ -24,6 +24,10 @@
 //  "notch:<w>x<h>" (e.g. notch:260x45) overrides the closed notch width / height
 //  used for layout, to simulate other screens; "notch:reset" removes it. Both
 //  close the notch first; send "open" afterwards.
+//  "viz:state" logs the music-bar tap (status, processes, rate, levels);
+//  "viz:trace:<seconds>" logs the bar levels 5 times a second;
+//  "viz:processes" logs every Core Audio process; "viz:hold:1|0" keeps the
+//  tap off (random bars) for comparison.
 //
 
 #if DEBUG
@@ -157,6 +161,10 @@ enum ClaudeIslandDebugControl {
             handleNotchSize(String(command.dropFirst("notch:".count)))
             return
         }
+        if command.hasPrefix("viz:") {
+            handleViz(String(command.dropFirst("viz:".count)))
+            return
+        }
         if command.hasPrefix("devices:") {
             DeviceBatteryProbe.handle(String(command.dropFirst("devices:".count)))
             return
@@ -240,6 +248,22 @@ enum ClaudeIslandDebugControl {
             let url = URL(fileURLWithPath: directory).appendingPathComponent("window-\(index).png")
             try? rep.representation(using: .png, properties: [:])?.write(to: url)
             ClaudeIslandModel.logger.notice("snapshot \(url.path, privacy: .public) frame=\(NSStringFromRect(window.frame), privacy: .public) level=\(window.level.rawValue, privacy: .public)")
+        }
+    }
+
+    /// viz:state / viz:trace:<seconds> / viz:processes / viz:hold:1|0 (music bars).
+    private static func handleViz(_ argument: String) {
+        let controller = MusicRhythmController.shared
+        if argument == "state" {
+            controller.logState()
+        } else if argument.hasPrefix("trace:"), let seconds = Double(argument.dropFirst("trace:".count)) {
+            controller.trace(seconds: seconds)
+        } else if argument == "processes" {
+            controller.logProcesses()
+        } else if argument == "hold:1" || argument == "hold:0" {
+            controller.setDebugHold(argument == "hold:1")
+        } else {
+            ClaudeIslandModel.logger.notice("debug viz: unknown \(argument, privacy: .public)")
         }
     }
 
