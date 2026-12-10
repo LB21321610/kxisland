@@ -27,6 +27,10 @@ struct ClaudeUsageTabView: View {
                 summary: cost.summary,
                 isScanning: cost.isScanning,
                 pricingStatus: cost.pricingStatus,
+                provider: quota.tabProvider,
+                codex: quota.codexSnapshot,
+                codexSource: quota.codexSource,
+                codexStale: quota.isCodexStale(now: context.date),
                 now: context.date,
                 onRefresh: {
                     ClaudeQuotaModel.shared.reloadNow(reason: "usage tab", userInitiated: true)
@@ -56,12 +60,30 @@ struct ClaudeUsageTabContent: View {
     let summary: ClaudeCostSummary?
     let isScanning: Bool
     let pricingStatus: ModelsDevCatalogCache.Status
+    var provider: QuotaProviderChoice = .claude
+    var codex: CodexQuotaSnapshot? = nil
+    var codexSource: String? = nil
+    var codexStale = false
     let now: Date
     let onRefresh: () -> Void
 
     var body: some View {
+        if provider == .codex {
+            codexOnly
+        } else {
+            claudeLayout
+        }
+    }
+
+    private var claudeLayout: some View {
         HStack(alignment: .top, spacing: 14) {
-            quotaColumn
+            Group {
+                if provider == .both {
+                    bothColumn
+                } else {
+                    quotaColumn
+                }
+            }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Rectangle()
                 .fill(Color.white.opacity(0.12))
@@ -106,6 +128,151 @@ struct ClaudeUsageTabContent: View {
             }
             Spacer(minLength: 0)
         }
+    }
+
+    // MARK: Codex
+
+    /// Claude's two windows, then Codex's, each row tagged with its tool.
+    private var bothColumn: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 7) {
+                Group {
+                    if snapshot?.fiveHour == nil && snapshot?.sevenDay == nil {
+                        ClaudeUsageBarRow(content: tagged(.missing(label: noClaudeDataText), .claudeCode), palette: palette)
+                    } else {
+                        ClaudeUsageBarRow(content: tagged(fiveHourRow, .claudeCode), palette: palette)
+                        ClaudeUsageBarRow(content: tagged(weekRow, .claudeCode), palette: palette)
+                    }
+                }
+                .opacity(isStale ? 0.4 : 1)
+                Group {
+                    let rows = codexRows
+                    if rows.isEmpty {
+                        ClaudeUsageBarRow(content: tagged(.missing(label: String(localized: "No Codex usage data")), .codex), palette: palette)
+                    } else {
+                        ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                            ClaudeUsageBarRow(content: tagged(row, .codex), palette: palette)
+                        }
+                    }
+                }
+                .opacity(codexStale ? 0.4 : 1)
+            }
+            .animation(.easeInOut(duration: 0.5), value: isStale || codexStale)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var noClaudeDataText: String {
+        accountStatus == .ok || accountStatus == .idle ? String(localized: "No quota data") : accountStatus.summary
+    }
+
+    private func tagged(_ content: ClaudeUsageBarRow.Content, _ tool: AgentTool) -> ClaudeUsageBarRow.Content {
+        var content = content
+        content.tool = tool
+        return content
+    }
+
+    /// Codex alone: its windows, its plan and where the numbers came from.
+    private var codexOnly: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                AgentToolTag(tool: .codex)
+                if let plan = codex?.planType, !plan.isEmpty {
+                    Text(String(localized: "\(plan.capitalized) plan"))
+                        .font(.system(size: 10))
+                        .foregroundStyle(.gray)
+                }
+                Spacer(minLength: 6)
+                codexSourceLine
+            }
+            .frame(height: 16)
+            Spacer(minLength: 4)
+            let rows = codexRows
+            if rows.isEmpty {
+                Text("No Codex usage data. It appears after Codex has answered once, or when the Codex account can be read.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.gray)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                        ClaudeUsageBarRow(content: row, palette: palette)
+                    }
+                }
+                .opacity(codexStale ? 0.4 : 1)
+                .animation(.easeInOut(duration: 0.5), value: codexStale)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 6)
+        .padding(.top, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .transition(.opacity)
+    }
+
+    private var codexSourceLine: some View {
+        HStack(spacing: 4) {
+            if let cachedAt = codex?.cachedAt {
+                let ago = ClaudeRelativeTime.text(cachedAt, now: now)
+                Text(codexSource == "account" ? String(localized: "Account · \(ago)") : String(localized: "Codex log · \(ago)"))
+                    .font(.system(size: 10))
+                    .foregroundStyle(.gray)
+                    .lineLimit(1)
+            }
+            Button(action: onRefresh) {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.gray)
+                    .frame(width: 18, height: 16)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Refresh now"))
+        }
+    }
+
+    /// One row per Codex window, shortest first; a window whose reset time
+    /// passed shows as missing until new data comes.
+    private var codexRows: [ClaudeUsageBarRow.Content] {
+        (codex?.windows ?? []).map { window in
+            let label = Self.codexWindowLabel(window.windowMinutes)
+            guard !isPast(window.resetsAt) else { return .missing(label: label) }
+            let left = max(0, 100 - min(Int(window.usedPercentage.rounded()), 100))
+            var detail: String?
+            if let resetsAt = window.resetsAt {
+                let seconds = resetsAt.timeIntervalSince(now)
+                if seconds < 24 * 3600 {
+                    detail = String(localized: "Resets in \(ClaudeQuotaGauge.countdown(until: resetsAt, now: now))")
+                } else if seconds < 7 * 86_400 {
+                    detail = String(localized: "Resets \(Self.weekday(resetsAt))")
+                } else {
+                    detail = String(localized: "Resets \(Self.monthDay(resetsAt))")
+                }
+            }
+            return .init(
+                label: label, value: "\(left)%", detail: detail,
+                fill: Double(left) / 100, usedPercentage: window.usedPercentage,
+                spoken: String(localized: "Codex \(label): \(left)% left. \(detail ?? "")")
+            )
+        }
+    }
+
+    static func codexWindowLabel(_ minutes: Int) -> String {
+        switch minutes {
+        case 300: return String(localized: "5 hours left")
+        case 10_080: return String(localized: "This week left")
+        case let m where m % 1440 == 0: return String(localized: "\(m / 1440) days left")
+        default: return String(localized: "\(max(1, minutes / 60)) hours left")
+        }
+    }
+
+    /// "Jan 3" / "1月3日" in the app's language.
+    static func monthDay(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: AppLanguage.current.rawValue)
+        formatter.setLocalizedDateFormatFromTemplate("MMMd")
+        return formatter.string(from: date)
     }
 
     /// "Account · 2 min ago" and the refresh button.
@@ -342,6 +509,8 @@ struct ClaudeUsageBarRow: View {
         var usedPercentage: Double
         var spoken: String
         var isMissing = false
+        /// Tool tag before the label (the Usage tab showing both tools).
+        var tool: AgentTool? = nil
 
         static func missing(label: String) -> Self {
             Self(label: label, value: "—", detail: nil, fill: 0, usedPercentage: 0,
@@ -355,6 +524,9 @@ struct ClaudeUsageBarRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
+                if let tool = content.tool {
+                    AgentToolTag(tool: tool)
+                }
                 Text(content.label)
                     .font(.system(size: 11))
                     .foregroundStyle(.gray)

@@ -179,6 +179,28 @@ public final class BridgeServer: @unchecked Sendable {
         }
     }
 
+    /// kxisland: hands a waiting Codex PermissionRequest back to Codex without
+    /// a decision. The hook prints nothing, so Codex shows its own approval
+    /// prompt (while the hook waits, Codex shows none). The session leaves the
+    /// waiting state in the notch.
+    public func releaseCodexApproval(sessionID: String) {
+        queue.async { [self] in
+            guard let pending = pendingApprovals[sessionID],
+                  pending.hookEventName == .permissionRequest else { return }
+            pendingApprovals.removeValue(forKey: sessionID)
+            emit(
+                .actionableStateResolved(
+                    ActionableStateResolved(
+                        sessionID: sessionID,
+                        summary: "Handed back to Codex to approve there.",
+                        timestamp: .now
+                    )
+                )
+            )
+            send(.response(.acknowledged), to: pending.clientID)
+        }
+    }
+
     /// Pushes the authoritative session state from AppModel so BridgeServer
     /// can read session data without maintaining its own copy.
     public func updateStateSnapshot(_ snapshot: SessionState) {

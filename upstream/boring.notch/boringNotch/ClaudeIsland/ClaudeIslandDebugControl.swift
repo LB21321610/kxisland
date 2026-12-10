@@ -110,6 +110,14 @@ enum ClaudeIslandDebugControl {
             }
             return
         }
+        if command == "handback" {
+            // The "Answer in Codex" button of the Codex request being shown.
+            let model = ClaudeIslandModel.shared
+            if let session = ClaudePopoutController.shared.displayedRequest(in: model.state) {
+                model.handBackToCodex(sessionID: session.id)
+            }
+            return
+        }
         if command == "later" {
             ClaudePopoutController.shared.snoozeCurrentRequest()
             return
@@ -143,6 +151,24 @@ enum ClaudeIslandDebugControl {
                 let outcome = await ClaudeCodeUsageProbe.shared.read(userInitiated: true)
                 ClaudeIslandModel.logger.notice("debug quota:probe \(String(describing: outcome), privacy: .public)")
             }
+            return
+        }
+        if command == "codexhooks:install" || command == "codexhooks:uninstall" || command == "codexhooks:status" {
+            // Same as the Codex section's buttons in Settings.
+            let setup = CodexHookSetup.shared
+            if command == "codexhooks:install" { setup.install() }
+            if command == "codexhooks:uninstall" { setup.uninstall() }
+            setup.refresh()
+            ClaudeIslandModel.logger.notice("debug \(command, privacy: .public) installed=\(setup.isInstalled, privacy: .public) feature=\(setup.status?.featureFlagEnabled ?? false, privacy: .public) message=\(setup.lastMessage ?? "-", privacy: .public) error=\(setup.lastError ?? "-", privacy: .public)")
+            return
+        }
+        if command == "quota:codex" {
+            let quota = ClaudeQuotaModel.shared
+            let readings = quota.readings
+            func text(_ r: ClaudeQuotaReading?) -> String {
+                r.map { "\($0.provider):\($0.label)=\(Int($0.usedPercentage.rounded()))" } ?? "nil"
+            }
+            ClaudeIslandModel.logger.notice("debug quota:codex closed=\(quota.closedProvider.rawValue, privacy: .public) tab=\(quota.tabProvider.rawValue, privacy: .public) source=\(quota.codexSource ?? "none", privacy: .public) \(quota.codexSnapshot.map { ClaudeQuotaModel.describe($0) } ?? "nil", privacy: .public) failure=\(String(describing: quota.codexAccountFailure), privacy: .public) left=\(text(readings.left), privacy: .public) right=\(text(readings.right), privacy: .public)")
             return
         }
         if command.hasPrefix("quota:set:") {
@@ -317,6 +343,8 @@ enum ClaudeIslandDebugControl {
                        ClaudeQuotaSettings.valueKey, ClaudeQuotaSettings.useAccountKey,
                        ClaudeQuotaSettings.showWhenIdleKey, ClaudeQuotaSettings.useClaudeCodeKey,
                        ClaudeQuotaSettings.legacyAutoRenewKey,
+                       ClaudeQuotaSettings.closedProviderKey, ClaudeQuotaSettings.tabProviderKey,
+                       ClaudeQuotaSettings.useCodexAccountKey,
                        ClaudeCodeUsageProbe.debugClaudePathKey, ClaudeQuotaSettings.debugTokenExpiredKey,
                        ClaudeQuotaSettings.debugRateLimitedKey, ClaudeQuotaSettings.debugSecurityToolFailsKey]
         let parts = assignment.split(separator: "=", maxSplits: 1).map(String.init)

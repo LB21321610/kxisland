@@ -20,6 +20,7 @@ struct ClaudeCompletionNotice: Equatable, Identifiable {
     let lastAssistantMessage: String?
     let workingDirectory: String?
     let timestamp: Date
+    var tool: AgentTool = .claudeCode
 }
 
 @MainActor
@@ -158,6 +159,16 @@ final class ClaudeIslandModel: ObservableObject {
         send(.answerQuestion(sessionID: sessionID, response: response))
     }
 
+    /// Codex shows no approval prompt of its own while its PermissionRequest
+    /// hook waits for the notch: this answers the hook with no decision, so
+    /// Codex asks in its own window instead.
+    func handBackToCodex(sessionID: String) {
+        guard let session = state.session(id: sessionID), session.tool == .codex,
+              session.permissionRequest != nil else { return }
+        Self.logger.notice("handBackToCodex session=\(sessionID, privacy: .public)")
+        bridgeServer.releaseCodexApproval(sessionID: sessionID)
+    }
+
     func dismissCompletion() {
         lastCompletion = nil
     }
@@ -276,9 +287,11 @@ final class ClaudeIslandModel: ObservableObject {
                 sessionID: session.id,
                 title: session.title,
                 summary: payload.summary,
-                lastAssistantMessage: session.claudeMetadata?.lastAssistantMessage,
+                lastAssistantMessage: session.codexMetadata?.lastAssistantMessage
+                    ?? session.claudeMetadata?.lastAssistantMessage,
                 workingDirectory: session.jumpTarget?.workingDirectory,
-                timestamp: payload.timestamp
+                timestamp: payload.timestamp,
+                tool: session.tool
             )
         }
     }

@@ -11,13 +11,17 @@ import SwiftUI
 // MARK: - Metrics
 
 enum ClaudeQuotaGaugeMetrics {
-    static let width: CGFloat = 46
+    /// 46 pt; 56 pt when the gauges carry a tool glyph (Codex or both tools
+    /// chosen), so the glyph, the window and the number still fit.
+    static var width: CGFloat {
+        ClaudeQuotaSettings.closedProvider == .claude ? 46 : 56
+    }
     static let barHeight: CGFloat = 4
     static let rowSpacing: CGFloat = 4
     /// Default spacing of the music HStack the gauge is inserted into.
     static let stackSpacing: CGFloat = 8
     /// Width the notch grows by on each side when the gauge is shown.
-    static let slotWidth: CGFloat = width + stackSpacing
+    static var slotWidth: CGFloat { width + stackSpacing }
 }
 
 // MARK: - Tiers
@@ -156,7 +160,7 @@ struct ClaudeQuotaGauge: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let now = context.date
             let pastReset = reading.isMissing || reading.isPastReset(now: now)
-            let stale = pastReset || cachedAt.map { now.timeIntervalSince($0) > ClaudeQuotaSettings.staleAfter } ?? false
+            let stale = pastReset || (reading.cachedAt ?? cachedAt).map { now.timeIntervalSince($0) > ClaudeQuotaSettings.staleAfter } ?? false
             let breathing = tier.breathes && !pastReset && !reduceMotion
 
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !breathing)) { frame in
@@ -166,6 +170,7 @@ struct ClaudeQuotaGauge: View {
                     paletteA: ClaudeQuotaPalette.of(paletteA),
                     paletteB: ClaudeQuotaPalette.of(paletteB),
                     label: reading.label,
+                    providerGlyph: reading.showsProvider ? Self.glyph(for: reading.provider) : nil,
                     valueText: pastReset ? nil : valueText(now: now),
                     percentValue: shownPercentage,
                     fraction: pastReset ? 0 : min(max(shownPercentage / 100, 0), 1),
@@ -238,24 +243,30 @@ struct ClaudeQuotaGauge: View {
         return String(format: "%d:%02d", minutes / 60, minutes % 60)
     }
 
+    /// SF Symbol drawn before the label when gauges of both tools are shown.
+    static func glyph(for provider: ClaudeQuotaReading.Provider) -> String {
+        provider == .codex ? "chevron.left.forwardslash.chevron.right" : "sparkle"
+    }
+
     private func accessibilityText(now: Date, pastReset: Bool) -> String {
         let window = reading.spokenWindow
+        let tool = reading.providerName
         if reading.isMissing {
-            return String(localized: "Claude \(window) usage not available")
+            return String(localized: "\(tool) \(window) usage not available")
         }
         if pastReset {
-            return String(localized: "Claude \(window) usage unknown, waiting for new data")
+            return String(localized: "\(tool) \(window) usage unknown, waiting for new data")
         }
         let percent = showsRemaining
             ? String(localized: "\(Int(shownPercentage.rounded()))% left")
             : "\(Int(reading.usedPercentage.rounded()))%"
         guard tier == .exhausted, let resetsAt = reading.resetsAt else {
-            return String(localized: "Claude \(window) usage \(percent)")
+            return String(localized: "\(tool) \(window) usage \(percent)")
         }
         let minutes = max(0, Int(resetsAt.timeIntervalSince(now)) + 59) / 60
         let hours = minutes / 60
         let rest = minutes % 60
-        return String(localized: "Claude \(window) usage \(percent), resets in \(hours) h \(rest) min")
+        return String(localized: "\(tool) \(window) usage \(percent), resets in \(hours) h \(rest) min")
     }
 }
 
@@ -267,6 +278,8 @@ private struct ClaudeQuotaGaugeFace: View, Animatable {
     let paletteA: ClaudeQuotaPalette
     let paletteB: ClaudeQuotaPalette
     let label: String
+    /// Provider glyph (SF Symbol) before the label, or nil.
+    let providerGlyph: String?
     /// Number shown; nil means "—" (reset time passed).
     let valueText: String?
     let percentValue: Double
@@ -316,10 +329,18 @@ private struct ClaudeQuotaGaugeFace: View, Animatable {
 
         VStack(alignment: .trailing, spacing: ClaudeQuotaGaugeMetrics.rowSpacing) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(label)
-                    .font(.system(size: 8, weight: .bold))
-                    .tracking(0.8)
-                    .foregroundStyle(.white.opacity(0.5))
+                HStack(alignment: .firstTextBaseline, spacing: 1.5) {
+                    if let providerGlyph {
+                        Image(systemName: providerGlyph)
+                            .font(.system(size: 6.5, weight: .heavy))
+                            .foregroundStyle(.white.opacity(0.75))
+                    }
+                    Text(label)
+                        .font(.system(size: 8, weight: .bold))
+                        .tracking(providerGlyph == nil ? 0.8 : 0.3)
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+                .fixedSize()
                 Spacer(minLength: 0)
                 numberText
                     .foregroundStyle(colours.bright)

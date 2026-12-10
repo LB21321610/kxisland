@@ -10,6 +10,11 @@ import SwiftUI
 
 struct ClaudeSettingsView: View {
     @ObservedObject private var setup = ClaudeHookSetup.shared
+    @ObservedObject private var codexSetup = CodexHookSetup.shared
+    @State private var confirmCodexInstall = false
+    @AppStorage(ClaudeQuotaSettings.closedProviderKey) private var closedProvider: QuotaProviderChoice = .claude
+    @AppStorage(ClaudeQuotaSettings.tabProviderKey) private var tabProvider: QuotaProviderChoice = .claude
+    @AppStorage(ClaudeQuotaSettings.useCodexAccountKey) private var useCodexAccount = true
     @ObservedObject private var model = ClaudeIslandModel.shared
     @State private var confirmInstall = false
     @AppStorage(ClaudeLiveActivitySettings.enabledKey) private var liveActivityEnabled = true
@@ -87,7 +92,20 @@ struct ClaudeSettingsView: View {
             }
 
             Section {
-                Toggle("Show Claude usage in the closed notch", isOn: $quotaEnabled)
+                Toggle("Show usage in the closed notch", isOn: $quotaEnabled)
+                Picker("Closed notch shows", selection: $closedProvider) {
+                    ForEach(QuotaProviderChoice.allCases) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .disabled(!quotaEnabled)
+                Picker("Usage tab shows", selection: $tabProvider) {
+                    ForEach(QuotaProviderChoice.allCases) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                }
+                .pickerStyle(.segmented)
                 Toggle("Also show usage when the notch is idle", isOn: $quotaShowWhenIdle)
                     .disabled(!quotaEnabled)
                 Picker("Window", selection: $quotaWindow) {
@@ -201,10 +219,82 @@ struct ClaudeSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
+            Section {
+                LabeledContent("Hooks") {
+                    if codexSetup.isInstalled, let untrusted = codexSetup.untrustedCount, untrusted > 0 {
+                        Text("Installed · not trusted in Codex yet")
+                            .foregroundStyle(.orange)
+                    } else {
+                        Text(codexSetup.isInstalled ? "Installed" : "Not installed")
+                            .foregroundStyle(codexSetup.isInstalled ? .green : .secondary)
+                    }
+                }
+                if codexSetup.isInstalled, let untrusted = codexSetup.untrustedCount, untrusted > 0 {
+                    Text("Codex runs new hooks only after you trust them. Start Codex: when it says \"Hooks need review\", review the \(untrusted) kxisland hooks (OpenIslandHooks) and trust them. Then click Refresh.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                LabeledContent("Hooks file") {
+                    Text(codexSetup.codexDirectory.appendingPathComponent("hooks.json").path)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
+                HStack {
+                    Button(codexSetup.isInstalled ? "Reinstall hooks" : "Install hooks") {
+                        confirmCodexInstall = true
+                    }
+                    .disabled(setup.bundledHooksBinaryURL == nil)
+                    Button("Uninstall hooks") {
+                        codexSetup.uninstall()
+                    }
+                    .disabled(!codexSetup.isInstalled)
+                    Spacer()
+                    Button("Refresh") {
+                        codexSetup.refresh()
+                    }
+                }
+                if let message = codexSetup.lastMessage {
+                    Text(message).font(.caption).foregroundStyle(.secondary)
+                }
+                if let error = codexSetup.lastError {
+                    Text(error).font(.caption).foregroundStyle(.red)
+                }
+                Toggle(isOn: $useCodexAccount) {
+                    Text("Read Codex usage from your Codex account")
+                    Text("Starts Codex in the background for about a second (no session, nothing sent to the model) and asks for your rate limits with Codex's own login, at most every 5 minutes while Codex usage is shown. Without it, the numbers come from Codex's session logs and only change when Codex answers.")
+                }
+                LabeledContent("Current") {
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        Text(closedProvider.showsCodex || tabProvider.showsCodex
+                             ? Self.codexSummary(quota.codexSnapshot, source: quota.codexSource, failure: useCodexAccount ? quota.codexAccountFailure : nil, now: context.date)
+                             : String(localized: "Not read: choose Codex or Both above to show it"))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            } header: {
+                Text("Codex")
+            } footer: {
+                Text("Codex hooks show Codex sessions (the command line and the desktop app) in the Claude tab, with permission and finished cards. Installing adds kxisland's entries to ~/.codex/hooks.json and keeps every other hook there; each file it changes is copied to <file>.backup.<time> first.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .navigationTitle("Claude Code")
-        .onAppear { setup.refresh() }
+        .onAppear {
+            setup.refresh()
+            codexSetup.refresh()
+        }
+        .confirmationDialog(
+            "Install Codex hooks?",
+            isPresented: $confirmCodexInstall
+        ) {
+            Button("Install") { codexSetup.install() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This edits ~/.codex/hooks.json (and turns on hooks in ~/.codex/config.toml if they are off) after saving backups.")
+        }
         .confirmationDialog(
             "Install Claude Code hooks?",
             isPresented: $confirmInstall
@@ -213,6 +303,34 @@ struct ClaudeSettingsView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This edits ~/.claude/settings.json after saving a backup.")
+        }
+    }
+
+    private static func codexSummary(_ snapshot: CodexQuotaSnapshot?, source: String?, failure: CodexQuotaProbe.Failure?, now: Date) -> String {
+        var parts: [String] = []
+        if let snapshot, !snapshot.isEmpty {
+            for window in snapshot.windows {
+                parts.append("\(ClaudeQuotaReading(kind: .init(windowMinutes: window.windowMinutes), usedPercentage: 0, resetsAt: nil).label.lowercased()) \(Int(window.usedPercentage.rounded()))%")
+            }
+            if let plan = snapshot.planType { parts.append(plan) }
+            if let cachedAt = snapshot.cachedAt {
+                parts.append(String(localized: "updated \(relative(cachedAt, now: now))"))
+            }
+            if let source { parts.append(String(localized: "from \(L(source))")) }
+        } else {
+            parts.append(String(localized: "No data yet"))
+        }
+        if let failure { parts.append(Self.codexFailureText(failure)) }
+        return parts.joined(separator: " · ")
+    }
+
+    private static func codexFailureText(_ failure: CodexQuotaProbe.Failure) -> String {
+        switch failure {
+        case .codexNotFound: return String(localized: "account: Codex not found")
+        case .launchFailed: return String(localized: "account: Codex could not start")
+        case .timedOut: return String(localized: "account: no answer")
+        case let .serverError(message): return String(localized: "account: \(message)")
+        case .badResponse: return String(localized: "account: unexpected answer")
         }
     }
 

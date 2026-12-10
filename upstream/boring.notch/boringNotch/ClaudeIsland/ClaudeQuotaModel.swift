@@ -64,6 +64,27 @@ enum ClaudeQuotaValueChoice: String, CaseIterable, Identifiable {
     }
 }
 
+/// Whose usage a place shows: the closed-notch gauges and the Usage tab each
+/// have their own choice.
+enum QuotaProviderChoice: String, CaseIterable, Identifiable {
+    case claude
+    case codex
+    case both
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .claude: return "Claude"
+        case .codex: return "Codex"
+        case .both: return String(localized: "Both")
+        }
+    }
+
+    var showsClaude: Bool { self != .codex }
+    var showsCodex: Bool { self != .claude }
+}
+
 enum ClaudeQuotaSettings {
     static let enabledKey = "kxisland.quotaBarEnabled"
     static let windowKey = "kxisland.quotaBarWindow"
@@ -80,6 +101,31 @@ enum ClaudeQuotaSettings {
     /// The earlier "Renew the Claude login automatically" switch; its value is
     /// kept until the new switch is set.
     static let legacyAutoRenewKey = "kxisland.quotaAutoRenew"
+    /// Whose usage the closed-notch gauges show (Claude, Codex or both).
+    static let closedProviderKey = "kxisland.quotaClosedProvider"
+    /// Whose usage the Usage tab shows.
+    static let tabProviderKey = "kxisland.quotaTabProvider"
+    /// Read Codex usage from the Codex account through `codex app-server`.
+    static let useCodexAccountKey = "kxisland.quotaUseCodexAccount"
+
+    /// `codex app-server` is started at most this often in the background
+    /// ("Refresh now" and a passed reset time read sooner).
+    static let codexAccountInterval: TimeInterval = 5 * 60
+    static let minManualCodexInterval: TimeInterval = 5
+    /// A shown Codex window's reset time passed: ask the account again after this long.
+    static let codexResetInterval: TimeInterval = 60
+
+    static var closedProvider: QuotaProviderChoice {
+        UserDefaults.standard.string(forKey: closedProviderKey).flatMap(QuotaProviderChoice.init(rawValue:)) ?? .claude
+    }
+
+    static var tabProvider: QuotaProviderChoice {
+        UserDefaults.standard.string(forKey: tabProviderKey).flatMap(QuotaProviderChoice.init(rawValue:)) ?? .claude
+    }
+
+    static var useCodexAccount: Bool {
+        UserDefaults.standard.object(forKey: useCodexAccountKey) as? Bool ?? true
+    }
 
     static let refreshChoices = [15, 30, 60, 120, 300, 600]
     static let defaultRefreshSeconds = 60
@@ -159,6 +205,21 @@ struct ClaudeQuotaReading: Equatable {
     enum Kind: Equatable {
         case fiveHour
         case sevenDay
+        /// A Codex window of any other length.
+        case minutes(Int)
+
+        init(windowMinutes: Int) {
+            switch windowMinutes {
+            case 300: self = .fiveHour
+            case 10_080: self = .sevenDay
+            default: self = .minutes(windowMinutes)
+            }
+        }
+    }
+
+    enum Provider: Equatable {
+        case claude
+        case codex
     }
 
     let kind: Kind
@@ -166,13 +227,39 @@ struct ClaudeQuotaReading: Equatable {
     let resetsAt: Date?
     /// No data for this window (only used in "both" mode): shown as an empty track.
     var isMissing = false
+    var provider: Provider = .claude
+    /// When the numbers were current; nil uses the Claude snapshot's time.
+    var cachedAt: Date?
+    /// Draw the provider's glyph before the label (gauges of both tools, or Codex).
+    var showsProvider = false
 
     static func missing(_ kind: Kind) -> Self {
         Self(kind: kind, usedPercentage: 0, resetsAt: nil, isMissing: true)
     }
 
-    var label: String { kind == .fiveHour ? "5H" : "7D" }
-    var spokenWindow: String { kind == .fiveHour ? String(localized: "5-hour") : String(localized: "7-day") }
+    var label: String {
+        switch kind {
+        case .fiveHour: return "5H"
+        case .sevenDay: return "7D"
+        case let .minutes(minutes):
+            if minutes % 1440 == 0 { return "\(minutes / 1440)D" }
+            if minutes % 60 == 0 { return "\(minutes / 60)H" }
+            return "\(minutes)M"
+        }
+    }
+
+    var spokenWindow: String {
+        switch kind {
+        case .fiveHour: return String(localized: "5-hour")
+        case .sevenDay: return String(localized: "7-day")
+        case let .minutes(minutes):
+            if minutes % 1440 == 0 { return String(localized: "\(minutes / 1440)-day") }
+            return String(localized: "\(max(1, minutes / 60))-hour")
+        }
+    }
+
+    /// "Claude" / "Codex", for spoken text.
+    var providerName: String { provider == .codex ? "Codex" : "Claude" }
 
     func isPastReset(now: Date) -> Bool {
         guard let resetsAt else { return false }
@@ -202,6 +289,20 @@ final class ClaudeQuotaModel: ObservableObject {
     @Published private(set) var extraUsage: ClaudeExtraUsage?
     private(set) var lastReadAt: Date?
 
+    // Codex (see CodexQuota.swift)
+    @Published private(set) var closedProvider = ClaudeQuotaSettings.closedProvider
+    @Published private(set) var tabProvider = ClaudeQuotaSettings.tabProvider
+    @Published private(set) var useCodexAccount = ClaudeQuotaSettings.useCodexAccount
+    @Published private(set) var codexSnapshot: CodexQuotaSnapshot?
+    /// Where `codexSnapshot` came from: "account" or "session log".
+    @Published private(set) var codexSource: String?
+    /// Last account read failed (shown in Settings); nil when it worked or never ran.
+    @Published private(set) var codexAccountFailure: CodexQuotaProbe.Failure?
+    private var codexLogSnapshot: CodexQuotaSnapshot?
+    private var codexAccountSnapshot: CodexQuotaSnapshot?
+    private var lastCodexAccountAttempt: Date?
+    private var codexLoadInFlight = false
+
     private var timerTask: Task<Void, Never>?
     /// Read scheduled just after the next reset time (see scheduleResetRead).
     private var resetTask: Task<Void, Never>?
@@ -228,6 +329,16 @@ final class ClaudeQuotaModel: ObservableObject {
     /// Usage tab is shown. `isEnabled` alone only decides what the closed
     /// notch shows.
     private var isReading: Bool { isEnabled || isUsageTabVisible }
+
+    /// Something on screen (or in the closed notch) shows Claude's usage.
+    private var needsClaude: Bool {
+        (isEnabled && closedProvider.showsClaude) || (isUsageTabVisible && tabProvider.showsClaude)
+    }
+
+    /// Same for Codex.
+    private var needsCodex: Bool {
+        (isEnabled && closedProvider.showsCodex) || (isUsageTabVisible && tabProvider.showsCodex)
+    }
 
     private init() {}
 
@@ -262,6 +373,7 @@ final class ClaudeQuotaModel: ObservableObject {
         guard isReading else { return }
         ClaudeIslandModel.logger.info("quota: reload requested (\(reason, privacy: .public))")
         load(userInitiated: userInitiated)
+        loadCodex(userInitiated: userInitiated)
     }
 
     /// The Usage tab appeared or went away. With the closed-notch gauges off,
@@ -270,7 +382,13 @@ final class ClaudeQuotaModel: ObservableObject {
         guard visible != isUsageTabVisible else { return }
         let wasReading = isReading
         isUsageTabVisible = visible
-        if isReading != wasReading { restartTimer() }
+        if isReading != wasReading {
+            restartTimer()
+        } else if visible {
+            // The tab may show a tool the closed notch does not: read it now.
+            load(userInitiated: false)
+            loadCodex(userInitiated: false)
+        }
     }
 
     private func settingsDidChange() {
@@ -285,6 +403,25 @@ final class ClaudeQuotaModel: ObservableObject {
         if value != self.value { self.value = value }
         let showWhenIdle = ClaudeQuotaSettings.showWhenIdle
         if showWhenIdle != self.showWhenIdle { self.showWhenIdle = showWhenIdle }
+        let closedProvider = ClaudeQuotaSettings.closedProvider
+        let tabProvider = ClaudeQuotaSettings.tabProvider
+        let useCodexAccount = ClaudeQuotaSettings.useCodexAccount
+        if closedProvider != self.closedProvider || tabProvider != self.tabProvider
+            || useCodexAccount != self.useCodexAccount {
+            let needed = (needsClaude, needsCodex)
+            self.closedProvider = closedProvider
+            self.tabProvider = tabProvider
+            if useCodexAccount != self.useCodexAccount {
+                self.useCodexAccount = useCodexAccount
+                if !useCodexAccount {
+                    codexAccountSnapshot = nil
+                    codexAccountFailure = nil
+                    publishCodex()
+                }
+            }
+            if needsClaude && !needed.0 { load(userInitiated: false) }
+            if needsCodex && (!needed.1 || useCodexAccount) { loadCodex(userInitiated: false) }
+        }
         let useAccount = ClaudeQuotaSettings.useAccount
         let useClaudeCode = ClaudeQuotaSettings.useClaudeCode
         if useAccount != self.useAccount || useClaudeCode != self.useClaudeCode {
@@ -332,6 +469,7 @@ final class ClaudeQuotaModel: ObservableObject {
         timerTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 self?.load(userInitiated: false)
+                self?.loadCodex(userInitiated: false)
                 try? await Task.sleep(for: .seconds(interval))
             }
         }
@@ -344,6 +482,9 @@ final class ClaudeQuotaModel: ObservableObject {
         // example one waiting on a Keychain dialog). That read reschedules the
         // reset read when it finishes.
         guard userInitiated || loadsInFlight == 0 else { return }
+        // Nothing shows Claude's usage (only Codex is chosen): do not read it,
+        // except for "Refresh now" (it also grants Keychain access).
+        guard needsClaude || userInitiated else { return }
         loadsInFlight += 1
         Task { @MainActor [weak self] in
             guard let self else { return }
@@ -659,13 +800,94 @@ final class ClaudeQuotaModel: ObservableObject {
         ClaudeIslandModel.logger.info("quota: read source=\(newest?.0 ?? "none", privacy: .public) 5h=\(newest?.1.fiveHour?.usedPercentage ?? -1, privacy: .public) 7d=\(newest?.1.sevenDay?.usedPercentage ?? -1, privacy: .public) changed=\(changed, privacy: .public)")
     }
 
+    // MARK: - Codex
+
+    /// Reads the Codex session logs (every tick) and, when that is on, the
+    /// Codex account: at most every 5 minutes, sooner after a shown reset time
+    /// or for "Refresh now". One read at a time.
+    private func loadCodex(userInitiated: Bool) {
+        guard needsCodex, !codexLoadInFlight else { return }
+        codexLoadInFlight = true
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.codexLoadInFlight = false }
+            let logSnapshot = await Task.detached(priority: .utility) { CodexQuotaLogReader.load() }.value
+            if let logSnapshot { self.codexLogSnapshot = logSnapshot }
+            if self.useCodexAccount, self.shouldAskCodexAccount(userInitiated: userInitiated) {
+                self.lastCodexAccountAttempt = Date()
+                let result = await CodexQuotaProbe.read()
+                if self.useCodexAccount {
+                    switch result {
+                    case let .success(snapshot):
+                        self.codexAccountSnapshot = snapshot
+                        if self.codexAccountFailure != nil { self.codexAccountFailure = nil }
+                        ClaudeIslandModel.logger.info("quota: codex account \(Self.describe(snapshot), privacy: .public)")
+                    case let .failure(failure):
+                        self.codexAccountFailure = failure
+                        ClaudeIslandModel.logger.info("quota: codex account failed \(String(describing: failure), privacy: .public)")
+                    }
+                }
+            }
+            self.publishCodex()
+        }
+    }
+
+    private func shouldAskCodexAccount(userInitiated: Bool) -> Bool {
+        guard let last = lastCodexAccountAttempt else { return true }
+        let elapsed = Date().timeIntervalSince(last)
+        if userInitiated { return elapsed >= ClaudeQuotaSettings.minManualCodexInterval }
+        if elapsed >= ClaudeQuotaSettings.codexAccountInterval { return true }
+        let now = Date()
+        let passedReset = codexSnapshot?.windows.contains { ($0.resetsAt ?? .distantFuture) <= now } ?? false
+        return passedReset && elapsed >= ClaudeQuotaSettings.codexResetInterval
+    }
+
+    /// Shows the newer of the account read and the session logs.
+    private func publishCodex() {
+        let candidates: [(String, CodexQuotaSnapshot)] = [
+            codexAccountSnapshot.map { ("account", $0) },
+            codexLogSnapshot.map { ("session log", $0) },
+        ].compactMap { $0 }
+        let newest = candidates.max { ($0.1.cachedAt ?? .distantPast) < ($1.1.cachedAt ?? .distantPast) }
+        if newest?.1 != codexSnapshot { codexSnapshot = newest?.1 }
+        if newest?.0 != codexSource { codexSource = newest?.0 }
+        ClaudeIslandModel.logger.info("quota: codex source=\(newest?.0 ?? "none", privacy: .public) \(newest.map { Self.describe($0.1) } ?? "", privacy: .public)")
+    }
+
+    nonisolated static func describe(_ snapshot: CodexQuotaSnapshot) -> String {
+        let windows = snapshot.windows.map { "\($0.windowMinutes)m=\(Int($0.usedPercentage.rounded()))" }
+        return "plan=\(snapshot.planType ?? "?") \(windows.joined(separator: " "))"
+    }
+
     // MARK: - Derived state
 
-    /// Gauge left of the camera ("both" mode only) and right of it.
-    /// Both nil when the selected window(s) have no data.
+    /// Gauge left of the camera and right of it. Both nil when nothing chosen
+    /// has data. With both tools: Claude left, Codex right, one window each.
     var readings: (left: ClaudeQuotaReading?, right: ClaudeQuotaReading?) {
-        guard isEnabled, let snapshot else { return (nil, nil) }
-        guard window == .both else { return (nil, reading) }
+        guard isEnabled else { return (nil, nil) }
+        switch closedProvider {
+        case .claude:
+            return claudeReadings
+        case .codex:
+            return codexReadings
+        case .both:
+            let claude = singleClaudeReading.map { marked($0) }
+            let codex = singleCodexReading
+            if let claude, let codex { return (claude, codex) }
+            return (nil, claude ?? codex)
+        }
+    }
+
+    private func marked(_ reading: ClaudeQuotaReading) -> ClaudeQuotaReading {
+        var reading = reading
+        reading.showsProvider = true
+        return reading
+    }
+
+    /// Claude alone: the window setting decides (both windows, one, or the higher).
+    private var claudeReadings: (left: ClaudeQuotaReading?, right: ClaudeQuotaReading?) {
+        guard let snapshot else { return (nil, nil) }
+        guard window == .both else { return (nil, claudeReading(for: window)) }
         if snapshot.fiveHour == nil && snapshot.sevenDay == nil { return (nil, nil) }
         let five = snapshot.fiveHour.map {
             ClaudeQuotaReading(kind: .fiveHour, usedPercentage: $0.usedPercentage, resetsAt: $0.resetsAt)
@@ -676,8 +898,13 @@ final class ClaudeQuotaModel: ObservableObject {
         return (five, seven)
     }
 
-    /// The single window shown in the one-gauge modes, or nil when it has no data.
-    private var reading: ClaudeQuotaReading? {
+    /// One Claude gauge (next to Codex): "both windows" shows the higher one.
+    private var singleClaudeReading: ClaudeQuotaReading? {
+        claudeReading(for: window == .both ? .higher : window)
+    }
+
+    /// The single window for a one-gauge choice, or nil when it has no data.
+    private func claudeReading(for choice: ClaudeQuotaWindowChoice) -> ClaudeQuotaReading? {
         guard let snapshot else { return nil }
         let five = snapshot.fiveHour.map {
             ClaudeQuotaReading(kind: .fiveHour, usedPercentage: $0.usedPercentage, resetsAt: $0.resetsAt)
@@ -685,7 +912,7 @@ final class ClaudeQuotaModel: ObservableObject {
         let seven = snapshot.sevenDay.map {
             ClaudeQuotaReading(kind: .sevenDay, usedPercentage: $0.usedPercentage, resetsAt: $0.resetsAt)
         }
-        switch window {
+        switch choice {
         case .both:
             return nil
         case .fiveHour:
@@ -693,12 +920,49 @@ final class ClaudeQuotaModel: ObservableObject {
         case .sevenDay:
             return seven
         case .higher:
-            let now = Date()
-            let candidates = [five, seven].compactMap { $0 }
-            // Prefer windows whose reset time has not passed yet.
-            let current = candidates.filter { !$0.isPastReset(now: now) }
-            let pool = current.isEmpty ? candidates : current
-            return pool.max { $0.usedPercentage < $1.usedPercentage }
+            return Self.higher([five, seven].compactMap { $0 })
+        }
+    }
+
+    /// Prefers windows whose reset time has not passed, then the most used.
+    private static func higher(_ candidates: [ClaudeQuotaReading]) -> ClaudeQuotaReading? {
+        let now = Date()
+        let current = candidates.filter { !$0.isPastReset(now: now) }
+        let pool = current.isEmpty ? candidates : current
+        return pool.max { $0.usedPercentage < $1.usedPercentage }
+    }
+
+    /// Codex's windows as gauges, shortest first.
+    private var codexWindowReadings: [ClaudeQuotaReading] {
+        guard let codexSnapshot else { return [] }
+        return codexSnapshot.windows.map {
+            ClaudeQuotaReading(
+                kind: .init(windowMinutes: $0.windowMinutes),
+                usedPercentage: $0.usedPercentage,
+                resetsAt: $0.resetsAt,
+                provider: .codex,
+                cachedAt: codexSnapshot.cachedAt,
+                showsProvider: true
+            )
+        }
+    }
+
+    /// Codex alone: "both windows" puts the shorter left and the longer right
+    /// (a plan with one window shows one gauge); "5 hours" / "7 days" pick
+    /// the shorter / longer window.
+    private var codexReadings: (left: ClaudeQuotaReading?, right: ClaudeQuotaReading?) {
+        let windows = codexWindowReadings
+        guard !windows.isEmpty else { return (nil, nil) }
+        if window == .both, windows.count >= 2 { return (windows.first, windows.last) }
+        return (nil, singleCodexReading)
+    }
+
+    private var singleCodexReading: ClaudeQuotaReading? {
+        let windows = codexWindowReadings
+        switch window {
+        case .fiveHour: return windows.first
+        case .sevenDay: return windows.last
+        case .both, .higher: return Self.higher(windows)
         }
     }
 
@@ -713,6 +977,11 @@ final class ClaudeQuotaModel: ObservableObject {
 
     func isStale(now: Date) -> Bool {
         guard let cachedAt = snapshot?.cachedAt else { return false }
+        return now.timeIntervalSince(cachedAt) > ClaudeQuotaSettings.staleAfter
+    }
+
+    func isCodexStale(now: Date) -> Bool {
+        guard let cachedAt = codexSnapshot?.cachedAt else { return false }
         return now.timeIntervalSince(cachedAt) > ClaudeQuotaSettings.staleAfter
     }
 }

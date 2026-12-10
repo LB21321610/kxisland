@@ -517,6 +517,70 @@
         }
       }
     },
+    "%@ %@ usage %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@ usage %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ 用量 %3$@"
+          }
+        }
+      }
+    },
+    "%@ %@ usage %@, resets in %lld h %lld min" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@ usage %@, resets in %lld h %lld min"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ 用量 %3$@，%4$lld 小时 %5$lld 分钟后重置"
+          }
+        }
+      }
+    },
+    "%@ %@ usage not available" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@ usage not available"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ 用量暂无数据"
+          }
+        }
+      }
+    },
+    "%@ %@ usage unknown, waiting for new data" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@ usage unknown, waiting for new data"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ 用量未知，等待新数据"
+          }
+        }
+      }
+    },
     "%@ Copied; paste it in Claude." : {
       "localizations" : {
         "en" : {
@@ -529,6 +593,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 已复制，请在 Claude 里粘贴。"
+          }
+        }
+      }
+    },
+    "%@ plan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ plan"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 计划"
           }
         }
       }
@@ -797,6 +877,22 @@
         }
       }
     },
+    "%lld days left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld days left"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天剩余"
+          }
+        }
+      }
+    },
     "%lld h" : {
       "localizations" : {
         "en" : {
@@ -825,6 +921,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 小时前"
+          }
+        }
+      }
+    },
+    "%lld hours left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld hours left"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 小时剩余"
           }
         }
       }
@@ -1037,6 +1149,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "剩余 %lld%%"
+          }
+        }
+      }
+    },
+    "%lld-day" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld-day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天"
+          }
+        }
+      }
+    },
+    "%lld-hour" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld-hour"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 小时"
           }
         }
       }
@@ -2987,6 +3131,22 @@
         }
       }
     },
+    "Answer in Codex" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer in Codex"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Codex 里处理"
+          }
+        }
+      }
+    },
     "App icon" : {
       "localizations" : {
         "ar" : {
@@ -4501,6 +4661,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Boring Notch kx version 设置"
+          }
+        }
+      }
+    },
+    "Both" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Both"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两个都显示"
           }
         }
       }
@@ -6965,6 +7141,150 @@
         }
       }
     },
+    "Closed notch shows" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Closed notch shows"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起的刘海显示"
+          }
+        }
+      }
+    },
+    "Codex" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex"
+          }
+        }
+      }
+    },
+    "Codex %@: %lld%% left. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex %@: %lld%% left. %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex %1$@：剩余 %2$lld%%。%3$@"
+          }
+        }
+      }
+    },
+    "Codex hooks installed. Changed files were backed up next to them. The next time Codex starts it asks you to trust the new hooks; they run only after you do." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex hooks installed. Changed files were backed up next to them. The next time Codex starts it asks you to trust the new hooks; they run only after you do."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex hooks 已安装。改动的文件已在原位置旁边备份。下次启动 Codex 时它会让你信任这些新 hook，信任后才会运行。"
+          }
+        }
+      }
+    },
+    "Codex hooks removed. Changed files were backed up next to them." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex hooks removed. Changed files were backed up next to them."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex hooks 已移除。改动的文件已在原位置旁边备份。"
+          }
+        }
+      }
+    },
+    "Codex hooks show Codex sessions (the command line and the desktop app) in the Claude tab, with permission and finished cards. Installing adds kxisland's entries to ~/.codex/hooks.json and keeps every other hook there; each file it changes is copied to <file>.backup.<time> first." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex hooks show Codex sessions (the command line and the desktop app) in the Claude tab, with permission and finished cards. Installing adds kxisland's entries to ~/.codex/hooks.json and keeps every other hook there; each file it changes is copied to <file>.backup.<time> first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安装 Codex hooks 后，Codex 会话（命令行和桌面版）会显示在 Claude 标签页里，也有权限卡片和完成卡片。安装会在 ~/.codex/hooks.json 里加入 kxisland 的条目，其他 hook 原样保留；改动的每个文件会先复制为 <文件>.backup.<时间>。"
+          }
+        }
+      }
+    },
+    "Codex log · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex log · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex 记录 · %@"
+          }
+        }
+      }
+    },
+    "Codex runs new hooks only after you trust them. Start Codex: when it says \"Hooks need review\", review the %lld kxisland hooks (OpenIslandHooks) and trust them. Then click Refresh." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex runs new hooks only after you trust them. Start Codex: when it says \"Hooks need review\", review the %lld kxisland hooks (OpenIslandHooks) and trust them. Then click Refresh."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex 只运行你信任过的 hook。启动 Codex，出现“Hooks need review”时，检查这 %lld 个 kxisland 的 hook（OpenIslandHooks）并信任它们，然后点“刷新”。"
+          }
+        }
+      }
+    },
+    "Codex shows its own approval prompt instead" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex shows its own approval prompt instead"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改由 Codex 自己显示批准提示"
+          }
+        }
+      }
+    },
     "Color Presets" : {
       "localizations" : {
         "ar" : {
@@ -7811,6 +8131,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法读取 Claude 设置：%@"
+          }
+        }
+      }
+    },
+    "Could not read Codex settings: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not read Codex settings: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取 Codex 设置：%@"
           }
         }
       }
@@ -13917,6 +14253,22 @@
         }
       }
     },
+    "Hooks file" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hooks file"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hooks 文件"
+          }
+        }
+      }
+    },
     "Hooks installed." : {
       "localizations" : {
         "en" : {
@@ -14364,6 +14716,22 @@
         }
       }
     },
+    "Install Codex hooks?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install Codex hooks?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安装 Codex hooks？"
+          }
+        }
+      }
+    },
     "Install failed: %@" : {
       "localizations" : {
         "en" : {
@@ -14509,6 +14877,22 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "已安装扩展"
+          }
+        }
+      }
+    },
+    "Installed · not trusted in Codex yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installed · not trusted in Codex yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安装 · 还没在 Codex 里信任"
           }
         }
       }
@@ -17663,6 +18047,22 @@
         }
       }
     },
+    "No Claude or Codex sessions" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Claude or Codex sessions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有 Claude 或 Codex 会话"
+          }
+        }
+      }
+    },
     "No Claude sessions" : {
       "localizations" : {
         "en" : {
@@ -17675,6 +18075,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有 Claude 会话"
+          }
+        }
+      }
+    },
+    "No Codex usage data" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Codex usage data"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无 Codex 用量数据"
+          }
+        }
+      }
+    },
+    "No Codex usage data. It appears after Codex has answered once, or when the Codex account can be read." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Codex usage data. It appears after Codex has answered once, or when the Codex account can be read."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无 Codex 用量数据。Codex 回答过一次后，或能读取 Codex 账号时就会显示。"
           }
         }
       }
@@ -18593,6 +19025,22 @@
         }
       }
     },
+    "Not connected to the hooks bridge" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not connected to the hooks bridge"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未连接到 hooks 桥接"
+          }
+        }
+      }
+    },
     "Not installed" : {
       "localizations" : {
         "en" : {
@@ -18622,6 +19070,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "还没读取"
+          }
+        }
+      }
+    },
+    "Not read: choose Codex or Both above to show it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not read: choose Codex or Both above to show it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有读取：在上面选 Codex 或“两个都显示”后才会显示"
           }
         }
       }
@@ -21086,6 +21550,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请求过于频繁，稍后重试"
+          }
+        }
+      }
+    },
+    "Read Codex usage from your Codex account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read Codex usage from your Codex account"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从 Codex 账号读取用量"
           }
         }
       }
@@ -25043,6 +25523,22 @@
         }
       }
     },
+    "Show usage in the closed notch" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show usage in the closed notch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在收起的刘海中显示用量"
+          }
+        }
+      }
+    },
     "Show when a device connects" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25794,6 +26290,22 @@
         }
       }
     },
+    "Starts Codex in the background for about a second (no session, nothing sent to the model) and asks for your rate limits with Codex's own login, at most every 5 minutes while Codex usage is shown. Without it, the numbers come from Codex's session logs and only change when Codex answers." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts Codex in the background for about a second (no session, nothing sent to the model) and asks for your rate limits with Codex's own login, at most every 5 minutes while Codex usage is shown. Without it, the numbers come from Codex's session logs and only change when Codex answers."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在后台启动 Codex 约一秒（不开会话，不发任何内容给模型），用 Codex 自己的登录查询额度；显示 Codex 用量时最多每 5 分钟一次。关闭后数字只从 Codex 的会话记录读取，只有 Codex 回答时才会变化。"
+          }
+        }
+      }
+    },
     "Status" : {
       "localizations" : {
         "en" : {
@@ -26372,6 +26884,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会先保存备份，然后修改 ~/.claude/settings.json。"
+          }
+        }
+      }
+    },
+    "This edits ~/.codex/hooks.json (and turns on hooks in ~/.codex/config.toml if they are off) after saving backups." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This edits ~/.codex/hooks.json (and turns on hooks in ~/.codex/config.toml if they are off) after saving backups."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会先保存备份，再修改 ~/.codex/hooks.json（如果 ~/.codex/config.toml 里 hooks 是关着的，也会打开）。"
           }
         }
       }
@@ -27646,6 +28174,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "额度条"
+          }
+        }
+      }
+    },
+    "Usage tab shows" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usage tab shows"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用量标签页显示"
           }
         }
       }
@@ -29461,6 +30005,86 @@
         }
       }
     },
+    "account: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "account: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账号：%@"
+          }
+        }
+      }
+    },
+    "account: Codex could not start" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "account: Codex could not start"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账号：Codex 无法启动"
+          }
+        }
+      }
+    },
+    "account: Codex not found" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "account: Codex not found"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账号：找不到 Codex"
+          }
+        }
+      }
+    },
+    "account: no answer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "account: no answer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账号：没有回应"
+          }
+        }
+      }
+    },
+    "account: unexpected answer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "account: unexpected answer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账号：回应格式不对"
+          }
+        }
+      }
+    },
     "boring.notch" : {
       "localizations" : {
         "ar" : {
@@ -29953,6 +30577,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "已选择"
+          }
+        }
+      }
+    },
+    "session log" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "session log"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话记录"
           }
         }
       }

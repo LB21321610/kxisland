@@ -38,6 +38,9 @@ final class ClaudeChatController: ObservableObject {
     static let shared = ClaudeChatController()
 
     @Published private(set) var selectedID: String?
+    /// Tool of the selected session: Codex sessions are read from Codex's
+    /// rollout file and cannot be sent to.
+    @Published private(set) var selectedTool: AgentTool = .claudeCode
     @Published private(set) var messages: [ClaudeChatMessage] = []
     @Published private(set) var desktop: ClaudeDesktopSession?
     @Published private(set) var lookedUp = false
@@ -55,12 +58,22 @@ final class ClaudeChatController: ObservableObject {
 
     func select(_ session: AgentSession) {
         selectedID = session.id
+        selectedTool = session.tool
         messages = []
         desktop = nil
         lookedUp = false
         if statuses[session.id] != .sending { statuses[session.id] = .idle }
-        refreshTrust()
         let id = session.id
+        if session.tool == .codex {
+            lookedUp = true
+            let knownPath = session.codexMetadata?.transcriptPath
+            Task.detached(priority: .userInitiated) {
+                let url = ClaudeTranscriptTail.codexTranscriptURL(sessionID: id, knownPath: knownPath)
+                await MainActor.run { self.watch(url, for: id) }
+            }
+            return
+        }
+        refreshTrust()
         let knownPath = session.claudeMetadata?.transcriptPath
         Task {
             let found = await ClaudeDesktopSessionIndex.shared.lookup(cliSessionID: id)
@@ -115,8 +128,9 @@ final class ClaudeChatController: ObservableObject {
     }
 
     private func load(_ url: URL, for id: String) {
+        let format: ClaudeTranscriptTail.Format = selectedTool == .codex ? .codex : .claude
         Task.detached(priority: .userInitiated) {
-            let tail = ClaudeTranscriptTail.read(url: url, limit: 6)
+            let tail = ClaudeTranscriptTail.read(url: url, format: format, limit: 6)
             await MainActor.run {
                 guard self.selectedID == id else { return }
                 if self.messages != tail { self.messages = tail }
@@ -215,7 +229,7 @@ struct ClaudeSessionChatView: View {
 
     private var title: String {
         if let desktopTitle = chat.desktop?.title, !desktopTitle.isEmpty { return desktopTitle }
-        return session.title
+        return AgentToolTag.title(session.title, tool: session.tool)
     }
 
     private var isRunning: Bool { session.phase == .running }
@@ -233,6 +247,7 @@ struct ClaudeSessionChatView: View {
             }
             .buttonStyle(.plain)
             .help(String(localized: "Back"))
+            AgentToolTag(tool: session.tool)
             Text(title)
                 .font(.headline)
                 .foregroundStyle(.white)
@@ -324,7 +339,7 @@ struct ClaudeSessionChatView: View {
             } else {
                 composer(desktop)
             }
-        } else if chat.lookedUp {
+        } else if chat.lookedUp, chat.selectedTool == .claudeCode {
             Text("Only Claude desktop app sessions can be sent to from here.")
                 .font(.caption)
                 .foregroundStyle(.gray)

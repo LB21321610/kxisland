@@ -49,6 +49,7 @@ private struct ClaudeCardHeader: View {
     let title: String
     let session: String
     let directory: String?
+    var tool: AgentTool? = nil
     var trailing: String? = nil
 
     var body: some View {
@@ -59,6 +60,9 @@ private struct ClaudeCardHeader: View {
                 .font(.headline)
                 .foregroundStyle(.white)
                 .lineLimit(1)
+            if let tool {
+                AgentToolTag(tool: tool)
+            }
             Spacer(minLength: 8)
             Text(subtitle)
                 .font(.caption)
@@ -98,6 +102,48 @@ private struct ClaudeCardButtonStyle: ButtonStyle {
     }
 }
 
+/// "Claude" / "Codex" in a small capsule, so sessions of both tools can share
+/// one list and the cards say which tool is asking.
+struct AgentToolTag: View {
+    let tool: AgentTool
+
+    var body: some View {
+        Text(verbatim: Self.name(tool))
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(Self.colour(tool))
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(Capsule().fill(Self.colour(tool).opacity(0.18)))
+            .fixedSize()
+            .accessibilityLabel(Text(verbatim: tool.displayName))
+    }
+
+    static func name(_ tool: AgentTool) -> String {
+        switch tool {
+        case .claudeCode: return "Claude"
+        default: return tool.displayName
+        }
+    }
+
+    /// The session title without the "Claude · " / "Codex · " prefix the
+    /// hooks give it, since the tag already says which tool it is.
+    static func title(_ title: String, tool: AgentTool) -> String {
+        for prefix in ["\(name(tool)) · ", "\(tool.displayName) · "] where title.hasPrefix(prefix) {
+            let rest = title.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+            return rest.isEmpty ? title : rest
+        }
+        return title
+    }
+
+    static func colour(_ tool: AgentTool) -> Color {
+        switch tool {
+        case .claudeCode: return ClaudeIslandStyle.accent
+        case .codex: return Color(red: 0.55, green: 0.78, blue: 1.0)
+        default: return .gray
+        }
+    }
+}
+
 private func sessionDirectory(_ session: AgentSession) -> String? {
     session.jumpTarget?.workingDirectory
 }
@@ -116,8 +162,9 @@ struct ClaudePermissionCard: View {
                 icon: "hand.raised.fill",
                 iconColor: ClaudeIslandStyle.attention,
                 title: ClaudeCoreText.localized(request.title),
-                session: session.title,
+                session: AgentToolTag.title(session.title, tool: session.tool),
                 directory: sessionDirectory(session),
+                tool: session.tool,
                 trailing: pendingCount > 1 ? String(localized: "\(pendingCount) waiting") : nil
             )
 
@@ -145,10 +192,20 @@ struct ClaudePermissionCard: View {
             Spacer(minLength: 0)
 
             HStack(spacing: 8) {
-                Button("Later") { popout.snoozeCurrentRequest() }
-                    .buttonStyle(.plain)
-                    .font(.callout)
-                    .foregroundStyle(.gray)
+                if session.tool == .codex {
+                    // Codex waits for the notch and shows no prompt of its own:
+                    // "Later" would leave it stuck, so hand the request back.
+                    Button("Answer in Codex") { ClaudeIslandModel.shared.handBackToCodex(sessionID: session.id) }
+                        .buttonStyle(.plain)
+                        .font(.callout)
+                        .foregroundStyle(.gray)
+                        .help(Text("Codex shows its own approval prompt instead"))
+                } else {
+                    Button("Later") { popout.snoozeCurrentRequest() }
+                        .buttonStyle(.plain)
+                        .font(.callout)
+                        .foregroundStyle(.gray)
+                }
                 Spacer()
                 if request.requiresTerminalApproval {
                     Text("Approve this one in the terminal")
@@ -190,8 +247,9 @@ struct ClaudeQuestionCard: View {
                 icon: "questionmark.bubble.fill",
                 iconColor: ClaudeIslandStyle.attention,
                 title: questions.count == 1 ? (questions[0].header.isEmpty ? String(localized: "Question") : questions[0].header) : String(localized: "\(questions.count) questions"),
-                session: session.title,
+                session: AgentToolTag.title(session.title, tool: session.tool),
                 directory: sessionDirectory(session),
+                tool: session.tool,
                 trailing: pendingCount > 1 ? String(localized: "\(pendingCount) waiting") : nil
             )
 
@@ -325,8 +383,9 @@ struct ClaudeCompletionCard: View {
                     icon: "checkmark.circle.fill",
                     iconColor: .green,
                     title: String(localized: "Done"),
-                    session: notice.title,
-                    directory: notice.workingDirectory
+                    session: AgentToolTag.title(notice.title, tool: notice.tool),
+                    directory: notice.workingDirectory,
+                    tool: notice.tool
                 )
                 Button {
                     popout.dismissCompletion()
@@ -375,7 +434,7 @@ struct ClaudeSessionList: View {
                 Image(systemName: "sparkle")
                     .font(.title2)
                     .foregroundStyle(ClaudeIslandStyle.accent)
-                Text(isBridgeReady ? "No Claude sessions" : "Not connected to Claude hooks")
+                Text(isBridgeReady ? "No Claude or Codex sessions" : "Not connected to the hooks bridge")
                     .font(.callout)
                     .foregroundStyle(.gray)
             }
@@ -433,7 +492,8 @@ private struct ClaudeSessionRow: View {
                 .frame(width: 7, height: 7)
             VStack(alignment: .leading, spacing: 1) {
                 HStack {
-                    Text(session.title)
+                    AgentToolTag(tool: session.tool)
+                    Text(AgentToolTag.title(session.title, tool: session.tool))
                         .font(.callout.weight(.semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)

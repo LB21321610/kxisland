@@ -33,9 +33,34 @@ enum ClaudeTranscriptTail {
             .first { fm.fileExists(atPath: $0.path) }
     }
 
+    /// Which tool wrote the transcript.
+    enum Format: Sendable {
+        /// Claude Code: ~/.claude/projects/<dir>/<session id>.jsonl
+        case claude
+        /// Codex: ~/.codex/sessions/YYYY/MM/DD/rollout-<time>-<thread id>.jsonl
+        case codex
+    }
+
+    /// A Codex rollout file: the hooks' path, else the newest
+    /// ~/.codex/sessions/**/rollout-*-<session id>.jsonl.
+    static func codexTranscriptURL(sessionID: String, knownPath: String?) -> URL? {
+        let fm = FileManager.default
+        if let knownPath, !knownPath.isEmpty, fm.fileExists(atPath: knownPath) {
+            return URL(fileURLWithPath: knownPath)
+        }
+        guard sessionID.range(of: "^[A-Za-z0-9-]{8,64}$", options: .regularExpression) != nil else { return nil }
+        let root = fm.homeDirectoryForCurrentUser.appendingPathComponent(".codex/sessions", isDirectory: true)
+        guard let enumerator = fm.enumerator(at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else { return nil }
+        for case let url as URL in enumerator
+        where url.lastPathComponent.hasPrefix("rollout-") && url.lastPathComponent.hasSuffix("-\(sessionID).jsonl") {
+            return url
+        }
+        return nil
+    }
+
     /// The last `limit` messages (a user prompt, or Claude's reply with the
     /// tools it used). Reads at most `maxBytes` from the end of the file.
-    static func read(url: URL, limit: Int = 6, maxBytes: Int = 8 << 20) -> [ClaudeChatMessage] {
+    static func read(url: URL, format: Format = .claude, limit: Int = 6, maxBytes: Int = 8 << 20) -> [ClaudeChatMessage] {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return [] }
         defer { try? handle.close() }
         guard let size = try? handle.seekToEnd() else { return [] }
@@ -48,7 +73,7 @@ enum ClaudeTranscriptTail {
             // Drop the first, probably partial, line unless we read from the start.
             var lines = data.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: true)
             if start > 0, !lines.isEmpty { lines.removeFirst() }
-            let messages = parse(lines)
+            let messages = format == .codex ? parseCodex(lines) : parse(lines)
             if messages.count > limit || start == 0 || chunk >= maxBytes {
                 return Array(messages.suffix(limit))
             }
@@ -95,6 +120,67 @@ enum ClaudeTranscriptTail {
             }
         }
         return messages
+    }
+
+    /// Codex rollout lines: `response_item` messages from the user and the
+    /// assistant; any `*_call` item counts as a tool. Developer messages and the
+    /// context Codex itself adds to the user's turn are skipped.
+    private static func parseCodex(_ lines: [Data.SubSequence]) -> [ClaudeChatMessage] {
+        var messages: [ClaudeChatMessage] = []
+        var index = 0
+        for line in lines {
+            index += 1
+            guard let object = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any],
+                  object["type"] as? String == "response_item",
+                  let payload = object["payload"] as? [String: Any],
+                  let type = payload["type"] as? String else { continue }
+            let id = payload["id"] as? String ?? "codex-\(index)"
+            if type.hasSuffix("_call") {
+                if let last = messages.last, last.role == .assistant {
+                    messages[messages.count - 1].toolCount += 1
+                } else {
+                    messages.append(ClaudeChatMessage(id: id, role: .assistant, text: "", toolCount: 1))
+                }
+                continue
+            }
+            guard type == "message", let role = payload["role"] as? String,
+                  role == "user" || role == "assistant" else { continue }
+            let parts = (payload["content"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }
+            if role == "user" {
+                let texts = parts.compactMap(codexUserText)
+                guard !texts.isEmpty else { continue }
+                messages.append(ClaudeChatMessage(id: id, role: .user, text: texts.joined(separator: "\n"), toolCount: 0))
+                continue
+            }
+            let text = parts.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            if let last = messages.last, last.role == .assistant {
+                var merged = last
+                merged.text = merged.text.isEmpty ? text : merged.text + "\n\n" + text
+                messages[messages.count - 1] = merged
+            } else {
+                messages.append(ClaudeChatMessage(id: id, role: .assistant, text: text, toolCount: 0))
+            }
+        }
+        return messages
+    }
+
+    /// What the user typed in one Codex input part; nil for the instructions
+    /// and context Codex adds (AGENTS.md, `<environment_context>` and other
+    /// `<tag>…</tag>` blocks). For the desktop app's "Files mentioned by the
+    /// user" wrapper, only the request after "## My request…" is kept.
+    private static func codexUserText(_ raw: String) -> String? {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !text.hasPrefix("# AGENTS.md instructions") else { return nil }
+        if text.hasPrefix("<"), text.hasSuffix(">") { return nil }
+        if text.hasPrefix("# Files mentioned by the user"),
+           let marker = text.range(of: "\n## My request") {
+            let rest = text[marker.upperBound...]
+            if let lineEnd = rest.firstIndex(of: "\n") {
+                text = String(rest[lineEnd...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
+        return text.isEmpty ? nil : text
     }
 
     /// A prompt the user typed; nil for tool results and for text Claude Code
