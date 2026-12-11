@@ -2633,6 +2633,22 @@
         }
       }
     },
+    "Alerts cover Claude and Codex, every window. While an alert is on, usage is read even when the usage bar is off or shows only one tool." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerts cover Claude and Codex, every window. While an alert is on, usage is read even when the usage bar is off or shows only one tool."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提醒覆盖 Claude 和 Codex 的所有时段。打开任一提醒后，即使额度条关着或只显示一个工具，也会读取两者的用量。"
+          }
+        }
+      }
+    },
     "All Applications" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12169,6 +12185,22 @@
         }
       }
     },
+    "Flash when %lld%% or less is left (no sound)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flash when %lld%% or less is left (no sound)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余 %lld%% 或更少时闪烁提醒（不出声）"
+          }
+        }
+      }
+    },
     "Fog" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20569,6 +20601,38 @@
         }
       }
     },
+    "Play a sound when usage runs out" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play a sound when usage runs out"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "额度用完时播放提示音"
+          }
+        }
+      }
+    },
+    "Play sound" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play sound"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试听"
+          }
+        }
+      }
+    },
     "Play/Pause" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20598,6 +20662,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播放器着色"
+          }
+        }
+      }
+    },
+    "Plays once when a window is used up, with the same flash or line. A rate-limited usage read does not count." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plays once when a window is used up, with the same flash or line. A rate-limited usage read does not count."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "某个时段额度用完时播放一次，同时闪一下或显示提示行。读取额度被限流不算用完。"
           }
         }
       }
@@ -26822,6 +26902,22 @@
         }
       }
     },
+    "The gauge for that window flashes and its label turns orange. When that gauge is not in the closed notch, a short line appears under the camera instead. Once per window." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The gauge for that window flashes and its label turns orange. When that gauge is not in the closed notch, a short line appears under the camera instead. Once per window."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该时段的额度表闪一下，标签变橙色。收起的刘海里没有这块额度表时，改为在摄像头下方短暂显示一行提示。每个时段只提醒一次。"
+          }
+        }
+      }
+    },
     "The iPhone is no longer nearby. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28162,6 +28258,22 @@
         }
       }
     },
+    "Usage alerts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usage alerts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用量提醒"
+          }
+        }
+      }
+    },
     "Usage bar" : {
       "localizations" : {
         "en" : {
@@ -28454,6 +28566,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用了 %lld 个工具"
+          }
+        }
+      }
+    },
+    "Used up" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已用完"
+          }
+        }
+      }
+    },
+    "Used up · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used up · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已用完 · %@"
           }
         }
       }

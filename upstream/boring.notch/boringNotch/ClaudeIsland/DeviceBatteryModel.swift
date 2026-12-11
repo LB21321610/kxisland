@@ -398,6 +398,7 @@ final class DeviceBatteryModel: ObservableObject {
     private var bannerBlocked: Bool {
         let coordinator = BoringViewCoordinator.shared
         return coordinator.sneakPeek.show || (coordinator.expandingView.show && coordinator.expandingView.type == .battery)
+            || ClaudeQuotaAlertModel.shared.current != nil // usage alert line (or flash) showing
     }
 
     private func pumpBanner() {

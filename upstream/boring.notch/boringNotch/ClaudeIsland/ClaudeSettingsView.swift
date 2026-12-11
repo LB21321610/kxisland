@@ -32,6 +32,8 @@ struct ClaudeSettingsView: View {
     @AppStorage(ClaudeQuotaSettings.showWhenIdleKey) private var quotaShowWhenIdle = true
     @AppStorage(ClaudeQuotaSettings.useClaudeCodeKey) private var quotaUseClaudeCode = ClaudeQuotaSettings.useClaudeCode
     @AppStorage(ClaudeChatSettings.sendEnabledKey) private var chatSendEnabled = false
+    @AppStorage(ClaudeQuotaAlertSettings.lowEnabledKey) private var lowUsageAlert = true
+    @AppStorage(ClaudeQuotaAlertSettings.exhaustedSoundKey) private var usedUpSound = true
     @State private var accessibilityTrusted = ClaudeDesktopComposer.isTrusted
     private let trustTicker = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
 
@@ -178,6 +180,26 @@ struct ClaudeSettingsView: View {
             }
 
             Section {
+                Toggle(isOn: $lowUsageAlert) {
+                    Text("Flash when \(Int(100 - ClaudeQuotaAlertSettings.lowThreshold))% or less is left (no sound)")
+                    Text("The gauge for that window flashes and its label turns orange. When that gauge is not in the closed notch, a short line appears under the camera instead. Once per window.")
+                }
+                Toggle(isOn: $usedUpSound) {
+                    Text("Play a sound when usage runs out")
+                    Text("Plays once when a window is used up, with the same flash or line. A rate-limited usage read does not count.")
+                }
+                Button("Play sound") {
+                    ClaudeQuotaAlertModel.shared.playSound()
+                }
+            } header: {
+                Text("Usage alerts")
+            } footer: {
+                Text("Alerts cover Claude and Codex, every window. While an alert is on, usage is read even when the usage bar is off or shows only one tool.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 LabeledContent("Hooks") {
                     Text(setup.isInstalled ? "Installed" : "Not installed")
                         .foregroundStyle(setup.isInstalled ? .green : .secondary)
@@ -266,7 +288,7 @@ struct ClaudeSettingsView: View {
                 }
                 LabeledContent("Current") {
                     TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text(closedProvider.showsCodex || tabProvider.showsCodex
+                        Text(closedProvider.showsCodex || tabProvider.showsCodex || lowUsageAlert || usedUpSound
                              ? Self.codexSummary(quota.codexSnapshot, source: quota.codexSource, failure: useCodexAccount ? quota.codexAccountFailure : nil, now: context.date)
                              : String(localized: "Not read: choose Codex or Both above to show it"))
                             .foregroundStyle(.secondary)

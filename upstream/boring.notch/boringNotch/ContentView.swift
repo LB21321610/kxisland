@@ -26,6 +26,7 @@ struct ContentView: View {
     @ObservedObject var claudeModel = ClaudeIslandModel.shared
     @ObservedObject var quotaModel = ClaudeQuotaModel.shared
     @ObservedObject var deviceModel = DeviceBatteryModel.shared // kxisland
+    @ObservedObject var quotaAlerts = ClaudeQuotaAlertModel.shared // kxisland
     @State private var hoverTask: Task<Void, Never>?
     @State private var isHovering: Bool = false
     @State private var anyDropDebounceTask: Task<Void, Never>?
@@ -128,6 +129,35 @@ struct ContentView: View {
             && !coordinator.sneakPeek.show && !coordinator.helloAnimationRunning
     }
 
+    /// kxisland: the music live activity is the first row (same test as its branch).
+    private var showsMusicActivity: Bool {
+        (!coordinator.expandingView.show || coordinator.expandingView.type == .music) && vm.notchState == .closed
+            && (musicManager.isPlaying || !musicManager.isPlayerIdle) && coordinator.musicLiveActivityEnabled
+            && !vm.hideOnClosed
+    }
+
+    /// kxisland: a gauge for this window is on screen in the first row, so the
+    /// usage alert flashes it instead of adding the line under the camera.
+    private func showsGauge(for alert: ClaudeQuotaAlert) -> Bool {
+        guard vm.notchState == .closed, !vm.hideOnClosed, quotaModel.isGaugeVisible else { return false }
+        let readings = quotaModel.readings
+        guard [readings.left, readings.right].contains(where: { $0.map(alert.matches) ?? false }) else { return false }
+        if coordinator.expandingView.type == .battery && coordinator.expandingView.show
+            && Defaults[.showPowerStatusNotifications] { return false }
+        if coordinator.sneakPeek.show && Defaults[.inlineHUD] && coordinator.sneakPeek.type != .music
+            && coordinator.sneakPeek.type != .battery { return false }
+        return showsClaudeActivity(attention: true) || showsMusicActivity
+            || showsClaudeActivity(attention: false) || showsIdleQuota
+    }
+
+    /// kxisland: usage alert line under the camera (that window's gauge is not on screen).
+    private var showsQuotaAlertBanner: Bool {
+        guard let alert = quotaAlerts.current else { return false }
+        return vm.notchState == .closed && !vm.hideOnClosed && deviceModel.banner == nil
+            && !coordinator.sneakPeek.show && !coordinator.helloAnimationRunning
+            && !showsGauge(for: alert)
+    }
+
     var body: some View {
         // Calculate scale based on gesture progress only
         let gestureScale: CGFloat = {
@@ -177,6 +207,7 @@ struct ContentView: View {
                             .animation(animationSpring, value: quotaModel.isGaugeVisible)
                             .animation(animationSpring, value: quotaModel.showWhenIdle)
                             .animation(DeviceBannerMotion.resize, value: deviceModel.banner?.id) // kxisland: grow / shrink with the device row
+                            .animation(DeviceBannerMotion.resize, value: quotaAlerts.current?.id) // kxisland: and with the usage alert row
                     }
                     .contentShape(Rectangle())
                     .onHover { hovering in
@@ -402,9 +433,15 @@ struct ContentView: View {
                           DeviceClosedBanner(banner: banner)
                               .transition(DeviceBannerMotion.transition)
                       }
+
+                      // kxisland: usage alert, same row, when its gauge is not on screen.
+                      if showsQuotaAlertBanner, let alert = quotaAlerts.current {
+                          ClaudeQuotaAlertBanner(alert: alert)
+                              .transition(DeviceBannerMotion.transition)
+                      }
                   }
               }
-              .conditionalModifier(showsDeviceBanner || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard) || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed))) { view in
+              .conditionalModifier(showsDeviceBanner || showsQuotaAlertBanner || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard) || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed))) { view in
                   view
                       .fixedSize()
               }

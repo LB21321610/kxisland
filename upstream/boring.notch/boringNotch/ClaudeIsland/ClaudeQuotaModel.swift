@@ -324,20 +324,22 @@ final class ClaudeQuotaModel: ObservableObject {
     /// The Usage tab is on screen: it needs the quota even when the
     /// closed-notch gauges are turned off.
     private var isUsageTabVisible = false
+    /// A usage alert is on (ClaudeQuotaAlert): both tools are read, whatever is shown.
+    private var alertsEnabled = ClaudeQuotaAlertSettings.isAnyEnabled
 
-    /// Usage is read on a timer when the closed-notch gauges are on or the
-    /// Usage tab is shown. `isEnabled` alone only decides what the closed
-    /// notch shows.
-    private var isReading: Bool { isEnabled || isUsageTabVisible }
+    /// Usage is read on a timer when the closed-notch gauges are on, the
+    /// Usage tab is shown or a usage alert is on. `isEnabled` alone only
+    /// decides what the closed notch shows.
+    private var isReading: Bool { isEnabled || isUsageTabVisible || alertsEnabled }
 
     /// Something on screen (or in the closed notch) shows Claude's usage.
     private var needsClaude: Bool {
-        (isEnabled && closedProvider.showsClaude) || (isUsageTabVisible && tabProvider.showsClaude)
+        (isEnabled && closedProvider.showsClaude) || (isUsageTabVisible && tabProvider.showsClaude) || alertsEnabled
     }
 
     /// Same for Codex.
     private var needsCodex: Bool {
-        (isEnabled && closedProvider.showsCodex) || (isUsageTabVisible && tabProvider.showsCodex)
+        (isEnabled && closedProvider.showsCodex) || (isUsageTabVisible && tabProvider.showsCodex) || alertsEnabled
     }
 
     private init() {}
@@ -347,6 +349,7 @@ final class ClaudeQuotaModel: ObservableObject {
     func start() {
         guard !isStarted else { return }
         isStarted = true
+        ClaudeQuotaAlertModel.shared.start()
 
         observers.append(NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: nil, queue: .main
@@ -446,6 +449,19 @@ final class ClaudeQuotaModel: ObservableObject {
                 accountStatus = .rateLimited
             }
             load(userInitiated: false)
+        }
+
+        let alertsEnabled = ClaudeQuotaAlertSettings.isAnyEnabled
+        if alertsEnabled != self.alertsEnabled {
+            let wasReading = isReading
+            let needed = (needsClaude, needsCodex)
+            self.alertsEnabled = alertsEnabled
+            if isReading != wasReading {
+                restartTimer()
+            } else {
+                if needsClaude && !needed.0 { load(userInitiated: false) }
+                if needsCodex && !needed.1 { loadCodex(userInitiated: false) }
+            }
         }
 
         if enabled != isEnabled || refresh != refreshSeconds {
@@ -797,6 +813,7 @@ final class ClaudeQuotaModel: ObservableObject {
         let changed = newest?.1 != snapshot
         if changed { snapshot = newest?.1 }
         if newest?.0 != snapshotSource { snapshotSource = newest?.0 }
+        evaluateAlerts()
         ClaudeIslandModel.logger.info("quota: read source=\(newest?.0 ?? "none", privacy: .public) 5h=\(newest?.1.fiveHour?.usedPercentage ?? -1, privacy: .public) 7d=\(newest?.1.sevenDay?.usedPercentage ?? -1, privacy: .public) changed=\(changed, privacy: .public)")
     }
 
@@ -851,12 +868,30 @@ final class ClaudeQuotaModel: ObservableObject {
         let newest = candidates.max { ($0.1.cachedAt ?? .distantPast) < ($1.1.cachedAt ?? .distantPast) }
         if newest?.1 != codexSnapshot { codexSnapshot = newest?.1 }
         if newest?.0 != codexSource { codexSource = newest?.0 }
+        evaluateAlerts()
         ClaudeIslandModel.logger.info("quota: codex source=\(newest?.0 ?? "none", privacy: .public) \(newest.map { Self.describe($0.1) } ?? "", privacy: .public)")
     }
 
     nonisolated static func describe(_ snapshot: CodexQuotaSnapshot) -> String {
         let windows = snapshot.windows.map { "\($0.windowMinutes)m=\(Int($0.usedPercentage.rounded()))" }
         return "plan=\(snapshot.planType ?? "?") \(windows.joined(separator: " "))"
+    }
+
+    // MARK: - Alerts
+
+    /// Every window that was read, Claude and Codex, for the usage alerts.
+    private func evaluateAlerts() {
+        var windows: [ClaudeQuotaReading] = []
+        if let snapshot {
+            if let five = snapshot.fiveHour {
+                windows.append(ClaudeQuotaReading(kind: .fiveHour, usedPercentage: five.usedPercentage, resetsAt: five.resetsAt, cachedAt: snapshot.cachedAt))
+            }
+            if let seven = snapshot.sevenDay {
+                windows.append(ClaudeQuotaReading(kind: .sevenDay, usedPercentage: seven.usedPercentage, resetsAt: seven.resetsAt, cachedAt: snapshot.cachedAt))
+            }
+        }
+        windows += codexWindowReadings
+        ClaudeQuotaAlertModel.shared.evaluate(windows)
     }
 
     // MARK: - Derived state

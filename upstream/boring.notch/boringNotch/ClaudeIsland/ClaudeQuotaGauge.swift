@@ -135,6 +135,7 @@ struct ClaudeQuotaGauge: View {
     let showsRemaining: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var alerts = ClaudeQuotaAlertModel.shared
 
     @State private var heat: Double
     /// Palette crossfade: two slots and a 0 (slot A) ... 1 (slot B) mix.
@@ -143,6 +144,9 @@ struct ClaudeQuotaGauge: View {
     @State private var paletteMix: Double = 0
     /// Bumped on every tier increase; each value plays one sweep.
     @State private var sweepID = 0
+    /// Bumped when this window's usage alert shows; each value plays one flash.
+    @State private var alertFlash = 0
+    @State private var alertTint = ClaudeQuotaAlertStyle.low
 
     init(reading: ClaudeQuotaReading, cachedAt: Date?, palette: ClaudeQuotaPaletteChoice, showsRemaining: Bool = false) {
         self.reading = reading
@@ -170,6 +174,7 @@ struct ClaudeQuotaGauge: View {
                     paletteA: ClaudeQuotaPalette.of(paletteA),
                     paletteB: ClaudeQuotaPalette.of(paletteB),
                     label: reading.label,
+                    labelTint: isLowAlerting(pastReset: pastReset) ? ClaudeQuotaAlertStyle.low : nil,
                     providerGlyph: reading.showsProvider ? Self.glyph(for: reading.provider) : nil,
                     valueText: pastReset ? nil : valueText(now: now),
                     percentValue: shownPercentage,
@@ -190,6 +195,9 @@ struct ClaudeQuotaGauge: View {
             .accessibilityLabel(accessibilityText(now: now, pastReset: pastReset))
         }
         .frame(width: ClaudeQuotaGaugeMetrics.width)
+        .modifier(ClaudeQuotaAlertFlash(trigger: alertFlash, tint: alertTint))
+        .onAppear { flashIfAlerting() }
+        .onChange(of: alerts.current?.id) { _, _ in flashIfAlerting() }
         .onChange(of: tier) { oldTier, newTier in
             withAnimation(reduceMotion ? .linear(duration: 0.2) : .easeInOut(duration: 0.6)) {
                 heat = newTier.heat
@@ -208,6 +216,20 @@ struct ClaudeQuotaGauge: View {
                 withAnimation(animation) { paletteMix = 0 }
             }
         }
+    }
+
+    /// 20% or less left and the low alert is on: the window label stays tinted.
+    private func isLowAlerting(pastReset: Bool) -> Bool {
+        alerts.isLowEnabled && !pastReset
+            && reading.usedPercentage >= ClaudeQuotaAlertSettings.lowThreshold
+    }
+
+    /// This window's alert is showing: flash once (no flash with reduce motion).
+    private func flashIfAlerting() {
+        guard let alert = alerts.current, alert.matches(reading), !reduceMotion else { return }
+        alertTint = alert.isUsedUp ? ClaudeQuotaAlertStyle.usedUp : ClaudeQuotaAlertStyle.low
+        alertFlash += 1
+        sweepID += 1
     }
 
     /// Breathing glow strength: nil when not critical; fixed 0.5 with reduce motion;
@@ -278,6 +300,8 @@ private struct ClaudeQuotaGaugeFace: View, Animatable {
     let paletteA: ClaudeQuotaPalette
     let paletteB: ClaudeQuotaPalette
     let label: String
+    /// Low-usage alert colour for the window label, or nil.
+    let labelTint: Color?
     /// Provider glyph (SF Symbol) before the label, or nil.
     let providerGlyph: String?
     /// Number shown; nil means "—" (reset time passed).
@@ -338,7 +362,7 @@ private struct ClaudeQuotaGaugeFace: View, Animatable {
                     Text(label)
                         .font(.system(size: 8, weight: .bold))
                         .tracking(providerGlyph == nil ? 0.8 : 0.3)
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(labelTint ?? .white.opacity(0.5))
                 }
                 .fixedSize()
                 Spacer(minLength: 0)

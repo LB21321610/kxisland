@@ -171,6 +171,10 @@ enum ClaudeIslandDebugControl {
             ClaudeIslandModel.logger.notice("debug quota:codex closed=\(quota.closedProvider.rawValue, privacy: .public) tab=\(quota.tabProvider.rawValue, privacy: .public) source=\(quota.codexSource ?? "none", privacy: .public) \(quota.codexSnapshot.map { ClaudeQuotaModel.describe($0) } ?? "nil", privacy: .public) failure=\(String(describing: quota.codexAccountFailure), privacy: .public) left=\(text(readings.left), privacy: .public) right=\(text(readings.right), privacy: .public)")
             return
         }
+        if command.hasPrefix("quota:alert") {
+            handleQuotaAlert(command)
+            return
+        }
         if command.hasPrefix("quota:set:") {
             setQuotaPreference(String(command.dropFirst("quota:set:".count)))
             return
@@ -334,6 +338,45 @@ enum ClaudeIslandDebugControl {
         ClaudeIslandModel.logger.notice("shelfstate after=\(argument, privacy: .public) boringShelf=\(Defaults[.boringShelf], privacy: .public) openShelfByDefault=\(Defaults[.openShelfByDefault], privacy: .public) openLastTab=\(BoringViewCoordinator.shared.openLastTabByDefault, privacy: .public) items=\(shelf.items.count, privacy: .public) view=\(String(describing: BoringViewCoordinator.shared.currentView), privacy: .public) notch=\(String(describing: vm?.notchState), privacy: .public)")
     }
 
+    /// Usage alerts: `quota:alertstate` (log settings, marks, queue),
+    /// `quota:alertclear` (forget the marks), `quota:alertsound` (play the sound),
+    /// `quota:alertshow:<low|exhausted>:<claude|codex>:<minutes>` (show without marks),
+    /// `quota:alerteval:<claude|codex>:<minutes>:<used>[:<reset in minutes>]`
+    /// (run the real check on one fake fresh window; reset defaults to 120).
+    private static func handleQuotaAlert(_ command: String) {
+        let alerts = ClaudeQuotaAlertModel.shared
+        let parts = command.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        func reading(_ provider: String, _ minutes: String, used: Double, resetIn: Double) -> ClaudeQuotaReading? {
+            guard let minutes = Int(minutes) else { return nil }
+            return ClaudeQuotaReading(
+                kind: .init(windowMinutes: minutes),
+                usedPercentage: used,
+                resetsAt: Date().addingTimeInterval(resetIn * 60),
+                provider: provider == "codex" ? .codex : .claude,
+                cachedAt: Date()
+            )
+        }
+        switch parts.count > 1 ? parts[1] : "" {
+        case "alertclear":
+            alerts.debugClearMarks()
+        case "alertsound":
+            alerts.playSound()
+        case "alertshow" where parts.count >= 5:
+            let level: ClaudeQuotaAlert.Level = parts[2] == "exhausted" ? .exhausted : .low
+            if let reading = reading(parts[3], parts[4], used: level == .exhausted ? 100 : 82, resetIn: 133) {
+                alerts.debugShow(level, reading: reading)
+            }
+        case "alerteval" where parts.count >= 5:
+            let resetIn = parts.count >= 6 ? Double(parts[5]) ?? 120 : 120
+            if let used = Double(parts[4]), let reading = reading(parts[2], parts[3], used: used, resetIn: resetIn) {
+                alerts.evaluate([reading])
+            }
+        default:
+            break
+        }
+        ClaudeIslandModel.logger.notice("debug \(command, privacy: .public) alertstate \(alerts.debugState, privacy: .public)")
+    }
+
     /// `quota:set:<key>=<value>` writes one usage-bar setting in-process, the same
     /// way the Settings window does. Value "true"/"false", a number, or a string;
     /// no value removes the key.
@@ -345,6 +388,7 @@ enum ClaudeIslandDebugControl {
                        ClaudeQuotaSettings.legacyAutoRenewKey,
                        ClaudeQuotaSettings.closedProviderKey, ClaudeQuotaSettings.tabProviderKey,
                        ClaudeQuotaSettings.useCodexAccountKey,
+                       ClaudeQuotaAlertSettings.lowEnabledKey, ClaudeQuotaAlertSettings.exhaustedSoundKey,
                        ClaudeCodeUsageProbe.debugClaudePathKey, ClaudeQuotaSettings.debugTokenExpiredKey,
                        ClaudeQuotaSettings.debugRateLimitedKey, ClaudeQuotaSettings.debugSecurityToolFailsKey]
         let parts = assignment.split(separator: "=", maxSplits: 1).map(String.init)
