@@ -176,11 +176,8 @@ final class WeatherModel: ObservableObject {
     private func initialLocationStatus() -> WeatherLocationStatus {
         let provider = WeatherLocationProvider.shared
         if !provider.servicesEnabled { return .servicesOff }
-        switch provider.authorization {
-        case .authorizedAlways: return .locating
-        case .notDetermined: return .needsPermission
-        default: return .denied
-        }
+        if provider.authorization == .notDetermined { return .needsPermission }
+        return provider.isAuthorized ? .locating : .denied
     }
 
     /// Permission changed (the system dialog was answered, or System Settings).

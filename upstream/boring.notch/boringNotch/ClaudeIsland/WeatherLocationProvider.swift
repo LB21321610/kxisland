@@ -43,7 +43,13 @@ final class WeatherLocationProvider: NSObject, ObservableObject {
         Task { await refreshServicesEnabled() }
     }
 
-    var isAuthorized: Bool { authorization == .authorizedAlways }
+    /// macOS answers the "when in use" request with either status depending
+    /// on the version, so both count as allowed.
+    nonisolated static func allows(_ status: CLAuthorizationStatus) -> Bool {
+        status == .authorizedAlways || status == .authorizedWhenInUse
+    }
+
+    var isAuthorized: Bool { Self.allows(authorization) }
 
     /// Shows the system dialog when the user has not been asked yet.
     /// Called only when the Settings toggle is turned on.
@@ -63,11 +69,9 @@ final class WeatherLocationProvider: NSObject, ObservableObject {
     func locate() async -> Result<CLLocation, Failure> {
         await refreshServicesEnabled()
         guard servicesEnabled else { return .failure(.servicesOff) }
-        switch manager.authorizationStatus {
-        case .authorizedAlways: break
-        case .notDetermined: return .failure(.notDetermined)
-        default: return .failure(.denied)
-        }
+        let status = manager.authorizationStatus
+        if status == .notDetermined { return .failure(.notDetermined) }
+        guard Self.allows(status) else { return .failure(.denied) }
         // One request at a time: a newer one replaces an older one.
         finish(.failure(.failed("superseded")))
         return await withCheckedContinuation { continuation in

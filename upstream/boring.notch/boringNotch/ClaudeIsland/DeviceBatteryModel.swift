@@ -12,7 +12,9 @@
 //    the case level), and when the refresh button on the Devices page is
 //    clicked. Disconnected devices keep their last reading.
 //  - Low battery: one closed-notch banner when a device drops to the
-//    threshold or below; re-armed at threshold + 5 or when charging.
+//    threshold or below; re-armed at threshold + 5 or when charging. It counts
+//    as given only once the banner has shown: a banner dropped (notch open or
+//    hidden, waited too long) is tried again at the next reading.
 //  - The closed-notch banner sits on the row under the camera (the first row
 //    with the Claude gauges is never replaced). It waits while a HUD or the
 //    Mac's charging notice is showing; at most 2 wait, older than 10 s are dropped.
@@ -280,18 +282,24 @@ final class DeviceBatteryModel: ObservableObject {
         if let index = queue.firstIndex(where: { $0.deviceID == id && $0.reason == .connected }) { queue[index].reading = merged }
 
         let threshold = DeviceBatterySettings.lowThreshold
+        var lowBanner: DeviceBanner?
         if let lowest = merged.lowestLevel {
             if device.lowNotified == true {
                 if lowest >= threshold + DeviceBatterySettings.rearmMargin || merged.charging == true {
                     device.lowNotified = false
                 }
             } else if lowest <= threshold, merged.charging != true {
-                device.lowNotified = true
-                enqueue(.init(deviceID: id, name: device.name, kind: device.kind, reading: merged, reason: .low, createdAt: now))
+                // lowNotified is set in pumpBanner once the banner shows.
+                lowBanner = .init(deviceID: id, name: device.name, kind: device.kind, reading: merged, reason: .low, createdAt: now)
+            } else {
+                queue.removeAll { $0.deviceID == id && $0.reason == .low } // no longer low
             }
         }
         devices[index] = device
         save()
+        // After the device is stored: the banner may show at once, and showing
+        // it sets lowNotified on the stored device.
+        if let lowBanner { enqueue(lowBanner) }
     }
 
     // MARK: - Matched list
@@ -419,6 +427,7 @@ final class DeviceBatteryModel: ObservableObject {
         }
         let next = queue.removeFirst()
         banner = next
+        if next.reason == .low { markLowNotified(next.deviceID) }
         Self.logger.notice("devices: banner \(next.reason == .low ? "low" : "connected", privacy: .public) \(next.name, privacy: .public)")
         bannerHideTask?.cancel()
         bannerHideTask = Task { [weak self] in
@@ -428,6 +437,13 @@ final class DeviceBatteryModel: ObservableObject {
             try? await Task.sleep(for: .milliseconds(400))
             self.pumpBanner()
         }
+    }
+
+    /// The low banner has shown: no other one until the device is re-armed.
+    private func markLowNotified(_ id: String) {
+        guard let index = devices.firstIndex(where: { $0.id == id }), devices[index].lowNotified != true else { return }
+        devices[index].lowNotified = true
+        save()
     }
 
     // MARK: - Persistence

@@ -395,9 +395,15 @@ enum CodexHookTrustCheck {
         case failed(String)
     }
 
+    /// `hooks/list` parameters. Encoded with JSONSerialization so a home path
+    /// with `"` or `\` still makes valid JSON.
+    static func listParams(home: String) -> String? {
+        guard let data = try? JSONSerialization.data(withJSONObject: ["cwds": [home]], options: [.withoutEscapingSlashes]) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
     private static func listHooks() async -> [[String: Any]]? {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let params = #"{"cwds":["\#(home)"]}"#
+        guard let params = listParams(home: FileManager.default.homeDirectoryForCurrentUser.path) else { return nil }
         guard case let .success(line) = await CodexQuotaProbe.call(method: "hooks/list", paramsJSON: params),
               let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
               let result = object["result"] as? [String: Any],

@@ -23623,18 +23623,18 @@
         }
       }
     },
-    "Sending from the notch is experimental and off (Settings > Claude Code)." : {
+    "Sending from the notch is experimental and off (Settings > AI > Experimental)." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sending from the notch is experimental and off (Settings > Claude Code)."
+            "value" : "Sending from the notch is experimental and off (Settings > AI > Experimental)."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从刘海发送是实验功能，现在关着（设置 > Claude Code）。"
+            "value" : "从刘海发送是实验功能，现在关着（设置 > AI > 实验功能）。"
           }
         }
       }

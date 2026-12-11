@@ -82,11 +82,16 @@ final class ClaudeHookSetup: ObservableObject {
         guard fileManager.fileExists(atPath: settingsURL.path) else { return nil }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyyMMdd-HHmmss"
-        let backupURL = settingsURL.deletingLastPathComponent()
-            .appendingPathComponent("settings.json.kxisland-backup-\(formatter.string(from: Date()))")
-        if fileManager.fileExists(atPath: backupURL.path) {
-            try fileManager.removeItem(at: backupURL)
+        formatter.dateFormat = "yyyyMMdd-HHmmss-SSS"
+        let directory = settingsURL.deletingLastPathComponent()
+        let base = "settings.json.kxisland-backup-\(formatter.string(from: Date()))"
+        // Never replace an existing backup: it may be the only copy of the
+        // user's original settings (two changes within the same moment).
+        var backupURL = directory.appendingPathComponent(base)
+        var counter = 2
+        while fileManager.fileExists(atPath: backupURL.path) {
+            backupURL = directory.appendingPathComponent("\(base)-\(counter)")
+            counter += 1
         }
         try fileManager.copyItem(at: settingsURL, to: backupURL)
         return backupURL

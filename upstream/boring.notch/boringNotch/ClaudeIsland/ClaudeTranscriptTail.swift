@@ -76,7 +76,11 @@ enum ClaudeTranscriptTail {
             // Drop the first, probably partial, line unless we read from the start.
             var lines = data.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: true)
             if start > 0, !lines.isEmpty { lines.removeFirst() }
-            let messages = format == .codex ? parseCodex(lines) : parse(lines)
+            // A line's byte offset in the file gives a message without its own
+            // id the same id on every read, wherever the read started.
+            let dataStart = data.startIndex
+            let offset: (Data.SubSequence) -> UInt64 = { start + UInt64($0.startIndex - dataStart) }
+            let messages = format == .codex ? parseCodex(lines, offset: offset) : parse(lines, offset: offset)
             if messages.count > limit || start == 0 || chunk >= maxBytes {
                 return Array(messages.suffix(limit))
             }
@@ -84,14 +88,14 @@ enum ClaudeTranscriptTail {
         }
     }
 
-    private static func parse(_ lines: [Data.SubSequence]) -> [ClaudeChatMessage] {
+    private static func parse(_ lines: [Data.SubSequence], offset: (Data.SubSequence) -> UInt64) -> [ClaudeChatMessage] {
         var messages: [ClaudeChatMessage] = []
         for line in lines {
             guard let object = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any],
                   let type = object["type"] as? String, type == "user" || type == "assistant",
                   object["isSidechain"] as? Bool != true, object["isMeta"] as? Bool != true,
                   let message = object["message"] as? [String: Any] else { continue }
-            let id = object["uuid"] as? String ?? UUID().uuidString
+            let id = object["uuid"] as? String ?? "claude-\(offset(line))"
             let content = message["content"]
             if type == "user" {
                 guard let text = userText(content) else { continue }
@@ -128,16 +132,14 @@ enum ClaudeTranscriptTail {
     /// Codex rollout lines: `response_item` messages from the user and the
     /// assistant; any `*_call` item counts as a tool. Developer messages and the
     /// context Codex itself adds to the user's turn are skipped.
-    private static func parseCodex(_ lines: [Data.SubSequence]) -> [ClaudeChatMessage] {
+    private static func parseCodex(_ lines: [Data.SubSequence], offset: (Data.SubSequence) -> UInt64) -> [ClaudeChatMessage] {
         var messages: [ClaudeChatMessage] = []
-        var index = 0
         for line in lines {
-            index += 1
             guard let object = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any],
                   object["type"] as? String == "response_item",
                   let payload = object["payload"] as? [String: Any],
                   let type = payload["type"] as? String else { continue }
-            let id = payload["id"] as? String ?? "codex-\(index)"
+            let id = payload["id"] as? String ?? "codex-\(offset(line))"
             if type.hasSuffix("_call") {
                 if let last = messages.last, last.role == .assistant {
                     messages[messages.count - 1].toolCount += 1

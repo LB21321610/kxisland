@@ -32,7 +32,7 @@ REPO=$(git remote get-url origin | sed -E 's#(git@github.com:|https://github.com
 BASE_VERSION=$(grep -m1 'MARKETING_VERSION = ' "$PBX" | sed 's/.*= *//; s/;.*//')
 BASE_BUILD=$(grep -m1 'CURRENT_PROJECT_VERSION = ' "$PBX" | sed 's/.*= *//; s/;.*//')
 LAST_N=$(git ls-remote --tags origin "v$BASE_VERSION-kx.*" | sed -E "s#.*refs/tags/v$BASE_VERSION-kx\.##; s#\^\{\}##" \
-  | grep -E '^[0-9]+$' | sort -n | tail -1)
+  | { grep -E '^[0-9]+$' || true; } | sort -n | tail -1)
 N=$(( ${LAST_N:-0} + 1 ))
 TAG="v$BASE_VERSION-kx.$N"; SHORT="$BASE_VERSION-kx.$N"; BUILD="$BASE_BUILD.$N"
 echo "release: $TAG (CFBundleVersion $BUILD) from ${HEAD_SHA:0:8} to $REPO"

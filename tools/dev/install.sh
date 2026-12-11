@@ -4,7 +4,7 @@
 # usage: install.sh               build, package, install
 #        SKIP_BUILD=1 install.sh  reuse the last Release build
 # After installing, the Keychain grant for the usage bar must be given again
-# (ad-hoc signature changes every build): Settings > Claude Code > Usage bar >
+# (ad-hoc signature changes every build): Settings > AI > Usage bar >
 # Refresh now > Always Allow.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -70,4 +70,4 @@ echo "spotlight: $spotlight"
 case "$DMG" in *-dirty.dmg)
   echo "note: built from uncommitted changes; after committing run SKIP_BUILD=1 tools/dev/package.sh for a clean-named DMG";;
 esac
-echo "next: Settings > Claude Code > Usage bar > Refresh now > Always Allow (Keychain grant for the new signature)"
+echo "next: Settings > AI > Usage bar > Refresh now > Always Allow (Keychain grant for the new signature)"

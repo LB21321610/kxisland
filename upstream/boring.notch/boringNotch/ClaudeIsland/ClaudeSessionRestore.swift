@@ -101,7 +101,7 @@ enum ClaudeSessionRestore {
         merged.origin = existing.origin ?? discovered.origin
         merged.attachmentState = mergeAttachmentState(existing.attachmentState, discovered.attachmentState)
         merged.jumpTarget = existing.jumpTarget ?? discovered.jumpTarget
-        merged.claudeMetadata = mergeClaudeMetadata(existing.claudeMetadata, discovered.claudeMetadata)
+        merged.claudeMetadata = mergeClaudeMetadata(existing.claudeMetadata, discovered.claudeMetadata, existingIsLive: existingIsLive)
         return merged
     }
 
@@ -121,13 +121,35 @@ enum ClaudeSessionRestore {
 
     private static func mergeClaudeMetadata(
         _ existing: ClaudeSessionMetadata?,
-        _ discovered: ClaudeSessionMetadata?
+        _ discovered: ClaudeSessionMetadata?,
+        existingIsLive: Bool
     ) -> ClaudeSessionMetadata? {
         guard let existing else {
             return discovered?.isEmpty == true ? nil : discovered
         }
         guard let discovered else {
             return existing.isEmpty ? nil : existing
+        }
+
+        // Live hook data is newer than the transcript read at launch: disk
+        // values only fill in what the live session does not have yet.
+        if existingIsLive {
+            let merged = ClaudeSessionMetadata(
+                transcriptPath: existing.transcriptPath ?? discovered.transcriptPath,
+                initialUserPrompt: existing.initialUserPrompt ?? discovered.initialUserPrompt ?? discovered.lastUserPrompt,
+                lastUserPrompt: existing.lastUserPrompt ?? discovered.lastUserPrompt,
+                lastAssistantMessage: existing.lastAssistantMessage ?? discovered.lastAssistantMessage,
+                currentTool: existing.currentTool ?? discovered.currentTool,
+                currentToolInputPreview: existing.currentToolInputPreview ?? discovered.currentToolInputPreview,
+                model: existing.model ?? discovered.model,
+                startupSource: existing.startupSource ?? discovered.startupSource,
+                permissionMode: existing.permissionMode ?? discovered.permissionMode,
+                agentID: existing.agentID ?? discovered.agentID,
+                agentType: existing.agentType ?? discovered.agentType,
+                worktreeBranch: existing.worktreeBranch ?? discovered.worktreeBranch,
+                activeSubagents: existing.activeSubagents.isEmpty ? discovered.activeSubagents : existing.activeSubagents
+            )
+            return merged.isEmpty ? nil : merged
         }
 
         let merged = ClaudeSessionMetadata(

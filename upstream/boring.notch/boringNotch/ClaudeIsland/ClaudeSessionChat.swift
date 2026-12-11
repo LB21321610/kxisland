@@ -57,6 +57,10 @@ final class ClaudeChatController: ObservableObject {
     func status(for id: String) -> ClaudeChatStatus { statuses[id] ?? .idle }
 
     func select(_ session: AgentSession) {
+        // Drop the previous session's watcher first: until the new transcript is
+        // found, a write to the old one (or reloadSoon from the view) would load
+        // the old file under the new id and show its messages here.
+        stopWatching()
         selectedID = session.id
         selectedTool = session.tool
         messages = []
@@ -321,7 +325,7 @@ struct ClaudeSessionChatView: View {
     private var footer: some View {
         if !sendEnabled {
             if chat.desktop != nil {
-                Text("Sending from the notch is experimental and off (Settings > Claude Code).")
+                Text("Sending from the notch is experimental and off (Settings > AI > Experimental).")
                     .font(.caption)
                     .foregroundStyle(.gray)
             }

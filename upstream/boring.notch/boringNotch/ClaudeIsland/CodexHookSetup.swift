@@ -87,14 +87,26 @@ final class CodexHookSetup: ObservableObject {
             }
             guard let self, !Task.isCancelled else { return }
             self.untrustedCount = result?.untrusted
-            if afterInstall, result?.untrusted == 0 {
+            // managed == 0: Codex does not list the hooks at all (its hooks
+            // feature is off, or they were removed meanwhile), so they are not
+            // "trusted"; keep the plain "installed" message.
+            if afterInstall, let result, result.managed > 0, result.untrusted == 0 {
                 self.lastMessage = String(localized: "Codex hooks installed and trusted in Codex. New Codex sessions use them. Changed files were backed up next to them.")
             }
             ClaudeIslandModel.logger.notice("Codex hooks trust managed=\(result?.managed ?? -1, privacy: .public) untrusted=\(result?.untrusted ?? -1, privacy: .public)")
         }
     }
 
+    /// Stops a trust check still running from an earlier install or refresh,
+    /// so its result cannot overwrite what this action reports.
+    private func cancelTrustCheck() {
+        trustTask?.cancel()
+        trustTask = nil
+        untrustedCount = nil
+    }
+
     func install() {
+        cancelTrustCheck()
         guard let source = ClaudeHookSetup.shared.bundledHooksBinaryURL else {
             lastError = String(localized: "The bundled hooks helper is missing from this app build.")
             return
@@ -112,6 +124,7 @@ final class CodexHookSetup: ObservableObject {
     }
 
     func uninstall() {
+        cancelTrustCheck()
         do {
             status = try manager.uninstall()
             lastError = nil
