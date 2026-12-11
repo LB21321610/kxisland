@@ -61,7 +61,7 @@ struct SettingsView: View {
                     Label("Shortcuts", systemImage: "keyboard")
                 }
                 NavigationLink(value: "Claude") {
-                    Label("Claude Code", systemImage: "sparkles")
+                    Label("AI", systemImage: "sparkles")
                 }
                 // NavigationLink(value: "Extensions") {
                 //     Label("Extensions", systemImage: "puzzlepiece.extension")

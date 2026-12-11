@@ -2,7 +2,7 @@
 //  ClaudeSettingsView.swift
 //  boringNotch
 //
-//  kxisland: "Claude Code" pane in Settings.
+//  kxisland: "AI" pane in Settings (Claude Code and Codex).
 //
 
 import OpenIslandCore
@@ -303,7 +303,7 @@ struct ClaudeSettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .navigationTitle("Claude Code")
+        .navigationTitle("AI")
         .onAppear {
             setup.refresh()
             codexSetup.refresh()
