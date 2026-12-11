@@ -70,6 +70,8 @@ final class CodexHookSetup: ObservableObject {
         let command = managedCommand
         trustTask = Task { @MainActor [weak self] in
             var result = await CodexHookTrustCheck.check(command: command)
+            // Cancelled by Install / Uninstall meanwhile: write nothing to Codex.
+            guard !Task.isCancelled else { return }
             if let untrusted = result?.untrusted, untrusted > 0 {
                 let outcome = await CodexHookTrustCheck.trustPending(command: command)
                 guard let self, !Task.isCancelled else { return }

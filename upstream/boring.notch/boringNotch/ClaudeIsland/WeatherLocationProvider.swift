@@ -44,9 +44,11 @@ final class WeatherLocationProvider: NSObject, ObservableObject {
     }
 
     /// macOS answers the "when in use" request with either status depending
-    /// on the version, so both count as allowed.
+    /// on the version, so both count as allowed. The SDK marks
+    /// `.authorizedWhenInUse` unavailable on macOS, so it is matched by its
+    /// raw value (4).
     nonisolated static func allows(_ status: CLAuthorizationStatus) -> Bool {
-        status == .authorizedAlways || status == .authorizedWhenInUse
+        status == .authorizedAlways || status.rawValue == 4
     }
 
     var isAuthorized: Bool { Self.allows(authorization) }
