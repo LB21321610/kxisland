@@ -7,10 +7,13 @@
 //
 //  - Every read of a 5-hour window adds a sample (time, used %). Samples of
 //    an earlier window (another reset time, or usage dropping) are dropped.
-//  - Pace: the change over the last hour of samples, when they span at least
-//    10 minutes. Without that (just launched, few reads), the average since
-//    the window began (reset time minus 5 hours).
-//  - No usage in the last hour of samples: no forecast (nothing is being used).
+//  - Pace: the change over the last hour up to now (the newest sample from
+//    before that hour, or the oldest one, to the newest), spread over the time
+//    up to now: time since the last read counts as no usage, since sources
+//    such as Codex's logs only change while the tool is used. Samples spanning
+//    less than 10 minutes (just launched): the average since the window began
+//    (reset time minus 5 hours). The run-out time is counted from now.
+//  - No usage in the last hour: no forecast (nothing is being used).
 //    A run-out time at or after the reset time: "lasts until the reset".
 //
 
@@ -67,34 +70,36 @@ enum ClaudeQuotaForecast: Equatable {
         }
     }
 
-    /// The forecast for the newest sample, or nil (used up, no reset time
-    /// and too few samples, or not used lately).
+    /// The forecast at `now`, or nil (used up, no reset time and too few
+    /// samples, or not used lately).
     static func forecast(samples: [ClaudeQuotaSample], now: Date) -> Self? {
         guard let latest = samples.last else { return nil }
         let remaining = 100 - latest.used
         guard remaining > 0 else { return nil }
         if let resetsAt = latest.resetsAt, resetsAt <= now { return nil }
 
-        guard let rate = pace(samples: samples, latest: latest) else { return nil }
-        guard rate > 0 else { return nil }
-        let runOut = latest.time.addingTimeInterval(remaining / rate)
+        guard let rate = pace(samples: samples, now: now), rate > 0 else { return nil }
+        let runOut = now.addingTimeInterval(remaining / rate)
         if let resetsAt = latest.resetsAt, runOut >= resetsAt { return .lastsUntilReset }
-        // Already past (the numbers are old): no forecast rather than a time gone by.
-        guard runOut > now else { return nil }
         return .runsOut(runOut)
     }
 
-    /// Percentage points per second, or nil when there is not enough to go on.
-    static func pace(samples: [ClaudeQuotaSample], latest: ClaudeQuotaSample) -> Double? {
-        let from = latest.time.addingTimeInterval(-lookback)
-        if let first = samples.first(where: { $0.time >= from }),
-           latest.time.timeIntervalSince(first.time) >= minimumSpan {
-            return max(0, latest.used - first.used) / latest.time.timeIntervalSince(first.time)
+    /// Percentage points per second over the last hour up to `now`, or nil
+    /// when there is not enough to go on.
+    static func pace(samples: [ClaudeQuotaSample], now: Date) -> Double? {
+        guard let latest = samples.last else { return nil }
+        let from = now.addingTimeInterval(-lookback)
+        // Nothing read in the last hour: nothing is being used.
+        guard latest.time >= from else { return nil }
+        // The usage an hour ago: the newest sample from before then, or the oldest one.
+        if let base = samples.last(where: { $0.time < from }) ?? samples.first, base.time < latest.time {
+            let span = now.timeIntervalSince(base.time)
+            if span >= minimumSpan { return max(0, latest.used - base.used) / span }
         }
-        // Few samples: the average since the window began.
+        // Less than 10 minutes of samples (just launched): the average since the window began.
         guard let resetsAt = latest.resetsAt else { return nil }
         let start = resetsAt.addingTimeInterval(-windowLength)
-        let elapsed = latest.time.timeIntervalSince(start)
+        let elapsed = now.timeIntervalSince(start)
         guard elapsed >= minimumSpan else { return nil }
         return latest.used / elapsed
     }

@@ -141,7 +141,8 @@ struct ClaudeUsageTabContent: View {
     private var bothColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 0)
-            let roomy = codexRows.count <= 1
+            let claudeRowCount = snapshot?.fiveHour == nil && snapshot?.sevenDay == nil ? 1 : 2
+            let roomy = claudeRowCount + max(1, codexRows.count) <= 3
             VStack(alignment: .leading, spacing: 7) {
                 Group {
                     if snapshot?.fiveHour == nil && snapshot?.sevenDay == nil {
@@ -364,12 +365,12 @@ struct ClaudeUsageTabContent: View {
         return String(localized: "Out ~\(Self.clockTime(date, now: now))")
     }
 
-    /// "16:40", or "Thu 01:20" when it is not today.
+    /// "4:40 PM" / "16:40" (the language's clock), with the weekday when it is not today.
     static func clockTime(_ date: Date, now: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: AppLanguage.current.rawValue)
         let sameDay = Calendar.current.isDate(date, inSameDayAs: now)
-        formatter.setLocalizedDateFormatFromTemplate(sameDay ? "HHmm" : "EEEHHmm")
+        formatter.setLocalizedDateFormatFromTemplate(sameDay ? "jmm" : "EEEjmm")
         return formatter.string(from: date)
     }
 

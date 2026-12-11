@@ -7,6 +7,8 @@
 # hash, so macOS keeps permissions (audio recording, Accessibility, Bluetooth, Keychain
 # grants) across updates. The certificate and key live in the login keychain; a backup was
 # made on 2026-12-11. KX_SIGN_ID=- builds ad-hoc (for a Mac without the key; never release it).
+# KX_SIGN_ID=<SHA-1> signs with another code signing identity in the keychain (a name is not
+# accepted: the checks below need the hash).
 # Hardened runtime stays off on the app: without a Team ID, library validation rejects the
 # embedded frameworks and the app dies at launch. It is only needed for notarization.
 # usage: package.sh            -> build/dist/kxisland-<version>-<commit>.dmg
@@ -46,9 +48,14 @@ fi
 
 SIGN_ID="${KX_SIGN_ID:-8C89D1A4ACA4B40599AAE45D0D912D5BF507CC92}"  # "kxisland Code Signing"
 if [ "$SIGN_ID" != "-" ]; then
+  [[ "$SIGN_ID" =~ ^[0-9A-Fa-f]{40}$ ]] \
+    || { echo "KX_SIGN_ID must be a certificate's SHA-1 (security find-identity -p codesigning) or -"; exit 1; }
+  SIGN_ID="$(tr 'a-f' 'A-F' <<<"$SIGN_ID")"
   # (outputs go through variables: with pipefail, grep -q closing the pipe early fails it)
   ids="$(security find-identity -p codesigning)"
-  grep -q "$SIGN_ID" <<<"$ids" \
+  # The certificate's name, from the line `N) <SHA-1> "<name>" ...`.
+  SIGN_NAME="$(awk -v id="$SIGN_ID" 'index($0, id) { s = $0; sub(/^[^"]*"/, "", s); sub(/".*$/, "", s); print s; exit }' <<<"$ids")"
+  [ -n "$SIGN_NAME" ] \
     || { echo "signing identity $SIGN_ID not in the keychain (restore the backup, or KX_SIGN_ID=- for ad-hoc)"; exit 1; }
   # Nested code first, deepest path first; keep each piece's identifier, entitlements and
   # flags (Sparkle's helpers keep their hardened runtime, the app keeps it off).
@@ -67,14 +74,15 @@ if [ "$SIGN_ID" != "-" ]; then
   while IFS= read -r f; do
     [[ "$(file -b "$f")" == *Mach-O* ]] || continue
     sig="$(codesign -dvv "$f" 2>&1)"
-    grep -q '^Authority=kxisland Code Signing$' <<<"$sig" || { echo "not signed with the kxisland identity: $f"; exit 1; }
+    grep -qxF "Authority=$SIGN_NAME" <<<"$sig" || { echo "not signed with \"$SIGN_NAME\": $f"; exit 1; }
   done < <(find "$APP" -type f -perm +111)
   req="$(codesign -d -r- "$APP" 2>&1)"
   grep -qi "certificate leaf = H\"$SIGN_ID\"" <<<"$req" \
     || { echo "app's designated requirement does not name $SIGN_ID"; exit 1; }
 fi
 codesign --verify --deep --strict "$APP"
-if codesign -dv "$APP" 2>&1 | grep -q "runtime"; then echo "hardened runtime still on; app will not launch ad-hoc"; exit 1; fi
+sig="$(codesign -dv "$APP" 2>&1)"  # (a variable: see the pipefail note above)
+if grep -q "runtime" <<<"$sig"; then echo "hardened runtime still on; app will not launch ad-hoc"; exit 1; fi
 
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist")
 BUILT=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist")

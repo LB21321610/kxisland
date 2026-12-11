@@ -299,8 +299,13 @@ final class ClaudeQuotaAlertModel: ObservableObject {
         guard ClaudeQuotaAlertSettings.isResetNoticeEnabled else {
             Self.store([:])
             resetTimer?.cancel()
+            resetTimer = nil
             return
         }
+        // A watched time that has passed (the timer has not run yet, e.g. just
+        // after wake) is shown or dropped first, before a reading of the next
+        // window replaces it.
+        fireDueResets(now: now)
         var watches = Self.storedWatches
         for reading in readings where !reading.isMissing && reading.kind == .fiveHour {
             let key = Self.watchKey(reading.provider)
