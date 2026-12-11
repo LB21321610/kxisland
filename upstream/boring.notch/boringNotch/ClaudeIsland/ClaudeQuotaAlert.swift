@@ -4,11 +4,17 @@
 //
 //  kxisland: usage alerts for every Claude and Codex window that is read.
 //
-//  - Low (20% or less left, on by default, no sound): the matching gauge in the closed
-//    notch flashes once; when that gauge is not on screen, a short line
-//    appears under the camera instead (the device banner row).
+//  - Low (80% used, on by default, no sound) and critical (95% used, on by
+//    default, no sound): a short line slides out under the camera (the device
+//    banner row); the matching gauge in the closed notch, if shown, also flashes.
 //  - Used up (on by default): plays the bundled sound once, with the same
-//    flash / line.
+//    line and flash.
+//  - Reset (on by default): when a 5-hour window that was used reaches its
+//    reset time, the line says "5-hour quota has reset" (Claude and Codex).
+//    The watched reset times are kept in UserDefaults; one passed more than
+//    10 minutes ago (the Mac was asleep, or kxisland was not running) is
+//    dropped without a line. Seeing the next window before the stored time
+//    (sources round reset times) also counts as the reset.
 //  - Each alert fires once per window: a mark keyed by tool, window and level
 //    stores the window's reset time (UserDefaults, so a relaunch does not
 //    repeat it). A new reset time, or usage dropping 5 points below the
@@ -31,17 +37,29 @@ import SwiftUI
 enum ClaudeQuotaAlertSettings {
     static let lowEnabledKey = "kxisland.quotaLowAlert"
     static let exhaustedSoundKey = "kxisland.quotaExhaustedSound"
+    static let criticalEnabledKey = "kxisland.quotaCriticalAlert"
+    static let resetNoticeKey = "kxisland.quotaResetNotice"
+    /// [String: Double]: "<tool>.<window>" -> reset time (seconds since 1970)
+    /// of a used 5-hour window, for the reset line.
+    static let resetWatchKey = "kxisland.quotaResetWatch"
     /// [String: Double]: "<tool>.<window>.<level>" -> reset time (seconds
     /// since 1970), or -1 when the window has no reset time.
     static let marksKey = "kxisland.quotaAlertMarks"
 
     /// Used percentage at which the low alert fires (20% or less left).
     static let lowThreshold = 80.0
+    /// Used percentage of the second warning (5% or less left).
+    static let criticalThreshold = 95.0
     static let exhaustedThreshold = 100.0
     /// Usage this far below a threshold lets that alert fire again.
     static let rearmMargin = 5.0
     /// Reset times closer than this are the same window (sources round differently).
     static let sameWindowTolerance: TimeInterval = 60 * 60
+
+    /// A reset time passed longer ago than this (asleep, not running): no line.
+    static let resetGrace: TimeInterval = 10 * 60
+    /// A reset line still waiting (notch open) after this long is dropped.
+    static let resetLineExpiry: TimeInterval = 30 * 60
 
     static let bannerSeconds: TimeInterval = 3
     /// How often a waiting alert checks whether the row is free again.
@@ -58,12 +76,20 @@ enum ClaudeQuotaAlertSettings {
         UserDefaults.standard.object(forKey: exhaustedSoundKey) as? Bool ?? true
     }
 
-    /// Either alert is on: usage of both tools is read even when nothing shows it.
-    static var isAnyEnabled: Bool { isLowEnabled || isExhaustedSoundEnabled }
+    static var isCriticalEnabled: Bool {
+        UserDefaults.standard.object(forKey: criticalEnabledKey) as? Bool ?? true
+    }
+
+    static var isResetNoticeEnabled: Bool {
+        UserDefaults.standard.object(forKey: resetNoticeKey) as? Bool ?? true
+    }
+
+    /// Any alert is on: usage of both tools is read even when nothing shows it.
+    static var isAnyEnabled: Bool { isLowEnabled || isCriticalEnabled || isExhaustedSoundEnabled || isResetNoticeEnabled }
 }
 
 struct ClaudeQuotaAlert: Identifiable, Equatable {
-    enum Level: String { case low, exhausted }
+    enum Level: String { case low, critical, exhausted, reset }
 
     let id = UUID()
     let level: Level
@@ -84,8 +110,29 @@ struct ClaudeQuotaAlert: Identifiable, Equatable {
         self.createdAt = createdAt
     }
 
+    /// "5-hour quota has reset" for one tool.
+    init(resetOf provider: ClaudeQuotaReading.Provider, at resetsAt: Date, createdAt: Date = Date()) {
+        level = .reset
+        self.provider = provider
+        kind = .fiveHour
+        label = ClaudeQuotaReading(kind: .fiveHour, usedPercentage: 0, resetsAt: nil).label
+        usedPercentage = 0
+        self.resetsAt = resetsAt
+        self.createdAt = createdAt
+    }
+
     var providerName: String { provider == .codex ? "Codex" : "Claude" }
-    var isUsedUp: Bool { usedPercentage >= ClaudeQuotaAlertSettings.exhaustedThreshold }
+    var isUsedUp: Bool { level != .reset && usedPercentage >= ClaudeQuotaAlertSettings.exhaustedThreshold }
+    /// A warning about usage (not the reset line).
+    var isWarning: Bool { level != .reset }
+
+    var tint: Color {
+        switch level {
+        case .reset: return ClaudeQuotaAlertStyle.reset
+        case .low: return isUsedUp ? ClaudeQuotaAlertStyle.usedUp : ClaudeQuotaAlertStyle.low
+        case .critical, .exhausted: return ClaudeQuotaAlertStyle.usedUp
+        }
+    }
 
     /// The gauge showing this window.
     func matches(_ reading: ClaudeQuotaReading) -> Bool {
@@ -114,6 +161,8 @@ final class ClaudeQuotaAlertModel: ObservableObject {
     func start() {
         guard !isStarted else { return }
         isStarted = true
+        // Reset times watched before a relaunch.
+        fireDueResets()
         let coordinator = BoringViewCoordinator.shared
         coordinator.$sneakPeek
             .combineLatest(coordinator.$expandingView, DeviceBatteryModel.shared.$banner)
@@ -125,6 +174,11 @@ final class ClaudeQuotaAlertModel: ObservableObject {
             .sink { [weak self] _ in
                 let enabled = ClaudeQuotaAlertSettings.isLowEnabled
                 if self?.isLowEnabled != enabled { self?.isLowEnabled = enabled }
+                if !ClaudeQuotaAlertSettings.isResetNoticeEnabled, self?.resetTimer != nil {
+                    self?.resetTimer?.cancel()
+                    self?.resetTimer = nil
+                    UserDefaults.standard.removeObject(forKey: ClaudeQuotaAlertSettings.resetWatchKey)
+                }
             }
             .store(in: &cancellables)
     }
@@ -134,6 +188,7 @@ final class ClaudeQuotaAlertModel: ObservableObject {
     /// Checks every window that was read (both tools, all windows).
     func evaluate(_ readings: [ClaudeQuotaReading], now: Date = Date()) {
         let lowEnabled = ClaudeQuotaAlertSettings.isLowEnabled
+        let criticalEnabled = ClaudeQuotaAlertSettings.isCriticalEnabled
         let soundEnabled = ClaudeQuotaAlertSettings.isExhaustedSoundEnabled
         let defaults = UserDefaults.standard
         let stored = defaults.dictionary(forKey: ClaudeQuotaAlertSettings.marksKey) as? [String: Double] ?? [:]
@@ -141,22 +196,31 @@ final class ClaudeQuotaAlertModel: ObservableObject {
         var fired: [ClaudeQuotaAlert] = []
         var playsSound = false
 
+        trackResets(readings, now: now)
+
         for reading in readings where !reading.isMissing {
             if reading.isPastReset(now: now) { continue }
             if let cachedAt = reading.cachedAt, now.timeIntervalSince(cachedAt) > ClaudeQuotaSettings.staleAfter { continue }
             let used = reading.usedPercentage
             let lowKey = Self.markKey(reading, .low)
+            let criticalKey = Self.markKey(reading, .critical)
             let exhaustedKey = Self.markKey(reading, .exhausted)
-            if used < ClaudeQuotaAlertSettings.lowThreshold - ClaudeQuotaAlertSettings.rearmMargin {
+            let margin = ClaudeQuotaAlertSettings.rearmMargin
+            if used < ClaudeQuotaAlertSettings.lowThreshold - margin {
                 marks[lowKey] = nil
-                queue.removeAll { $0.matches(reading) }
+                queue.removeAll { $0.matches(reading) && $0.isWarning }
             }
-            if used < ClaudeQuotaAlertSettings.exhaustedThreshold - ClaudeQuotaAlertSettings.rearmMargin {
+            if used < ClaudeQuotaAlertSettings.criticalThreshold - margin {
+                marks[criticalKey] = nil
+                queue.removeAll { $0.matches(reading) && ($0.level == .critical || $0.level == .exhausted) }
+            }
+            if used < ClaudeQuotaAlertSettings.exhaustedThreshold - margin {
                 marks[exhaustedKey] = nil
                 queue.removeAll { $0.matches(reading) && $0.level == .exhausted }
             }
             let stamp = reading.resetsAt.map(\.timeIntervalSince1970) ?? -1
 
+            // Every level crossed is marked; the line shows the highest one.
             var level: ClaudeQuotaAlert.Level?
             if soundEnabled, used >= ClaudeQuotaAlertSettings.exhaustedThreshold,
                Self.isNew(mark: marks[exhaustedKey], resetsAt: reading.resetsAt) {
@@ -164,13 +228,15 @@ final class ClaudeQuotaAlertModel: ObservableObject {
                 playsSound = true
                 level = .exhausted
             }
+            if criticalEnabled, used >= ClaudeQuotaAlertSettings.criticalThreshold,
+               Self.isNew(mark: marks[criticalKey], resetsAt: reading.resetsAt) {
+                marks[criticalKey] = stamp
+                if level == nil { level = .critical }
+            }
             if lowEnabled, used >= ClaudeQuotaAlertSettings.lowThreshold,
                Self.isNew(mark: marks[lowKey], resetsAt: reading.resetsAt) {
                 marks[lowKey] = stamp
                 if level == nil { level = .low }
-            } else if level == .exhausted, lowEnabled {
-                // Used up already covers "low" for this window.
-                marks[lowKey] = stamp
             }
             if let level {
                 fired.append(ClaudeQuotaAlert(level: level, reading: reading, createdAt: now))
@@ -181,12 +247,21 @@ final class ClaudeQuotaAlertModel: ObservableObject {
         if marks != stored { defaults.set(marks, forKey: ClaudeQuotaAlertSettings.marksKey) }
         if playsSound { playSound() }
         guard !fired.isEmpty else { return }
-        // Used up first; one line per window.
-        for alert in fired.sorted(by: { $0.level == .exhausted && $1.level != .exhausted }) {
-            queue.removeAll { $0.provider == alert.provider && $0.kind == alert.kind }
+        // Highest level first; one warning line per window.
+        for alert in fired.sorted(by: { Self.rank($0.level) > Self.rank($1.level) }) {
+            queue.removeAll { $0.provider == alert.provider && $0.kind == alert.kind && $0.isWarning }
             queue.append(alert)
         }
         pump()
+    }
+
+    private static func rank(_ level: ClaudeQuotaAlert.Level) -> Int {
+        switch level {
+        case .reset: return 0
+        case .low: return 1
+        case .critical: return 2
+        case .exhausted: return 3
+        }
     }
 
     private static func markKey(_ reading: ClaudeQuotaReading, _ level: ClaudeQuotaAlert.Level) -> String {
@@ -198,6 +273,87 @@ final class ClaudeQuotaAlertModel: ObservableObject {
         guard let mark else { return true }
         guard let resetsAt, mark >= 0 else { return false }
         return abs(resetsAt.timeIntervalSince1970 - mark) > ClaudeQuotaAlertSettings.sameWindowTolerance
+    }
+
+    // MARK: - Reset line
+
+    private var resetTimer: Task<Void, Never>?
+
+    private static func watchKey(_ provider: ClaudeQuotaReading.Provider) -> String {
+        "\(provider == .codex ? "codex" : "claude").5H"
+    }
+
+    private static var storedWatches: [String: Double] {
+        UserDefaults.standard.dictionary(forKey: ClaudeQuotaAlertSettings.resetWatchKey) as? [String: Double] ?? [:]
+    }
+
+    private static func store(_ watches: [String: Double]) {
+        if watches != storedWatches {
+            UserDefaults.standard.set(watches, forKey: ClaudeQuotaAlertSettings.resetWatchKey)
+        }
+    }
+
+    /// Watches the reset time of each used 5-hour window, and shows the line
+    /// when the next window shows up before the stored time.
+    private func trackResets(_ readings: [ClaudeQuotaReading], now: Date) {
+        guard ClaudeQuotaAlertSettings.isResetNoticeEnabled else {
+            Self.store([:])
+            resetTimer?.cancel()
+            return
+        }
+        var watches = Self.storedWatches
+        for reading in readings where !reading.isMissing && reading.kind == .fiveHour {
+            let key = Self.watchKey(reading.provider)
+            guard let resetsAt = reading.resetsAt else { continue }
+            let next = resetsAt.timeIntervalSince1970
+            if let watched = watches[key], watched > now.timeIntervalSince1970,
+               next - watched > ClaudeQuotaForecast.sameWindowTolerance {
+                // The next window already: the watched one has reset.
+                watches[key] = nil
+                announceReset(reading.provider, at: Date(timeIntervalSince1970: watched), now: now)
+            }
+            if resetsAt > now, reading.usedPercentage > 0 {
+                watches[key] = next
+            }
+        }
+        Self.store(watches)
+        fireDueResets(now: now)
+    }
+
+    /// Shows the line for every watched reset time that has passed (at most
+    /// `resetGrace` ago) and waits for the next one.
+    private func fireDueResets(now: Date = Date()) {
+        resetTimer?.cancel()
+        resetTimer = nil
+        guard ClaudeQuotaAlertSettings.isResetNoticeEnabled else { return }
+        var watches = Self.storedWatches
+        for (key, watched) in watches where watched <= now.timeIntervalSince1970 {
+            watches[key] = nil
+            let resetsAt = Date(timeIntervalSince1970: watched)
+            let provider: ClaudeQuotaReading.Provider = key.hasPrefix("codex") ? .codex : .claude
+            if now.timeIntervalSince(resetsAt) <= ClaudeQuotaAlertSettings.resetGrace {
+                announceReset(provider, at: resetsAt, now: now)
+            } else {
+                Self.logger.notice("quota alert: reset \(key, privacy: .public) missed by \(Int(now.timeIntervalSince(resetsAt)), privacy: .public)s, dropped")
+            }
+        }
+        Self.store(watches)
+        guard let next = watches.values.min() else { return }
+        let delay = max(1, next - now.timeIntervalSince1970 + 1)
+        resetTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            self?.fireDueResets()
+        }
+    }
+
+    private func announceReset(_ provider: ClaudeQuotaReading.Provider, at resetsAt: Date, now: Date) {
+        let alert = ClaudeQuotaAlert(resetOf: provider, at: resetsAt, createdAt: now)
+        Self.logger.notice("quota alert: reset \(alert.providerName, privacy: .public) 5H")
+        // The old window's warnings no longer hold.
+        queue.removeAll { $0.provider == provider && $0.kind == .fiveHour }
+        queue.append(alert)
+        pump()
     }
 
     // MARK: - Showing
@@ -221,7 +377,12 @@ final class ClaudeQuotaAlertModel: ObservableObject {
         guard current == nil, !queue.isEmpty else { return }
         let now = Date()
         // Its window reset while it waited: the numbers no longer hold.
-        queue.removeAll { alert in alert.resetsAt.map { $0 <= now } ?? false }
+        queue.removeAll { alert in
+            if alert.level == .reset {
+                return now.timeIntervalSince(alert.createdAt) > ClaudeQuotaAlertSettings.resetLineExpiry
+            }
+            return alert.resetsAt.map { $0 <= now } ?? false
+        }
         guard !queue.isEmpty else { return }
         if isBlocked {
             // Waits however long the notch stays open. Retried on coordinator /
@@ -269,18 +430,25 @@ final class ClaudeQuotaAlertModel: ObservableObject {
     #if DEBUG
     /// Debug only: show an alert now without touching the marks.
     func debugShow(_ level: ClaudeQuotaAlert.Level, reading: ClaudeQuotaReading) {
-        queue.append(ClaudeQuotaAlert(level: level, reading: reading))
+        if level == .reset {
+            queue.append(ClaudeQuotaAlert(resetOf: reading.provider, at: Date()))
+        } else {
+            queue.append(ClaudeQuotaAlert(level: level, reading: reading))
+        }
         pump()
     }
 
     func debugClearMarks() {
         UserDefaults.standard.removeObject(forKey: ClaudeQuotaAlertSettings.marksKey)
+        UserDefaults.standard.removeObject(forKey: ClaudeQuotaAlertSettings.resetWatchKey)
     }
 
     var debugState: String {
         let marks = UserDefaults.standard.dictionary(forKey: ClaudeQuotaAlertSettings.marksKey) as? [String: Double] ?? [:]
         let text = marks.sorted { $0.key < $1.key }.map { "\($0.key)=\(Int($0.value))" }.joined(separator: " ")
-        return "low=\(ClaudeQuotaAlertSettings.isLowEnabled) sound=\(ClaudeQuotaAlertSettings.isExhaustedSoundEnabled) current=\(current.map { "\($0.level.rawValue) \($0.providerName) \($0.label)" } ?? "-") queue=\(queue.count) marks=[\(text)]"
+        let now = Date().timeIntervalSince1970
+        let watches = Self.storedWatches.sorted { $0.key < $1.key }.map { "\($0.key)=in\(Int(($0.value - now).rounded()))s" }.joined(separator: " ")
+        return "low=\(ClaudeQuotaAlertSettings.isLowEnabled) critical=\(ClaudeQuotaAlertSettings.isCriticalEnabled) sound=\(ClaudeQuotaAlertSettings.isExhaustedSoundEnabled) reset=\(ClaudeQuotaAlertSettings.isResetNoticeEnabled) current=\(current.map { "\($0.level.rawValue) \($0.providerName) \($0.label)" } ?? "-") queue=\(queue.count) marks=[\(text)] watches=[\(watches)] timer=\(resetTimer != nil)"
     }
     #endif
 }
@@ -290,33 +458,47 @@ final class ClaudeQuotaAlertModel: ObservableObject {
 enum ClaudeQuotaAlertStyle {
     static let low = Color(.sRGB, red: 1, green: 0.62, blue: 0.04, opacity: 1)
     static let usedUp = Color(.sRGB, red: 1, green: 0.27, blue: 0.23, opacity: 1)
+    static let reset = Color(.sRGB, red: 0.2, green: 0.84, blue: 0.45, opacity: 1)
 }
 
-/// The line under the camera when the alerting window's gauge is not on screen.
+/// The line under the camera for a usage alert or a reset.
 struct ClaudeQuotaAlertBanner: View {
     let alert: ClaudeQuotaAlert
     @State private var bounce = 0
     @State private var glow = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var tint: Color { alert.isUsedUp ? ClaudeQuotaAlertStyle.usedUp : ClaudeQuotaAlertStyle.low }
+    private var tint: Color { alert.tint }
+
+    private var symbol: String {
+        if alert.level == .reset { return "arrow.counterclockwise.circle.fill" }
+        return alert.isUsedUp ? "xmark.octagon.fill" : "exclamationmark.triangle.fill"
+    }
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: alert.isUsedUp ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
+            Image(systemName: symbol)
                 .font(.system(size: 11, weight: .semibold))
                 .symbolEffect(.bounce, value: bounce)
-            Text(verbatim: "\(alert.providerName) \(alert.label)")
-                .font(.system(size: 12, weight: .semibold))
-                .lineLimit(1)
-                .layoutPriority(0)
-            Spacer(minLength: 4)
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                Text(valueText(now: context.date))
-                    .font(.system(size: 12, weight: .bold, design: .monospaced).monospacedDigit())
+            if alert.level == .reset {
+                Text(String(localized: "\(alert.providerName) 5-hour quota has reset"))
+                    .font(.system(size: 12, weight: .semibold))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+            } else {
+                Text(verbatim: "\(alert.providerName) \(alert.label)")
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+                    .layoutPriority(0)
+                Spacer(minLength: 4)
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    Text(valueText(now: context.date))
+                        .font(.system(size: 12, weight: .bold, design: .monospaced).monospacedDigit())
+                        .lineLimit(1)
+                }
+                .layoutPriority(1)
             }
-            .layoutPriority(1)
         }
         .foregroundStyle(tint)
         .shadow(color: tint.opacity(glow ? 0.9 : 0), radius: glow ? 5 : 0)

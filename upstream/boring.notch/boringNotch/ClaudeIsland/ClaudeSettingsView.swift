@@ -34,6 +34,8 @@ struct ClaudeSettingsView: View {
     @AppStorage(ClaudeChatSettings.sendEnabledKey) private var chatSendEnabled = false
     @AppStorage(ClaudeQuotaAlertSettings.lowEnabledKey) private var lowUsageAlert = true
     @AppStorage(ClaudeQuotaAlertSettings.exhaustedSoundKey) private var usedUpSound = true
+    @AppStorage(ClaudeQuotaAlertSettings.criticalEnabledKey) private var criticalUsageAlert = true
+    @AppStorage(ClaudeQuotaAlertSettings.resetNoticeKey) private var resetNotice = true
     @State private var accessibilityTrusted = ClaudeDesktopComposer.isTrusted
     private let trustTicker = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
 
@@ -181,12 +183,20 @@ struct ClaudeSettingsView: View {
 
             Section {
                 Toggle(isOn: $lowUsageAlert) {
-                    Text("Flash when \(Int(100 - ClaudeQuotaAlertSettings.lowThreshold))% or less is left (no sound)")
-                    Text("The gauge for that window flashes and its label turns orange. When that gauge is not in the closed notch, a short line appears under the camera instead. Once per window.")
+                    Text("Alert at \(Int(ClaudeQuotaAlertSettings.lowThreshold))% used (no sound)")
+                    Text("A short line slides out under the camera, and the gauge for that window flashes if it is in the closed notch; its label turns orange. Once per window.")
+                }
+                Toggle(isOn: $criticalUsageAlert) {
+                    Text("Alert again at \(Int(ClaudeQuotaAlertSettings.criticalThreshold))% used (no sound)")
+                    Text("The same line, in red. Once per window.")
                 }
                 Toggle(isOn: $usedUpSound) {
                     Text("Play a sound when usage runs out")
-                    Text("Plays once when a window is used up, with the same flash or line. A rate-limited usage read does not count.")
+                    Text("Plays once when a window is used up, with the same line. A rate-limited usage read does not count.")
+                }
+                Toggle(isOn: $resetNotice) {
+                    Text("Say when the 5-hour quota resets")
+                    Text("When a 5-hour window you used reaches its reset time, a line says the quota has reset. Not shown if the Mac was asleep then.")
                 }
                 Button("Play sound") {
                     ClaudeQuotaAlertModel.shared.playSound()

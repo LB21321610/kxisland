@@ -129,33 +129,12 @@ struct ContentView: View {
             && !coordinator.sneakPeek.show && !coordinator.helloAnimationRunning
     }
 
-    /// kxisland: the music live activity is the first row (same test as its branch).
-    private var showsMusicActivity: Bool {
-        (!coordinator.expandingView.show || coordinator.expandingView.type == .music) && vm.notchState == .closed
-            && (musicManager.isPlaying || !musicManager.isPlayerIdle) && coordinator.musicLiveActivityEnabled
-            && !vm.hideOnClosed
-    }
-
-    /// kxisland: a gauge for this window is on screen in the first row, so the
-    /// usage alert flashes it instead of adding the line under the camera.
-    private func showsGauge(for alert: ClaudeQuotaAlert) -> Bool {
-        guard vm.notchState == .closed, !vm.hideOnClosed, quotaModel.isGaugeVisible else { return false }
-        let readings = quotaModel.readings
-        guard [readings.left, readings.right].contains(where: { $0.map(alert.matches) ?? false }) else { return false }
-        if coordinator.expandingView.type == .battery && coordinator.expandingView.show
-            && Defaults[.showPowerStatusNotifications] { return false }
-        if coordinator.sneakPeek.show && Defaults[.inlineHUD] && coordinator.sneakPeek.type != .music
-            && coordinator.sneakPeek.type != .battery { return false }
-        return showsClaudeActivity(attention: true) || showsMusicActivity
-            || showsClaudeActivity(attention: false) || showsIdleQuota
-    }
-
-    /// kxisland: usage alert line under the camera (that window's gauge is not on screen).
+    /// kxisland: usage alert / reset line under the camera (a gauge of that
+    /// window, if shown, also flashes).
     private var showsQuotaAlertBanner: Bool {
-        guard let alert = quotaAlerts.current else { return false }
+        guard quotaAlerts.current != nil else { return false }
         return vm.notchState == .closed && !vm.hideOnClosed && deviceModel.banner == nil
             && !coordinator.sneakPeek.show && !coordinator.helloAnimationRunning
-            && !showsGauge(for: alert)
     }
 
     var body: some View {
@@ -434,7 +413,7 @@ struct ContentView: View {
                               .transition(DeviceBannerMotion.transition)
                       }
 
-                      // kxisland: usage alert, same row, when its gauge is not on screen.
+                      // kxisland: usage alert or reset, same row.
                       if showsQuotaAlertBanner, let alert = quotaAlerts.current {
                           ClaudeQuotaAlertBanner(alert: alert)
                               .transition(DeviceBannerMotion.transition)

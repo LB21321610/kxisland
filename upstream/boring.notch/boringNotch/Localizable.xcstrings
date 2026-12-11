@@ -581,6 +581,22 @@
         }
       }
     },
+    "%@ 5-hour quota has reset" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 5-hour quota has reset"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 5 小时额度已重置"
+          }
+        }
+      }
+    },
     "%@ Copied; paste it in Claude." : {
       "localizations" : {
         "en" : {
@@ -1494,6 +1510,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "提示会显示在摄像头下面那一行，Claude 额度条保持不动。展开刘海后点电量可以看所有设备。"
+          }
+        }
+      }
+    },
+    "A short line slides out under the camera, and the gauge for that window flashes if it is in the closed notch; its label turns orange. Once per window." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A short line slides out under the camera, and the gauge for that window flashes if it is in the closed notch; its label turns orange. Once per window."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摄像头下方滑出一行提示；收起的刘海里有该时段的额度表时，它也会闪一下，标签变橙色。每个时段只提醒一次。"
           }
         }
       }
@@ -2649,6 +2681,38 @@
         }
       }
     },
+    "Alert again at %lld%% used (no sound)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alert again at %lld%% used (no sound)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用到 %lld%% 时再提醒一次（不出声）"
+          }
+        }
+      }
+    },
+    "Alert at %lld%% used (no sound)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alert at %lld%% used (no sound)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用到 %lld%% 时提醒（不出声）"
+          }
+        }
+      }
+    },
     "Alerts cover Claude and Codex, every window. While an alert is on, usage is read even when the usage bar is off or shows only one tool." : {
       "localizations" : {
         "en" : {
@@ -3425,6 +3489,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请在终端里批准这个请求"
+          }
+        }
+      }
+    },
+    "At this pace, lasts until the reset" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At this pace, lasts until the reset"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按当前速度，撑得到重置"
+          }
+        }
+      }
+    },
+    "At this pace, runs out around %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At this pace, runs out around %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按当前速度，约 %@ 用完"
           }
         }
       }
@@ -12233,22 +12329,6 @@
         }
       }
     },
-    "Flash when %lld%% or less is left (no sound)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flash when %lld%% or less is left (no sound)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "剩余 %lld%% 或更少时闪烁提醒（不出声）"
-          }
-        }
-      }
-    },
     "Fog" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20498,6 +20578,22 @@
         }
       }
     },
+    "Out ~%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out ~%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "约 %@ 用完"
+          }
+        }
+      }
+    },
     "Overcast" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20714,18 +20810,18 @@
         }
       }
     },
-    "Plays once when a window is used up, with the same flash or line. A rate-limited usage read does not count." : {
+    "Plays once when a window is used up, with the same line. A rate-limited usage read does not count." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plays once when a window is used up, with the same flash or line. A rate-limited usage read does not count."
+            "value" : "Plays once when a window is used up, with the same line. A rate-limited usage read does not count."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "某个时段额度用完时播放一次，同时闪一下或显示提示行。读取额度被限流不算用完。"
+            "value" : "某个时段额度用完时播放一次，同时滑出提示行。读取额度被限流不算用完。"
           }
         }
       }
@@ -23305,6 +23401,22 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "运行中"
+          }
+        }
+      }
+    },
+    "Say when the 5-hour quota resets" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Say when the 5-hour quota resets"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 小时额度重置时提示"
           }
         }
       }
@@ -26950,22 +27062,6 @@
         }
       }
     },
-    "The gauge for that window flashes and its label turns orange. When that gauge is not in the closed notch, a short line appears under the camera instead. Once per window." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The gauge for that window flashes and its label turns orange. When that gauge is not in the closed notch, a short line appears under the camera instead. Once per window."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "该时段的额度表闪一下，标签变橙色。收起的刘海里没有这块额度表时，改为在摄像头下方短暂显示一行提示。每个时段只提醒一次。"
-          }
-        }
-      }
-    },
     "The iPhone is no longer nearby. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -26979,6 +27075,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这台 iPhone 已经不在附近，请再试一次。"
+          }
+        }
+      }
+    },
+    "The same line, in red. Once per window." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The same line, in red. Once per window."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同样滑出一行提示，红色。每个时段只提醒一次。"
           }
         }
       }
@@ -29409,6 +29521,22 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "更新内容"
+          }
+        }
+      }
+    },
+    "When a 5-hour window you used reaches its reset time, a line says the quota has reset. Not shown if the Mac was asleep then." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When a 5-hour window you used reaches its reset time, a line says the quota has reset. Not shown if the Mac was asleep then."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用过的 5 小时额度到了重置时间，会滑出一行“5 小时额度已重置”。如果当时 Mac 在睡眠，就不提示。"
           }
         }
       }

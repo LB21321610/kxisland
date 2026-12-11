@@ -288,6 +288,9 @@ final class ClaudeQuotaModel: ObservableObject {
     /// read never clears it). Nil until the account has been read.
     @Published private(set) var extraUsage: ClaudeExtraUsage?
     private(set) var lastReadAt: Date?
+    /// Reads of each tool's 5-hour window, for the run-out forecast (ClaudeQuotaForecast).
+    @Published private(set) var claudeFiveHourSamples: [ClaudeQuotaSample] = []
+    @Published private(set) var codexFiveHourSamples: [ClaudeQuotaSample] = []
 
     // Codex (see CodexQuota.swift)
     @Published private(set) var closedProvider = ClaudeQuotaSettings.closedProvider
@@ -822,6 +825,10 @@ final class ClaudeQuotaModel: ObservableObject {
         let changed = newest?.1 != snapshot
         if changed { snapshot = newest?.1 }
         if newest?.0 != snapshotSource { snapshotSource = newest?.0 }
+        if let snapshot, let five = snapshot.fiveHour {
+            let samples = Self.adding(five.usedPercentage, resetsAt: five.resetsAt, at: snapshot.cachedAt, to: claudeFiveHourSamples)
+            if samples != claudeFiveHourSamples { claudeFiveHourSamples = samples }
+        }
         evaluateAlerts()
         ClaudeIslandModel.logger.info("quota: read source=\(newest?.0 ?? "none", privacy: .public) 5h=\(newest?.1.fiveHour?.usedPercentage ?? -1, privacy: .public) 7d=\(newest?.1.sevenDay?.usedPercentage ?? -1, privacy: .public) changed=\(changed, privacy: .public)")
     }
@@ -881,6 +888,10 @@ final class ClaudeQuotaModel: ObservableObject {
         let newest = candidates.max { ($0.1.cachedAt ?? .distantPast) < ($1.1.cachedAt ?? .distantPast) }
         if newest?.1 != codexSnapshot { codexSnapshot = newest?.1 }
         if newest?.0 != codexSource { codexSource = newest?.0 }
+        if let codexSnapshot, let five = codexSnapshot.windows.first(where: { $0.windowMinutes == 300 }) {
+            let samples = Self.adding(five.usedPercentage, resetsAt: five.resetsAt, at: codexSnapshot.cachedAt, to: codexFiveHourSamples)
+            if samples != codexFiveHourSamples { codexFiveHourSamples = samples }
+        }
         evaluateAlerts()
         ClaudeIslandModel.logger.info("quota: codex source=\(newest?.0 ?? "none", privacy: .public) \(newest.map { Self.describe($0.1) } ?? "", privacy: .public)")
     }
@@ -888,6 +899,24 @@ final class ClaudeQuotaModel: ObservableObject {
     nonisolated static func describe(_ snapshot: CodexQuotaSnapshot) -> String {
         let windows = snapshot.windows.map { "\($0.windowMinutes)m=\(Int($0.usedPercentage.rounded()))" }
         return "plan=\(snapshot.planType ?? "?") \(windows.joined(separator: " "))"
+    }
+
+    // MARK: - Forecast
+
+    private static func adding(_ used: Double, resetsAt: Date?, at time: Date?, to samples: [ClaudeQuotaSample]) -> [ClaudeQuotaSample] {
+        var samples = samples
+        ClaudeQuotaForecast.record(ClaudeQuotaSample(time: time ?? Date(), used: used, resetsAt: resetsAt), into: &samples)
+        return samples
+    }
+
+    /// When Claude's 5-hour window runs out at the current pace.
+    func claudeForecast(now: Date) -> ClaudeQuotaForecast? {
+        ClaudeQuotaForecast.forecast(samples: claudeFiveHourSamples, now: now)
+    }
+
+    /// Same for Codex's 5-hour window.
+    func codexForecast(now: Date) -> ClaudeQuotaForecast? {
+        ClaudeQuotaForecast.forecast(samples: codexFiveHourSamples, now: now)
     }
 
     // MARK: - Alerts
@@ -1036,6 +1065,11 @@ final class ClaudeQuotaModel: ObservableObject {
 
 #if DEBUG
 extension ClaudeQuotaModel {
+    /// Debug only: replace one tool's 5-hour samples (forecast tests).
+    func debugSetSamples(codex: Bool, _ samples: [ClaudeQuotaSample]) {
+        if codex { codexFiveHourSamples = samples } else { claudeFiveHourSamples = samples }
+    }
+
     /// Debug only: the account state in one log line (`quota:state`).
     func logDebugState() {
         let now = Date()

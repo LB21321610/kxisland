@@ -226,8 +226,8 @@ struct ClaudeQuotaGauge: View {
 
     /// This window's alert is showing: flash once (no flash with reduce motion).
     private func flashIfAlerting() {
-        guard let alert = alerts.current, alert.matches(reading), !reduceMotion else { return }
-        alertTint = alert.isUsedUp ? ClaudeQuotaAlertStyle.usedUp : ClaudeQuotaAlertStyle.low
+        guard let alert = alerts.current, alert.isWarning, alert.matches(reading), !reduceMotion else { return }
+        alertTint = alert.tint
         alertFlash += 1
         sweepID += 1
     }

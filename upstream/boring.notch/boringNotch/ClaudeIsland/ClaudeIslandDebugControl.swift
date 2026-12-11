@@ -15,7 +15,9 @@
 //  "quota:probe" (read the usage through Claude Code's /usage now; skips the
 //  cooldown and the 15-minute limit; logs the result, never the screen) and
 //  "quota:refresh" (same as the "Refresh now" button) and
-//  "quota:state" (log the account status, backoff and Claude Code read times).
+//  "quota:state" (log the account status, backoff and Claude Code read times)
+//  and "quota:forecast[:<tool>:<used>:<used 30 min ago>:<reset in min>]" (log,
+//  or set, the 5-hour run-out forecast's samples).
 //  Also "settings:<pane>" / "settings:close", "settingsshot:<dir>" (Settings
 //  window page by page) and "lang:en" / "lang:zh-Hans" (switch language;
 //  relaunches). "snapshot:<dir>" also writes titled windows as titled-N.png.
@@ -169,6 +171,21 @@ enum ClaudeIslandDebugControl {
                 r.map { "\($0.provider):\($0.label)=\(Int($0.usedPercentage.rounded()))" } ?? "nil"
             }
             ClaudeIslandModel.logger.notice("debug quota:codex closed=\(quota.closedProvider.rawValue, privacy: .public) tab=\(quota.tabProvider.rawValue, privacy: .public) source=\(quota.codexSource ?? "none", privacy: .public) \(quota.codexSnapshot.map { ClaudeQuotaModel.describe($0) } ?? "nil", privacy: .public) failure=\(String(describing: quota.codexAccountFailure), privacy: .public) left=\(text(readings.left), privacy: .public) right=\(text(readings.right), privacy: .public)")
+            return
+        }
+        if command.hasPrefix("quota:forecast") {
+            // quota:forecast:<claude|codex>:<used now>:<used 30 min ago>:<reset in minutes>
+            let parts = command.split(separator: ":").map(String.init)
+            if parts.count >= 6, let usedNow = Double(parts[3]), let usedAgo = Double(parts[4]), let resetIn = Double(parts[5]) {
+                let now = Date()
+                let resetsAt = now.addingTimeInterval(resetIn * 60)
+                ClaudeQuotaModel.shared.debugSetSamples(codex: parts[2] == "codex", [
+                    ClaudeQuotaSample(time: now.addingTimeInterval(-30 * 60), used: usedAgo, resetsAt: resetsAt),
+                    ClaudeQuotaSample(time: now, used: usedNow, resetsAt: resetsAt),
+                ])
+            }
+            let quota = ClaudeQuotaModel.shared
+            ClaudeIslandModel.logger.notice("debug quota:forecast claude=\(String(describing: quota.claudeForecast(now: Date())), privacy: .public) samples=\(quota.claudeFiveHourSamples.count, privacy: .public) codex=\(String(describing: quota.codexForecast(now: Date())), privacy: .public) samples=\(quota.codexFiveHourSamples.count, privacy: .public)")
             return
         }
         if command.hasPrefix("quota:alert") {
@@ -340,7 +357,7 @@ enum ClaudeIslandDebugControl {
 
     /// Usage alerts: `quota:alertstate` (log settings, marks, queue),
     /// `quota:alertclear` (forget the marks), `quota:alertsound` (play the sound),
-    /// `quota:alertshow:<low|exhausted>:<claude|codex>:<minutes>` (show without marks),
+    /// `quota:alertshow:<low|critical|exhausted|reset>:<claude|codex>:<minutes>` (show without marks),
     /// `quota:alerteval:<claude|codex>:<minutes>:<used>[:<reset in minutes>]`
     /// (run the real check on one fake fresh window; reset defaults to 120).
     private static func handleQuotaAlert(_ command: String) {
@@ -362,8 +379,9 @@ enum ClaudeIslandDebugControl {
         case "alertsound":
             alerts.playSound()
         case "alertshow" where parts.count >= 5:
-            let level: ClaudeQuotaAlert.Level = parts[2] == "exhausted" ? .exhausted : .low
-            if let reading = reading(parts[3], parts[4], used: level == .exhausted ? 100 : 82, resetIn: 133) {
+            let level = ClaudeQuotaAlert.Level(rawValue: parts[2]) ?? .low
+            let used: Double = level == .exhausted ? 100 : level == .critical ? 96 : 82
+            if let reading = reading(parts[3], parts[4], used: used, resetIn: 133) {
                 alerts.debugShow(level, reading: reading)
             }
         case "alerteval" where parts.count >= 5:
@@ -389,6 +407,7 @@ enum ClaudeIslandDebugControl {
                        ClaudeQuotaSettings.closedProviderKey, ClaudeQuotaSettings.tabProviderKey,
                        ClaudeQuotaSettings.useCodexAccountKey,
                        ClaudeQuotaAlertSettings.lowEnabledKey, ClaudeQuotaAlertSettings.exhaustedSoundKey,
+                       ClaudeQuotaAlertSettings.criticalEnabledKey, ClaudeQuotaAlertSettings.resetNoticeKey,
                        ClaudeCodeUsageProbe.debugClaudePathKey, ClaudeQuotaSettings.debugTokenExpiredKey,
                        ClaudeQuotaSettings.debugRateLimitedKey, ClaudeQuotaSettings.debugSecurityToolFailsKey]
         let parts = assignment.split(separator: "=", maxSplits: 1).map(String.init)

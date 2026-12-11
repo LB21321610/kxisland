@@ -31,6 +31,8 @@ struct ClaudeUsageTabView: View {
                 codex: quota.codexSnapshot,
                 codexSource: quota.codexSource,
                 codexStale: quota.isCodexStale(now: context.date),
+                claudeForecast: quota.claudeForecast(now: context.date),
+                codexForecast: quota.codexForecast(now: context.date),
                 now: context.date,
                 onRefresh: {
                     ClaudeQuotaModel.shared.reloadNow(reason: "usage tab", userInitiated: true)
@@ -64,6 +66,9 @@ struct ClaudeUsageTabContent: View {
     var codex: CodexQuotaSnapshot? = nil
     var codexSource: String? = nil
     var codexStale = false
+    /// When each tool's 5-hour window runs out at the current pace.
+    var claudeForecast: ClaudeQuotaForecast? = nil
+    var codexForecast: ClaudeQuotaForecast? = nil
     let now: Date
     let onRefresh: () -> Void
 
@@ -136,12 +141,13 @@ struct ClaudeUsageTabContent: View {
     private var bothColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 0)
+            let roomy = codexRows.count <= 1
             VStack(alignment: .leading, spacing: 7) {
                 Group {
                     if snapshot?.fiveHour == nil && snapshot?.sevenDay == nil {
                         ClaudeUsageBarRow(content: tagged(.missing(label: noClaudeDataText), .claudeCode), palette: palette)
                     } else {
-                        ClaudeUsageBarRow(content: tagged(fiveHourRow, .claudeCode), palette: palette)
+                        ClaudeUsageBarRow(content: tagged(fiveHourRow, .claudeCode, roomy: roomy), palette: palette)
                         ClaudeUsageBarRow(content: tagged(weekRow, .claudeCode), palette: palette)
                     }
                 }
@@ -152,7 +158,7 @@ struct ClaudeUsageTabContent: View {
                         ClaudeUsageBarRow(content: tagged(.missing(label: String(localized: "No Codex usage data")), .codex), palette: palette)
                     } else {
                         ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                            ClaudeUsageBarRow(content: tagged(row, .codex), palette: palette)
+                            ClaudeUsageBarRow(content: tagged(row, .codex, roomy: roomy), palette: palette)
                         }
                     }
                 }
@@ -167,9 +173,16 @@ struct ClaudeUsageTabContent: View {
         accountStatus == .ok || accountStatus == .idle ? String(localized: "No quota data") : accountStatus.summary
     }
 
-    private func tagged(_ content: ClaudeUsageBarRow.Content, _ tool: AgentTool) -> ClaudeUsageBarRow.Content {
+    /// Both tools. Up to three rows keep the forecast line under the bar; four
+    /// rows have no room for it, so a run-out time takes the place of the
+    /// reset countdown ("lasts until the reset" is left out).
+    private func tagged(_ content: ClaudeUsageBarRow.Content, _ tool: AgentTool, roomy: Bool = true) -> ClaudeUsageBarRow.Content {
         var content = content
         content.tool = tool
+        if !roomy, content.note != nil {
+            if let short = content.shortNote { content.detail = short }
+            content.note = nil
+        }
         return content
     }
 
@@ -239,6 +252,8 @@ struct ClaudeUsageTabContent: View {
             let label = Self.codexWindowLabel(window.windowMinutes)
             guard !isPast(window.resetsAt) else { return .missing(label: label) }
             let left = max(0, 100 - min(Int(window.usedPercentage.rounded()), 100))
+            let forecast = window.windowMinutes == 300 ? codexForecast : nil
+            let note = forecastNote(forecast)
             var detail: String?
             if let resetsAt = window.resetsAt {
                 let seconds = resetsAt.timeIntervalSince(now)
@@ -253,7 +268,8 @@ struct ClaudeUsageTabContent: View {
             return .init(
                 label: label, value: "\(left)%", detail: detail,
                 fill: Double(left) / 100, usedPercentage: window.usedPercentage,
-                spoken: String(localized: "Codex \(label): \(left)% left. \(detail ?? "")")
+                spoken: String(localized: "Codex \(label): \(left)% left. \(detail ?? "")") + (note.map { " " + $0 } ?? ""),
+                note: note, shortNote: shortForecastNote(forecast)
             )
         }
     }
@@ -321,11 +337,40 @@ struct ClaudeUsageTabContent: View {
                 spokenReset = detail ?? ""
             }
         }
+        let note = forecastNote(claudeForecast)
         return .init(
             label: label, value: "\(left)%", detail: detail,
             fill: Double(left) / 100, usedPercentage: window.usedPercentage,
-            spoken: String(localized: "5-hour quota \(left)% left. \(spokenReset)")
+            spoken: String(localized: "5-hour quota \(left)% left. \(spokenReset)") + (note.map { " " + $0 } ?? ""),
+            note: note, shortNote: shortForecastNote(claudeForecast)
         )
+    }
+
+    /// "At this pace, runs out around 16:40" under a 5-hour bar.
+    private func forecastNote(_ forecast: ClaudeQuotaForecast?) -> String? {
+        switch forecast {
+        case let .runsOut(date):
+            return String(localized: "At this pace, runs out around \(Self.clockTime(date, now: now))")
+        case .lastsUntilReset:
+            return String(localized: "At this pace, lasts until the reset")
+        case nil:
+            return nil
+        }
+    }
+
+    /// "Out ~16:40", in place of the reset countdown; nil unless it runs out first.
+    private func shortForecastNote(_ forecast: ClaudeQuotaForecast?) -> String? {
+        guard case let .runsOut(date) = forecast else { return nil }
+        return String(localized: "Out ~\(Self.clockTime(date, now: now))")
+    }
+
+    /// "16:40", or "Thu 01:20" when it is not today.
+    static func clockTime(_ date: Date, now: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: AppLanguage.current.rawValue)
+        let sameDay = Calendar.current.isDate(date, inSameDayAs: now)
+        formatter.setLocalizedDateFormatFromTemplate(sameDay ? "HHmm" : "EEEHHmm")
+        return formatter.string(from: date)
     }
 
     private var weekRow: ClaudeUsageBarRow.Content {
@@ -511,6 +556,10 @@ struct ClaudeUsageBarRow: View {
         var isMissing = false
         /// Tool tag before the label (the Usage tab showing both tools).
         var tool: AgentTool? = nil
+        /// Small line under the bar (the 5-hour run-out forecast).
+        var note: String? = nil
+        /// A run-out time in a few words, for rows without room for the line.
+        var shortNote: String? = nil
 
         static func missing(label: String) -> Self {
             Self(label: label, value: "—", detail: nil, fill: 0, usedPercentage: 0,
@@ -554,6 +603,13 @@ struct ClaudeUsageBarRow: View {
             .frame(height: 8)
             .clipShape(RoundedRectangle(cornerRadius: 4))
             .animation(.spring(response: 0.6, dampingFraction: 0.85), value: content.fill)
+            if let note = content.note {
+                Text(note)
+                    .font(.system(size: 10).monospacedDigit())
+                    .foregroundStyle(.gray)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(content.spoken))
