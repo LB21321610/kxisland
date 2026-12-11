@@ -2,17 +2,17 @@
 
 **English** | [中文](README.zh-CN.md)
 
-> **2.7.3-kx.10 is the first official release.** The code went through several reviews and the bugs they found are fixed ([details](#code-review)). It has still only been checked on my own Mac and not on any other computer. Read the [disclaimer](#disclaimer) before installing.
+> **The latest version is 2.7.3-kx.13.** 2.7.3-kx.10 was the first official release. The code went through several reviews and the bugs they found are fixed ([details](#code-review)). It has still only been checked on my own Mac and not on any other computer. Read the [disclaimer](#disclaimer) before installing.
 
 kxisland is one macOS notch app made by combining [Boring Notch](https://github.com/TheBoredTeam/boring.notch) and [Open Island](https://github.com/Octane0411/open-vibe-island). The merge and the new features were written with Claude (through Claude Code).
 
-It keeps everything Boring Notch does (music, calendar, shelf, HUD) and adds Claude Code cards and usage, weather and device battery to the notch. The full list is under [Features](#features).
+It keeps everything Boring Notch does (music, calendar, shelf, HUD) and adds Claude Code and Codex cards, conversations, usage and usage alerts, audio bars that follow the music, weather and device battery to the notch. The full list is under [Features](#features).
 
 ## Features
 
-Latest version: **2.7.3-kx.10** (first official release). Everything below is in that version.
+Latest version: **2.7.3-kx.13**. Everything below is in that version.
 
-### Claude Code in the notch
+### Claude Code and Codex in the notch
 
 - **Permission cards**: when Claude Code asks to run a tool, the notch opens with the request. Click **Allow** or **Deny**, or **Later** to put it off. Requests the notch can't answer say "Approve this one in the terminal".
 - **Question cards**: when Claude asks you a question, pick an option (several if it allows) or type your own answer, then **Submit**.
@@ -20,19 +20,36 @@ Latest version: **2.7.3-kx.10** (first official release). Everything below is in
 - The notch opens by itself for permission requests and questions, and goes back to the tab you were on afterwards. Can be turned off.
 - **Claude indicator** in the closed notch while Claude is working or waiting for you, next to the music if music is playing.
 - A **Claude tab** in the open notch lists the tracked sessions (running and waiting).
+- **Conversations in the notch**: click a session in the Claude tab to see its last six messages. They update as Claude replies, and the notch grows a little taller while a conversation is open.
+- **Codex sessions** (the command line and the desktop app) show in the same tab, each session tagged "Claude" or "Codex", with permission and finished cards. On a Codex permission card, **Answer in Codex** hands the request back so Codex asks in its own window.
 - Sessions that were already running are picked up again when the app starts.
-- **Install / remove hooks** from Settings > Claude Code. A backup of `~/.claude/settings.json` is saved before every change.
+- **Install / remove hooks** from Settings > AI (the pane was called "Claude Code" before kx.13). A backup of `~/.claude/settings.json` is saved before every change.
+- **Codex hooks** are installed from Settings > AI > Codex. kxisland adds its own entries to `~/.codex/hooks.json`, backs up every file it changes, and marks its own hooks as trusted in Codex so they run without asking. Other hooks are never touched.
+- **Experimental, off by default, not recommended**: send a message from the notch into a Claude desktop app session (Settings > AI > Experimental). It drives the desktop app's window through Accessibility, behind your other windows, so an update to the desktop app or macOS can break it. If a send fails, the text is copied to the clipboard and is never sent to another session.
 
-### Claude usage
+### Usage (Claude and Codex)
 
 - **Usage bar** in the closed notch: how much of the 5-hour and weekly quotas is left, and the time until each resets. It sits next to the music or the Claude indicator, and can also show on its own when the notch is idle.
 - **Usage tab** in the open notch: both quotas with their reset times, extra usage (when your plan has it), and an estimated API cost of your Claude Code logs for today, this week's window and this month, from a built-in price table. Models without a price are left out and marked. The tab says where the numbers came from (for example "Claude Code · 3 min ago").
 - **Three ways to read usage**, the newest wins:
-  - your Claude account, using Claude Code's login in the Keychain (at most once a minute);
+  - your Claude account, using Claude Code's login in the Keychain (at most once a minute). The login is read through macOS's own `security` tool, which the Keychain item already trusts, so Claude Code's login renewals (about every 8 hours) should no longer bring back the Keychain password prompt. If that read fails, the previous way of reading is used;
   - Claude Code's status line while Claude is running;
   - Claude Code's own `/usage` panel, when the Keychain can't be used. kxisland starts Claude Code hidden for a few seconds, at most every 15 minutes and not while Claude is running. Nothing is sent to the model. This also renews an expired Claude login.
 - Usage is read again right after a quota window resets.
-- **Refresh now** in Settings > Claude Code > Usage bar.
+- **Refresh now** in Settings > AI > Usage bar.
+- **Codex usage**: the closed notch and the Usage tab can each show Claude, Codex or both (Settings > AI > Usage bar). Codex numbers come from Codex's session logs, or from your Codex account (on by default, at most every 5 minutes, and only while Codex usage is shown).
+
+### Usage alerts
+
+- Every window of Claude and Codex usage is watched. When **20% or less** is left, that window's gauge flashes once and its label turns orange (no sound). When a window is **used up**, a sound plays once.
+- If that gauge is not in the closed notch, a short line appears under the camera instead.
+- Each alert fires once per window, and waits while the notch is open.
+- Both alerts can be turned off in Settings > AI > Usage alerts.
+
+### Audio bars that follow the music
+
+- The four bars in the closed notch move with the sound of the app that is playing music (macOS 14.2 or later). The sound is only measured, never recorded or saved.
+- macOS asks for audio recording permission the first time. Without it, or on older macOS, the bars stay random as before. Settings > Appearance shows which mode is on and why.
 
 ### Weather
 
@@ -79,10 +96,17 @@ Everything Boring Notch does is kept:
 - [x] Bluetooth live activity: an AirPods-style animation when a device connects 🎧
 - [x] Weather view ⛅
 - [x] A new tab in the open notch with detailed Claude usage 📈
-- [ ] Support for other AI coding tools 🧩
+- [x] Codex sessions, cards and usage in the notch 🧩
+- [x] Usage alerts when a quota runs low or out 🔔
+- [x] Audio bars that follow the music 🎵
+- [x] Claude conversations in the notch 💬
+- [ ] Support for more AI coding tools 🧩
 
 ## Version history
 
+- **kx.13**: Codex sessions in the Claude tab with permission and finished cards; Codex usage in the closed notch and the Usage tab; usage alerts for Claude and Codex; the "Claude Code" settings pane renamed to "AI"; kxisland's own Codex hooks are trusted automatically; four fixes from a code review (no Codex process in the background unless Codex usage is shown, no retry every minute after a failed Codex account read, no crash when Codex exits early, Codex prompts starting with "<" show in the conversation view).
+- **kx.12**: audio bars in the closed notch follow the music; Claude conversations in the Claude tab; experimental sending to Claude desktop app sessions (off by default); typing now works in the free-form answer of a question card; scrolling fast in the session list no longer closes the notch.
+- **kx.11**: Claude Code's login is read through macOS's `security` tool first, so the Keychain password prompt should no longer come back after each login renewal.
 - **kx.10** (first official release): when the account endpoint is rate limited (429), usage is read through Claude Code and the endpoint is left alone until the back-off ends; six fixes from a review of that fallback; a security review of those fixes found no vulnerabilities.
 - **kx.9**: new About page: release name shows the kx version, "New features I made" lists what this version adds, and the Boring Notch team line at the bottom is removed.
 - **kx.8**: usage is read through Claude Code's `/usage` panel when the Keychain can't be used (Claude Code rewrites its Keychain item each time it renews the login, which takes away "Always Allow"). This replaces the kx.5 login renewal switch. Checked on my Mac through a real login expiry.
@@ -96,7 +120,7 @@ Everything Boring Notch does is kept:
 
 Release notes from kx.5 on are on the [Releases](https://github.com/LB21321610/kxisland/releases) page.
 
-**Not checked yet**: the location permission prompt for the Weather tab, the device connect line with real AirPods after the last timing change, an iPhone read after hours locked, a real 429 from the account endpoint (only simulated so far), and anything on another computer.
+**Not checked yet**: the location permission prompt for the Weather tab, the device connect line with real AirPods after the last timing change, an iPhone read after hours locked, a real 429 from the account endpoint (only simulated so far), the `security` Keychain read across a real Claude Code login renewal, experimental sending with the desktop app in English (only tested with Claude desktop app 18.57950.1 in Chinese), Codex on a paid plan (only a free plan so far), and anything on another computer.
 
 ## Code review
 
@@ -108,7 +132,9 @@ In v2.7.3-kx.4 the whole project was reviewed with Claude Code. Only bugs that c
 - Reconnecting to the Claude hooks bridge retried every 2 seconds instead of backing off up to 30 seconds.
 - Token counts near a unit boundary showed as "1000K" instead of "1M".
 
-How the fixes were checked: the Debug build compiles; the changed functions were tested with small programs; the Usage tab fix was tried in the running Debug app; the Release build was installed and started on my own Mac. The fixes have **not** been tried on any other computer, and the review does not mean the app is free of bugs.
+Later releases were reviewed again (kx.5, kx.10 and kx.13); their fixes are listed under [Version history](#version-history).
+
+How the kx.4 fixes were checked: the Debug build compiles; the changed functions were tested with small programs; the Usage tab fix was tried in the running Debug app; the Release build was installed and started on my own Mac. The fixes have **not** been tried on any other computer, and the review does not mean the app is free of bugs.
 
 ## Download
 
@@ -124,16 +150,20 @@ Get the `.dmg` from [Releases](https://github.com/LB21321610/kxisland/releases).
    xattr -dr com.apple.quarantine "/Applications/Boring Notch.app"
    ```
 
-3. For the Claude features: Settings > Claude Code > **Install hooks**. This changes `~/.claude/settings.json`; a backup copy is saved next to it first.
-4. For the usage bar: Settings > Claude Code > Usage bar > **Refresh now**, then choose **Always Allow** in the Keychain prompt. If you skip this, or the access is lost later, usage is read through Claude Code instead (see [Claude usage](#claude-usage)).
-5. For device battery: Settings > Devices > **Add iPhone…** or **Add Device…**, and allow Bluetooth when macOS asks. macOS may ask again after an update.
-6. Updates: from 2.7.3-kx.5 on, the app updates itself from this repository's Releases. It checks once a day and asks before installing; you can also click **Check for Updates…** in the menu bar icon or in Settings > About. Versions before kx.5 cannot do this: install the latest version by hand once.
+3. For the Claude features: Settings > AI > **Install hooks**. This changes `~/.claude/settings.json`; a backup copy is saved next to it first.
+4. For the usage bar: Settings > AI > Usage bar > **Refresh now**, then choose **Always Allow** in the Keychain prompt if one appears. If you skip this, or the access is lost later, usage is read through Claude Code instead (see [Usage](#usage-claude-and-codex)).
+5. For Codex: Settings > AI > Codex > **Install hooks**. New Codex sessions use them.
+6. For audio bars that follow the music: allow audio recording when macOS asks. For experimental sending to the Claude desktop app: allow Accessibility. macOS may ask for both again after an update, because the app's signature changes.
+7. For device battery: Settings > Devices > **Add iPhone…** or **Add Device…**, and allow Bluetooth when macOS asks. macOS may ask again after an update.
+8. Updates: from 2.7.3-kx.5 on, the app updates itself from this repository's Releases. It checks once a day and asks before installing; you can also click **Check for Updates…** in the menu bar icon or in Settings > About. Versions before kx.5 cannot do this: install the latest version by hand once.
 
 ## Requirements
 
 - Apple silicon Mac (the build is arm64 only).
 - macOS 14 or later is the build target, but only macOS 26.6 has been tried.
+- macOS 14.2 or later for audio bars that follow the music.
 - Claude Code, signed in, for the Claude features.
+- Codex (command line or desktop app), for the Codex features.
 - Bluetooth, for device battery.
 
 ## Disclaimer
@@ -142,7 +172,10 @@ Get the `.dmg` from [Releases](https://github.com/LB21321610/kxisland/releases).
 - It has **only been checked on my own computer** (an Apple silicon MacBook with a notch, macOS 26.6). It has not been tried on any other Mac, macOS version, display setup or Claude Code version. **It is not promised to work anywhere else.**
 - The software is provided **as is, without any warranty**, as stated in sections 15 and 16 of the GPL-3.0. You use it at your own risk. I am not responsible for crashes, data loss, changed settings or any other problem it causes.
 - Installing the hooks edits your Claude Code settings file (a backup is made first). Approving or denying a request in the notch has the same effect as doing it in Claude Code.
-- When the Keychain can't be used, kxisland starts Claude Code in the background for a few seconds (with hooks turned off) to read its `/usage` panel, which also renews an expired sign-in. Turn it off in Settings > Claude Code ("Read usage through Claude Code when the Keychain can't be used") if you do not want that.
+- When the Keychain can't be used, kxisland starts Claude Code in the background for a few seconds (with hooks turned off) to read its `/usage` panel, which also renews an expired sign-in. Turn it off in Settings > AI ("Read usage through Claude Code when the Keychain can't be used") if you do not want that.
+- Installing the Codex hooks edits `~/.codex/hooks.json` (and turns on hooks in `~/.codex/config.toml` if they are off) after saving backups, then marks kxisland's own hooks as trusted in Codex. Reading Codex usage from your account starts Codex in the background for about a second (no session, nothing sent to the model). Turn it off in Settings > AI > Codex if you do not want that.
+- The audio bars only measure how loud the music app is; the sound is never recorded or saved.
+- Experimental sending to the Claude desktop app drives that app's window through Accessibility and private macOS calls. It is off by default and not recommended.
 - Device battery reads only the devices you add. The iPhone is reached over Bluetooth Low Energy for about a second at a time.
 - The Weather tab sends the chosen city's (or your current location's) coordinates to Open-Meteo. Open-Meteo's free service is for non-commercial use.
 - The usage bar reads Claude Code's own sign-in from your Keychain and asks Anthropic for your usage through an undocumented endpoint, which may stop working at any time.
@@ -151,7 +184,7 @@ Get the `.dmg` from [Releases](https://github.com/LB21321610/kxisland/releases).
 ## Thanks
 
 - **[Boring Notch](https://github.com/TheBoredTeam/boring.notch)** by TheBoredTeam: the notch app this is built on.
-- **[Open Island](https://github.com/Octane0411/open-vibe-island)** by Octane0411 and contributors: the Claude Code hooks, session tracking and cards.
+- **[Open Island](https://github.com/Octane0411/open-vibe-island)** by Octane0411 and contributors: the Claude Code and Codex hooks, session tracking and cards.
 - **Claude** by Anthropic: wrote the merge and the new features together with me in Claude Code.
 
 ## Licence
@@ -163,7 +196,7 @@ GPL-3.0, the same as both original projects (see [`upstream/boring.notch/LICENSE
 ### Layout
 
 - `upstream/open-vibe-island/`: Open Island (Swift package, macOS 14+, Swift 6.2). Agent hooks, bridge socket, session state, approval, question and finished cards.
-- `upstream/boring.notch/`: Boring Notch (Xcode project, macOS 14+). Notch window, music, calendar, shelf, HUD, plus the kxisland code (Claude, usage, weather, devices) in `boringNotch/ClaudeIsland/`.
+- `upstream/boring.notch/`: Boring Notch (Xcode project, macOS 14+). Notch window, music, calendar, shelf, HUD, plus the kxisland code (Claude, Codex, usage, alerts, weather, devices) in `boringNotch/ClaudeIsland/`.
 - `tools/dev/`: test, package and install scripts.
 - `docs/`: plans, handoff notes and release-note drafts (in Chinese). Kept locally, not in this repository.
 
