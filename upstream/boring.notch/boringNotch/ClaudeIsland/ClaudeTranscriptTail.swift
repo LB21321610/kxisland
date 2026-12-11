@@ -41,19 +41,22 @@ enum ClaudeTranscriptTail {
         case codex
     }
 
-    /// A Codex rollout file: the hooks' path, else the newest
-    /// ~/.codex/sessions/**/rollout-*-<session id>.jsonl.
+    /// A Codex rollout file: the hooks' path, else
+    /// ~/.codex/sessions/YYYY/MM/DD/rollout-*-<session id>.jsonl, searched
+    /// from the newest day.
     static func codexTranscriptURL(sessionID: String, knownPath: String?) -> URL? {
         let fm = FileManager.default
         if let knownPath, !knownPath.isEmpty, fm.fileExists(atPath: knownPath) {
             return URL(fileURLWithPath: knownPath)
         }
         guard sessionID.range(of: "^[A-Za-z0-9-]{8,64}$", options: .regularExpression) != nil else { return nil }
-        let root = fm.homeDirectoryForCurrentUser.appendingPathComponent(".codex/sessions", isDirectory: true)
-        guard let enumerator = fm.enumerator(at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else { return nil }
-        for case let url as URL in enumerator
-        where url.lastPathComponent.hasPrefix("rollout-") && url.lastPathComponent.hasSuffix("-\(sessionID).jsonl") {
-            return url
+        // Day folders newest first: a session being looked at is usually
+        // recent, so this stops long before the whole tree is listed.
+        let suffix = "-\(sessionID).jsonl"
+        for day in CodexQuotaLogReader.dayDirectories(root: CodexQuotaLogReader.sessionsRoot) {
+            if let url = CodexQuotaLogReader.rolloutFiles(in: day).first(where: { $0.lastPathComponent.hasSuffix(suffix) }) {
+                return url
+            }
         }
         return nil
     }
@@ -166,13 +169,14 @@ enum ClaudeTranscriptTail {
     }
 
     /// What the user typed in one Codex input part; nil for the instructions
-    /// and context Codex adds (AGENTS.md, `<environment_context>` and other
-    /// `<tag>…</tag>` blocks). For the desktop app's "Files mentioned by the
-    /// user" wrapper, only the request after "## My request…" is kept.
+    /// and context Codex adds (AGENTS.md, `<environment_context>` and the
+    /// other blocks in `codexContextTags`). For the desktop app's "Files
+    /// mentioned by the user" wrapper, only the request after "## My request…"
+    /// is kept.
     private static func codexUserText(_ raw: String) -> String? {
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !text.hasPrefix("# AGENTS.md instructions") else { return nil }
-        if text.hasPrefix("<"), text.hasSuffix(">") { return nil }
+        if isCodexContextBlock(text) { return nil }
         if text.hasPrefix("# Files mentioned by the user"),
            let marker = text.range(of: "\n## My request") {
             let rest = text[marker.upperBound...]
@@ -181,6 +185,23 @@ enum ClaudeTranscriptTail {
             }
         }
         return text.isEmpty ? nil : text
+    }
+
+    /// Blocks Codex itself adds to the user's turn.
+    private static let codexContextTags: Set<String> = [
+        "environment_context", "user_instructions", "user_shell_command",
+        "turn_aborted", "subagent_notification", "INSTRUCTIONS",
+    ]
+
+    /// `<tag …>…</tag>` with the same tag at both ends, and the tag one Codex
+    /// adds (a known name, or snake_case like they all are): a prompt the user
+    /// typed, such as `<div>…</div>` or `<T: Hashable>`, is kept.
+    private static func isCodexContextBlock(_ text: String) -> Bool {
+        guard text.hasPrefix("<"),
+              let open = text.range(of: "^<([A-Za-z_][A-Za-z0-9_-]*)", options: .regularExpression) else { return false }
+        let tag = String(text[open].dropFirst())
+        guard text.hasSuffix("</\(tag)>") else { return false }
+        return codexContextTags.contains(tag) || tag.contains("_")
     }
 
     /// A prompt the user typed; nil for tool results and for text Claude Code

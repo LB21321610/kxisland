@@ -324,7 +324,8 @@ final class ClaudeQuotaModel: ObservableObject {
     /// The Usage tab is on screen: it needs the quota even when the
     /// closed-notch gauges are turned off.
     private var isUsageTabVisible = false
-    /// A usage alert is on (ClaudeQuotaAlert): both tools are read, whatever is shown.
+    /// A usage alert is on (ClaudeQuotaAlert): both tools are read, whatever is
+    /// shown (Codex from its session logs only, unless Codex is shown).
     private var alertsEnabled = ClaudeQuotaAlertSettings.isAnyEnabled
 
     /// Usage is read on a timer when the closed-notch gauges are on, the
@@ -332,14 +333,21 @@ final class ClaudeQuotaModel: ObservableObject {
     /// decides what the closed notch shows.
     private var isReading: Bool { isEnabled || isUsageTabVisible || alertsEnabled }
 
-    /// Something on screen (or in the closed notch) shows Claude's usage.
+    /// Something on screen (or in the closed notch) shows Claude's usage, or an alert needs it.
     private var needsClaude: Bool {
         (isEnabled && closedProvider.showsClaude) || (isUsageTabVisible && tabProvider.showsClaude) || alertsEnabled
     }
 
     /// Same for Codex.
     private var needsCodex: Bool {
-        (isEnabled && closedProvider.showsCodex) || (isUsageTabVisible && tabProvider.showsCodex) || alertsEnabled
+        isCodexShown || alertsEnabled
+    }
+
+    /// The closed notch or the Usage tab shows Codex's usage. Only then is the
+    /// Codex account asked (`codex app-server`); for the alerts alone the
+    /// session logs are enough, since Codex writes its limits on every turn.
+    private var isCodexShown: Bool {
+        (isEnabled && closedProvider.showsCodex) || (isUsageTabVisible && tabProvider.showsCodex)
     }
 
     private init() {}
@@ -498,8 +506,9 @@ final class ClaudeQuotaModel: ObservableObject {
         // example one waiting on a Keychain dialog). That read reschedules the
         // reset read when it finishes.
         guard userInitiated || loadsInFlight == 0 else { return }
-        // Nothing shows Claude's usage (only Codex is chosen): do not read it,
-        // except for "Refresh now" (it also grants Keychain access).
+        // Nothing shows Claude's usage (only Codex is chosen) and the alerts
+        // are off: do not read it, except for "Refresh now" (it also grants
+        // Keychain access).
         guard needsClaude || userInitiated else { return }
         loadsInFlight += 1
         Task { @MainActor [weak self] in
@@ -819,9 +828,9 @@ final class ClaudeQuotaModel: ObservableObject {
 
     // MARK: - Codex
 
-    /// Reads the Codex session logs (every tick) and, when that is on, the
-    /// Codex account: at most every 5 minutes, sooner after a shown reset time
-    /// or for "Refresh now". One read at a time.
+    /// Reads the Codex session logs (every tick) and, when that is on and
+    /// Codex's usage is shown, the Codex account: at most every 5 minutes,
+    /// sooner after a shown reset time or for "Refresh now". One read at a time.
     private func loadCodex(userInitiated: Bool) {
         guard needsCodex, !codexLoadInFlight else { return }
         codexLoadInFlight = true
@@ -830,7 +839,7 @@ final class ClaudeQuotaModel: ObservableObject {
             defer { self.codexLoadInFlight = false }
             let logSnapshot = await Task.detached(priority: .utility) { CodexQuotaLogReader.load() }.value
             if let logSnapshot { self.codexLogSnapshot = logSnapshot }
-            if self.useCodexAccount, self.shouldAskCodexAccount(userInitiated: userInitiated) {
+            if self.useCodexAccount, self.isCodexShown, self.shouldAskCodexAccount(userInitiated: userInitiated) {
                 self.lastCodexAccountAttempt = Date()
                 let result = await CodexQuotaProbe.read()
                 if self.useCodexAccount {
@@ -854,6 +863,10 @@ final class ClaudeQuotaModel: ObservableObject {
         let elapsed = Date().timeIntervalSince(last)
         if userInitiated { return elapsed >= ClaudeQuotaSettings.minManualCodexInterval }
         if elapsed >= ClaudeQuotaSettings.codexAccountInterval { return true }
+        // After a failed read (not signed in, no answer) only the 5-minute
+        // interval applies: an old log window past its reset would otherwise
+        // start `codex app-server` every minute.
+        guard codexAccountFailure == nil else { return false }
         let now = Date()
         let passedReset = codexSnapshot?.windows.contains { ($0.resetsAt ?? .distantFuture) <= now } ?? false
         return passedReset && elapsed >= ClaudeQuotaSettings.codexResetInterval

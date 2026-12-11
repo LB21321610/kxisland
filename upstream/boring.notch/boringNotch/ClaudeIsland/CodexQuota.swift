@@ -49,25 +49,85 @@ enum CodexQuotaLogReader {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/sessions", isDirectory: true)
     }
 
+    /// Files kept from the last full scan: enough that a session started
+    /// days ago and still running is found without walking the whole tree.
+    static let cachedFiles = 32
+    /// The whole tree is walked at most this often; in between only the
+    /// cached files and the newest day folders are looked at.
+    static let fullScanInterval: TimeInterval = 10 * 60
+    /// Newest YYYY/MM/DD folders looked at between full scans (new sessions).
+    static let recentDays = 2
+
+    private final class Cache: @unchecked Sendable {
+        let lock = NSLock()
+        var root: URL?
+        var files: [URL] = []
+        var scannedAt: Date?
+    }
+
+    private static let cache = Cache()
+
     /// The newest rate-limit record in Codex's session logs, or nil.
-    static func load(root: URL = sessionsRoot) -> CodexQuotaSnapshot? {
+    static func load(root: URL = sessionsRoot, now: Date = Date()) -> CodexQuotaSnapshot? {
+        cache.lock.lock()
+        defer { cache.lock.unlock() }
         let fm = FileManager.default
-        guard let enumerator = fm.enumerator(
-            at: root,
-            includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey],
-            options: [.skipsHiddenFiles]
-        ) else { return nil }
-        var files: [(url: URL, modified: Date)] = []
-        for case let url as URL in enumerator
-        where url.lastPathComponent.hasPrefix("rollout-") && url.pathExtension == "jsonl" {
-            let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey])
-            guard values?.isRegularFile == true else { continue }
-            files.append((url, values?.contentModificationDate ?? .distantPast))
+        guard fm.fileExists(atPath: root.path) else { return nil }
+        var candidates: [URL]
+        if cache.root == root, let scannedAt = cache.scannedAt,
+           now.timeIntervalSince(scannedAt) < fullScanInterval {
+            candidates = cache.files
+            for day in dayDirectories(root: root).prefix(recentDays) {
+                candidates += rolloutFiles(in: day)
+            }
+        } else {
+            candidates = allRolloutFiles(root: root)
+            cache.root = root
+            cache.scannedAt = now
         }
-        let newest = files.sorted { $0.modified > $1.modified }.prefix(maxFiles)
-        return newest
+        var seen = Set<String>()
+        let files: [(url: URL, modified: Date)] = candidates.compactMap { url in
+            guard seen.insert(url.path).inserted,
+                  let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey]),
+                  values.isRegularFile == true else { return nil }
+            return (url, values.contentModificationDate ?? .distantPast)
+        }
+        let sorted = files.sorted { $0.modified > $1.modified }
+        cache.files = sorted.prefix(cachedFiles).map(\.url)
+        return sorted.prefix(maxFiles)
             .compactMap { latestRecord(in: $0.url, modified: $0.modified) }
             .max { ($0.cachedAt ?? .distantPast) < ($1.cachedAt ?? .distantPast) }
+    }
+
+    /// The YYYY/MM/DD folders under `root`, newest first. Lists folders only.
+    static func dayDirectories(root: URL) -> [URL] {
+        func children(_ url: URL) -> [URL] {
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []
+            return names.filter { !$0.hasPrefix(".") && Int($0) != nil }
+                .sorted { (Int($0) ?? 0) > (Int($1) ?? 0) }
+                .map { url.appendingPathComponent($0, isDirectory: true) }
+        }
+        return children(root).flatMap { year in
+            children(year).flatMap { month in children(month) }
+        }
+    }
+
+    static func rolloutFiles(in directory: URL) -> [URL] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        return names.filter { $0.hasPrefix("rollout-") && $0.hasSuffix(".jsonl") }
+            .map { directory.appendingPathComponent($0) }
+    }
+
+    private static func allRolloutFiles(root: URL) -> [URL] {
+        guard let enumerator = FileManager.default.enumerator(
+            at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]
+        ) else { return [] }
+        var files: [URL] = []
+        for case let url as URL in enumerator
+        where url.lastPathComponent.hasPrefix("rollout-") && url.pathExtension == "jsonl" {
+            files.append(url)
+        }
+        return files
     }
 
     /// The last `token_count` event with rate limits, read from the end of the
@@ -181,13 +241,30 @@ enum CodexQuotaProbe {
     }
 
     /// Starts `codex app-server`, sends one request (id 2) and quits it.
-    /// Returns the raw answer line, or the error the server gave.
+    /// Returns the raw answer line, or the error the server gave. Waits
+    /// without holding a thread: the answer, the end of the output or the
+    /// timeout resumes it.
     static func call(method: String, paramsJSON: String? = nil) async -> Result<Data, Failure> {
         guard let executable = codexExecutable() else { return .failure(.codexNotFound) }
-        return await Task.detached(priority: .utility) { run(executable, method: method, paramsJSON: paramsJSON) }.value
+        return await withCheckedContinuation { continuation in
+            start(executable, method: method, paramsJSON: paramsJSON) { continuation.resume(returning: $0) }
+        }
     }
 
-    private static func run(_ executable: URL, method: String, paramsJSON: String?) -> Result<Data, Failure> {
+    /// One app-server run: its output buffer and whether it has been answered.
+    private final class Exchange: @unchecked Sendable {
+        let lock = NSLock()
+        var buffer = Data()
+        var isFinished = false
+    }
+
+    /// Calls `completion` exactly once.
+    private static func start(
+        _ executable: URL,
+        method: String,
+        paramsJSON: String?,
+        completion: @escaping @Sendable (Result<Data, Failure>) -> Void
+    ) {
         let process = Process()
         process.executableURL = executable
         process.arguments = ["app-server"]
@@ -203,25 +280,41 @@ enum CodexQuotaProbe {
         process.standardInput = input
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
+        let writer = input.fileHandleForWriting
+        // If Codex exits before reading its input, a write would raise SIGPIPE
+        // and end kxisland: make it fail with EPIPE instead.
+        _ = fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1)
 
-        let lock = NSLock()
-        var buffer = Data()
-        var answer: Result<Data, Failure>?
-        let done = DispatchSemaphore(value: 0)
+        let exchange = Exchange()
+        let finish: @Sendable (Result<Data, Failure>) -> Void = { result in
+            exchange.lock.lock()
+            let first = !exchange.isFinished
+            exchange.isFinished = true
+            exchange.lock.unlock()
+            guard first else { return }
+            output.fileHandleForReading.readabilityHandler = nil
+            completion(result)
+            // Closing stdin ends the app-server; terminate it if it does not.
+            DispatchQueue.global(qos: .utility).async {
+                try? writer.close()
+                let deadline = Date().addingTimeInterval(1)
+                while process.isRunning, Date() < deadline { usleep(20_000) }
+                if process.isRunning { process.terminate() }
+            }
+        }
+
         output.fileHandleForReading.readabilityHandler = { handle in
             let data = handle.availableData
-            lock.lock()
-            defer { lock.unlock() }
-            guard answer == nil else { return }
-            if data.isEmpty {
-                answer = .failure(.badResponse)
-                done.signal()
+            guard !data.isEmpty else {
+                finish(.failure(.badResponse))
                 return
             }
-            buffer.append(data)
-            while let newline = buffer.firstIndex(of: UInt8(ascii: "\n")) {
-                let line = buffer[buffer.startIndex..<newline]
-                buffer.removeSubrange(buffer.startIndex...newline)
+            var answer: Result<Data, Failure>?
+            exchange.lock.lock()
+            exchange.buffer.append(data)
+            while answer == nil, let newline = exchange.buffer.firstIndex(of: UInt8(ascii: "\n")) {
+                let line = exchange.buffer[exchange.buffer.startIndex..<newline]
+                exchange.buffer.removeSubrange(exchange.buffer.startIndex...newline)
                 if let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
                    (object["id"] as? NSNumber)?.intValue == 2 {
                     if let error = object["error"] as? [String: Any] {
@@ -229,39 +322,28 @@ enum CodexQuotaProbe {
                     } else {
                         answer = .success(Data(line))
                     }
-                    done.signal()
-                    return
                 }
             }
+            exchange.lock.unlock()
+            if let answer { finish(answer) }
         }
 
         do {
             try process.run()
         } catch {
             output.fileHandleForReading.readabilityHandler = nil
-            return .failure(.launchFailed)
+            completion(.failure(.launchFailed))
+            return
         }
         let requests = [
             #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"kxisland","version":"1"}}}"#,
             #"{"jsonrpc":"2.0","method":"initialized"}"#,
             #"{"jsonrpc":"2.0","id":2,"method":"\#(method)""# + (paramsJSON.map { ",\"params\":\($0)" } ?? "") + "}",
         ]
-        let writer = input.fileHandleForWriting
         try? writer.write(contentsOf: Data((requests.joined(separator: "\n") + "\n").utf8))
-
-        let timedOut = done.wait(timeout: .now() + timeout) == .timedOut
-        output.fileHandleForReading.readabilityHandler = nil
-        // Closing stdin ends the app-server; terminate in case it does not.
-        try? writer.close()
-        if process.isRunning {
-            let deadline = Date().addingTimeInterval(1)
-            while process.isRunning, Date() < deadline { usleep(20_000) }
-            if process.isRunning { process.terminate() }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout) {
+            finish(.failure(.timedOut))
         }
-        lock.lock()
-        defer { lock.unlock() }
-        if timedOut, answer == nil { return .failure(.timedOut) }
-        return answer ?? .failure(.badResponse)
     }
 
     /// The answer to request 2, or nil for any other line.
@@ -290,8 +372,10 @@ enum CodexQuotaProbe {
 /// `hooks/list` says which of kxisland's hooks are not trusted yet;
 /// `trustPending` trusts them the way the Codex app does (`config/batchWrite`
 /// of `hooks.state."<key>".trusted_hash` = the hook's current hash). Only
-/// hooks from the user's hooks.json whose command runs OpenIslandHooks are
-/// ever trusted; other hooks are left alone.
+/// hooks from the user's hooks.json whose command is exactly the one
+/// kxisland's installer writes (`command`, the quoted path of the managed
+/// hooks helper) are ever trusted; other hooks are left alone, including
+/// other copies of OpenIslandHooks.
 enum CodexHookTrustCheck {
     struct Result: Equatable, Sendable {
         var managed: Int
@@ -311,8 +395,6 @@ enum CodexHookTrustCheck {
         case failed(String)
     }
 
-    static let marker = "OpenIslandHooks"
-
     private static func listHooks() async -> [[String: Any]]? {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let params = #"{"cwds":["\#(home)"]}"#
@@ -324,9 +406,10 @@ enum CodexHookTrustCheck {
     }
 
     /// kxisland's hooks that are new or changed since they were trusted.
-    static func pending(in hooks: [[String: Any]]) -> [PendingHook] {
+    /// `command` is the exact command kxisland's installer writes.
+    static func pending(in hooks: [[String: Any]], command: String) -> [PendingHook] {
         hooks.compactMap { hook in
-            guard (hook["command"] as? String)?.contains(marker) == true,
+            guard hook["command"] as? String == command,
                   hook["source"] as? String == "user",
                   hook["isManaged"] as? Bool != true,
                   let status = hook["trustStatus"] as? String, status == "untrusted" || status == "modified",
@@ -351,9 +434,9 @@ enum CodexHookTrustCheck {
     }
 
     /// Trusts kxisland's untrusted hooks in Codex.
-    static func trustPending() async -> TrustOutcome {
+    static func trustPending(command: String) async -> TrustOutcome {
         guard let hooks = await listHooks() else { return .failed("hooks/list") }
-        let pending = pending(in: hooks)
+        let pending = pending(in: hooks, command: command)
         guard !pending.isEmpty else { return .nothingToTrust }
         guard let params = trustParams(pending) else { return .failed("encode") }
         switch await CodexQuotaProbe.call(method: "config/batchWrite", paramsJSON: params) {
@@ -367,11 +450,11 @@ enum CodexHookTrustCheck {
         }
     }
 
-    static func check() async -> Result? {
+    static func check(command: String) async -> Result? {
         guard let hooks = await listHooks() else { return nil }
         var managed = 0
         var untrusted = 0
-        for hook in hooks where (hook["command"] as? String)?.contains(marker) == true {
+        for hook in hooks where hook["command"] as? String == command {
             managed += 1
             if hook["trustStatus"] as? String != "trusted" { untrusted += 1 }
         }

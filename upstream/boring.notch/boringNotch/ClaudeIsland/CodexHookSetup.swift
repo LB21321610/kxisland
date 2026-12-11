@@ -11,7 +11,9 @@
 //  Codex runs new hooks only once they are trusted: after installing, and
 //  whenever Settings finds kxisland's own hooks untrusted (for example after
 //  an update changed them), kxisland trusts them in Codex the way the Codex
-//  app does (CodexHookTrustCheck.trustPending). Other hooks are never touched.
+//  app does (CodexHookTrustCheck.trustPending). Only hooks whose command is
+//  exactly the one kxisland installs are trusted; other hooks, including
+//  other copies of OpenIslandHooks, are never touched.
 //
 
 import Foundation
@@ -33,6 +35,12 @@ final class CodexHookSetup: ObservableObject {
     private init() {}
 
     var codexDirectory: URL { manager.codexDirectory }
+
+    /// The command kxisland's installer writes into hooks.json (the quoted
+    /// path of the managed hooks helper); the trust check matches it exactly.
+    private var managedCommand: String {
+        CodexHookInstaller.hookCommand(for: manager.managedHooksBinaryURL.path)
+    }
 
     /// Codex has been used on this Mac (~/.codex exists).
     var isCodexPresent: Bool {
@@ -59,15 +67,16 @@ final class CodexHookSetup: ObservableObject {
             untrustedCount = nil
             return
         }
+        let command = managedCommand
         trustTask = Task { @MainActor [weak self] in
-            var result = await CodexHookTrustCheck.check()
+            var result = await CodexHookTrustCheck.check(command: command)
             if let untrusted = result?.untrusted, untrusted > 0 {
-                let outcome = await CodexHookTrustCheck.trustPending()
+                let outcome = await CodexHookTrustCheck.trustPending(command: command)
                 guard let self, !Task.isCancelled else { return }
                 ClaudeIslandModel.logger.notice("Codex hooks auto-trust \(String(describing: outcome), privacy: .public)")
                 switch outcome {
                 case .trusted:
-                    result = await CodexHookTrustCheck.check()
+                    result = await CodexHookTrustCheck.check(command: command)
                 case .overridden:
                     self.lastError = String(localized: "Codex settings managed elsewhere decide which hooks run, so kxisland could not trust its hooks.")
                 case let .failed(reason):

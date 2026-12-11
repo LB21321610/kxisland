@@ -13,6 +13,10 @@
 //    stores the window's reset time (UserDefaults, so a relaunch does not
 //    repeat it). A new reset time, or usage dropping 5 points below the
 //    threshold, lets it fire again.
+//  - An alert that cannot show yet (notch open, full-screen app, HUD) waits
+//    until it can, so the mark never covers an alert nobody saw. It is
+//    dropped only when its window resets or usage falls back below the
+//    threshold.
 //  - Readings whose reset time has passed or that are older than the stale
 //    limit (30 min) never fire. An HTTP 429 from the usage endpoint is not
 //    "used up": only a reading at 100% is.
@@ -40,8 +44,8 @@ enum ClaudeQuotaAlertSettings {
     static let sameWindowTolerance: TimeInterval = 60 * 60
 
     static let bannerSeconds: TimeInterval = 3
-    /// An alert waiting for the row (HUD, device line, open notch) is dropped after this.
-    static let bannerMaxWait: TimeInterval = 30
+    /// How often a waiting alert checks whether the row is free again.
+    static let blockedRetry: TimeInterval = 1
 
     static let soundName = "quota-exhausted"
     static let soundExtension = "wav"
@@ -143,8 +147,14 @@ final class ClaudeQuotaAlertModel: ObservableObject {
             let used = reading.usedPercentage
             let lowKey = Self.markKey(reading, .low)
             let exhaustedKey = Self.markKey(reading, .exhausted)
-            if used < ClaudeQuotaAlertSettings.lowThreshold - ClaudeQuotaAlertSettings.rearmMargin { marks[lowKey] = nil }
-            if used < ClaudeQuotaAlertSettings.exhaustedThreshold - ClaudeQuotaAlertSettings.rearmMargin { marks[exhaustedKey] = nil }
+            if used < ClaudeQuotaAlertSettings.lowThreshold - ClaudeQuotaAlertSettings.rearmMargin {
+                marks[lowKey] = nil
+                queue.removeAll { $0.matches(reading) }
+            }
+            if used < ClaudeQuotaAlertSettings.exhaustedThreshold - ClaudeQuotaAlertSettings.rearmMargin {
+                marks[exhaustedKey] = nil
+                queue.removeAll { $0.matches(reading) && $0.level == .exhausted }
+            }
             let stamp = reading.resetsAt.map(\.timeIntervalSince1970) ?? -1
 
             var level: ClaudeQuotaAlert.Level?
@@ -210,14 +220,15 @@ final class ClaudeQuotaAlertModel: ObservableObject {
     private func pump() {
         guard current == nil, !queue.isEmpty else { return }
         let now = Date()
-        queue.removeAll { now.timeIntervalSince($0.createdAt) > ClaudeQuotaAlertSettings.bannerMaxWait }
+        // Its window reset while it waited: the numbers no longer hold.
+        queue.removeAll { alert in alert.resetsAt.map { $0 <= now } ?? false }
         guard !queue.isEmpty else { return }
         if isBlocked {
-            // Retried on coordinator / device changes; a timer covers the
-            // notch closing and the expiry.
+            // Waits however long the notch stays open. Retried on coordinator /
+            // device changes; a timer covers the notch closing.
             guard !retryScheduled else { return }
             retryScheduled = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + ClaudeQuotaAlertSettings.blockedRetry) { [weak self] in
                 self?.retryScheduled = false
                 self?.pump()
             }
