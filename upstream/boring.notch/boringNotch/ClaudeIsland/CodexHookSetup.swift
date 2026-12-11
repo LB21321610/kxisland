@@ -8,6 +8,10 @@
 //  Claude hooks. Only runs when the user presses a button in Settings.
 //  Open Island's installer keeps every other hook in hooks.json and copies
 //  each file it changes to `<file>.backup.<time>` first.
+//  Codex runs new hooks only once they are trusted: after installing, and
+//  whenever Settings finds kxisland's own hooks untrusted (for example after
+//  an update changed them), kxisland trusts them in Codex the way the Codex
+//  app does (CodexHookTrustCheck.trustPending). Other hooks are never touched.
 //
 
 import Foundation
@@ -47,17 +51,36 @@ final class CodexHookSetup: ObservableObject {
         checkTrust()
     }
 
-    /// Asks Codex (`hooks/list`) whether kxisland's hooks are trusted.
-    private func checkTrust() {
+    /// Asks Codex (`hooks/list`) whether kxisland's hooks are trusted and
+    /// trusts the ones that are not.
+    private func checkTrust(afterInstall: Bool = false) {
         trustTask?.cancel()
         guard isInstalled else {
             untrustedCount = nil
             return
         }
         trustTask = Task { @MainActor [weak self] in
-            let result = await CodexHookTrustCheck.check()
+            var result = await CodexHookTrustCheck.check()
+            if let untrusted = result?.untrusted, untrusted > 0 {
+                let outcome = await CodexHookTrustCheck.trustPending()
+                guard let self, !Task.isCancelled else { return }
+                ClaudeIslandModel.logger.notice("Codex hooks auto-trust \(String(describing: outcome), privacy: .public)")
+                switch outcome {
+                case .trusted:
+                    result = await CodexHookTrustCheck.check()
+                case .overridden:
+                    self.lastError = String(localized: "Codex settings managed elsewhere decide which hooks run, so kxisland could not trust its hooks.")
+                case let .failed(reason):
+                    self.lastError = String(localized: "Could not trust the hooks in Codex: \(reason)")
+                case .nothingToTrust:
+                    break
+                }
+            }
             guard let self, !Task.isCancelled else { return }
             self.untrustedCount = result?.untrusted
+            if afterInstall, result?.untrusted == 0 {
+                self.lastMessage = String(localized: "Codex hooks installed and trusted in Codex. New Codex sessions use them. Changed files were backed up next to them.")
+            }
             ClaudeIslandModel.logger.notice("Codex hooks trust managed=\(result?.managed ?? -1, privacy: .public) untrusted=\(result?.untrusted ?? -1, privacy: .public)")
         }
     }
@@ -70,9 +93,9 @@ final class CodexHookSetup: ObservableObject {
         do {
             status = try manager.install(hooksBinaryURL: source)
             lastError = nil
-            lastMessage = String(localized: "Codex hooks installed. Changed files were backed up next to them. The next time Codex starts it asks you to trust the new hooks; they run only after you do.")
+            lastMessage = String(localized: "Codex hooks installed. Changed files were backed up next to them.")
             ClaudeIslandModel.logger.notice("Codex hooks installed from \(source.path, privacy: .public)")
-            checkTrust()
+            checkTrust(afterInstall: true)
         } catch {
             lastError = String(localized: "Install failed: \(error.localizedDescription)")
             ClaudeIslandModel.logger.error("Codex hooks install failed: \(error.localizedDescription, privacy: .public)")

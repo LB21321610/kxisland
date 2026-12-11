@@ -285,30 +285,95 @@ enum CodexQuotaProbe {
 
 // MARK: - Hook trust
 
-/// Codex runs a hook from hooks.json only after the user trusts it (Codex
-/// asks when it starts). `hooks/list` says which of kxisland's hooks are not
-/// trusted yet.
+/// Codex runs a hook from hooks.json only after it is trusted (Codex asks
+/// when it starts, and the Codex app lists them under Settings > Hooks).
+/// `hooks/list` says which of kxisland's hooks are not trusted yet;
+/// `trustPending` trusts them the way the Codex app does (`config/batchWrite`
+/// of `hooks.state."<key>".trusted_hash` = the hook's current hash). Only
+/// hooks from the user's hooks.json whose command runs OpenIslandHooks are
+/// ever trusted; other hooks are left alone.
 enum CodexHookTrustCheck {
     struct Result: Equatable, Sendable {
         var managed: Int
         var untrusted: Int
     }
 
-    static func check(managedCommandContains marker: String = "OpenIslandHooks") async -> Result? {
+    struct PendingHook: Equatable, Sendable {
+        let key: String
+        let hash: String
+    }
+
+    enum TrustOutcome: Equatable, Sendable {
+        case nothingToTrust
+        case trusted(Int)
+        /// Another config layer (admin / MDM) decides hook trust.
+        case overridden
+        case failed(String)
+    }
+
+    static let marker = "OpenIslandHooks"
+
+    private static func listHooks() async -> [[String: Any]]? {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let params = #"{"cwds":["\#(home)"]}"#
         guard case let .success(line) = await CodexQuotaProbe.call(method: "hooks/list", paramsJSON: params),
               let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
               let result = object["result"] as? [String: Any],
               let entries = result["data"] as? [[String: Any]] else { return nil }
+        return entries.flatMap { $0["hooks"] as? [[String: Any]] ?? [] }
+    }
+
+    /// kxisland's hooks that are new or changed since they were trusted.
+    static func pending(in hooks: [[String: Any]]) -> [PendingHook] {
+        hooks.compactMap { hook in
+            guard (hook["command"] as? String)?.contains(marker) == true,
+                  hook["source"] as? String == "user",
+                  hook["isManaged"] as? Bool != true,
+                  let status = hook["trustStatus"] as? String, status == "untrusted" || status == "modified",
+                  let key = hook["key"] as? String, !key.isEmpty,
+                  let hash = hook["currentHash"] as? String, !hash.isEmpty else { return nil }
+            return PendingHook(key: key, hash: hash)
+        }
+    }
+
+    /// `config/batchWrite` parameters, as the Codex app sends them.
+    static func trustParams(_ hooks: [PendingHook]) -> String? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.withoutEscapingSlashes]
+        var edits: [[String: Any]] = []
+        for hook in hooks {
+            guard let quoted = (try? encoder.encode(hook.key)).flatMap({ String(data: $0, encoding: .utf8) }) else { return nil }
+            edits.append(["keyPath": "hooks.state.\(quoted).trusted_hash", "value": hook.hash, "mergeStrategy": "upsert"])
+        }
+        let params: [String: Any] = ["edits": edits, "filePath": NSNull(), "expectedVersion": NSNull(), "reloadUserConfig": true]
+        guard let data = try? JSONSerialization.data(withJSONObject: params, options: [.withoutEscapingSlashes]) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    /// Trusts kxisland's untrusted hooks in Codex.
+    static func trustPending() async -> TrustOutcome {
+        guard let hooks = await listHooks() else { return .failed("hooks/list") }
+        let pending = pending(in: hooks)
+        guard !pending.isEmpty else { return .nothingToTrust }
+        guard let params = trustParams(pending) else { return .failed("encode") }
+        switch await CodexQuotaProbe.call(method: "config/batchWrite", paramsJSON: params) {
+        case let .success(line):
+            guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+                  let result = object["result"] as? [String: Any],
+                  let status = result["status"] as? String else { return .failed("bad response") }
+            return status == "ok" ? .trusted(pending.count) : .overridden
+        case let .failure(failure):
+            return .failed(String(describing: failure))
+        }
+    }
+
+    static func check() async -> Result? {
+        guard let hooks = await listHooks() else { return nil }
         var managed = 0
         var untrusted = 0
-        for entry in entries {
-            for hook in entry["hooks"] as? [[String: Any]] ?? [] {
-                guard (hook["command"] as? String)?.contains(marker) == true else { continue }
-                managed += 1
-                if hook["trustStatus"] as? String != "trusted" { untrusted += 1 }
-            }
+        for hook in hooks where (hook["command"] as? String)?.contains(marker) == true {
+            managed += 1
+            if hook["trustStatus"] as? String != "trusted" { untrusted += 1 }
         }
         return Result(managed: managed, untrusted: untrusted)
     }

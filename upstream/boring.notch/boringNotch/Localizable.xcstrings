@@ -7205,18 +7205,34 @@
         }
       }
     },
-    "Codex hooks installed. Changed files were backed up next to them. The next time Codex starts it asks you to trust the new hooks; they run only after you do." : {
+    "Codex hooks installed and trusted in Codex. New Codex sessions use them. Changed files were backed up next to them." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Codex hooks installed. Changed files were backed up next to them. The next time Codex starts it asks you to trust the new hooks; they run only after you do."
+            "value" : "Codex hooks installed and trusted in Codex. New Codex sessions use them. Changed files were backed up next to them."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Codex hooks 已安装。改动的文件已在原位置旁边备份。下次启动 Codex 时它会让你信任这些新 hook，信任后才会运行。"
+            "value" : "Codex hooks 已安装，并已在 Codex 里信任，新的 Codex 会话会使用它们。改动的文件已在原位置旁边备份。"
+          }
+        }
+      }
+    },
+    "Codex hooks installed. Changed files were backed up next to them." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex hooks installed. Changed files were backed up next to them."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex hooks 已安装。改动的文件已在原位置旁边备份。"
           }
         }
       }
@@ -7269,18 +7285,18 @@
         }
       }
     },
-    "Codex runs new hooks only after you trust them. Start Codex: when it says \"Hooks need review\", review the %lld kxisland hooks (OpenIslandHooks) and trust them. Then click Refresh." : {
+    "Codex settings managed elsewhere decide which hooks run, so kxisland could not trust its hooks." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Codex runs new hooks only after you trust them. Start Codex: when it says \"Hooks need review\", review the %lld kxisland hooks (OpenIslandHooks) and trust them. Then click Refresh."
+            "value" : "Codex settings managed elsewhere decide which hooks run, so kxisland could not trust its hooks."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Codex 只运行你信任过的 hook。启动 Codex，出现“Hooks need review”时，检查这 %lld 个 kxisland 的 hook（OpenIslandHooks）并信任它们，然后点“刷新”。"
+            "value" : "Codex 的钩子由其他配置层（例如管理员配置）决定，kxisland 无法信任自己的钩子。"
           }
         }
       }
@@ -8196,6 +8212,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法通过 Claude Code 读取用量：%@"
+          }
+        }
+      }
+    },
+    "Could not trust the hooks in Codex: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not trust the hooks in Codex: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法在 Codex 里信任这些 hook：%@"
           }
         }
       }
@@ -26984,18 +27016,18 @@
         }
       }
     },
-    "This edits ~/.codex/hooks.json (and turns on hooks in ~/.codex/config.toml if they are off) after saving backups." : {
+    "This edits ~/.codex/hooks.json (and turns on hooks in ~/.codex/config.toml if they are off) after saving backups, then marks kxisland's own hooks as trusted in Codex so they run without asking. Other hooks are not changed." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This edits ~/.codex/hooks.json (and turns on hooks in ~/.codex/config.toml if they are off) after saving backups."
+            "value" : "This edits ~/.codex/hooks.json (and turns on hooks in ~/.codex/config.toml if they are off) after saving backups, then marks kxisland's own hooks as trusted in Codex so they run without asking. Other hooks are not changed."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "会先保存备份，再修改 ~/.codex/hooks.json（如果 ~/.codex/config.toml 里 hooks 是关着的，也会打开）。"
+            "value" : "先备份，再修改 ~/.codex/hooks.json（如果 ~/.codex/config.toml 里没开 hooks 也会打开），然后在 Codex 里把 kxisland 自己的 hook 标为已信任，不用再手动同意。其他 hook 不会改动。"
           }
         }
       }
@@ -30473,6 +30505,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刚刚"
+          }
+        }
+      }
+    },
+    "kxisland could not trust its %lld hooks in Codex. Trust them yourself: in the Codex app, open Settings > Hooks; in the command line, Codex asks when it starts (\"Hooks need review\"). They run OpenIslandHooks. Then click Refresh." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kxisland could not trust its %lld hooks in Codex. Trust them yourself: in the Codex app, open Settings > Hooks; in the command line, Codex asks when it starts (\"Hooks need review\"). They run OpenIslandHooks. Then click Refresh."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kxisland 没能在 Codex 里信任它的 %lld 个 hook，请手动信任：Codex 桌面版打开 设置 > 钩子；命令行版在启动时会提示“Hooks need review”。命令里带 OpenIslandHooks 的就是。完成后点“刷新”。"
           }
         }
       }

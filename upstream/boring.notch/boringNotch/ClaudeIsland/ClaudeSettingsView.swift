@@ -253,7 +253,7 @@ struct ClaudeSettingsView: View {
                     }
                 }
                 if codexSetup.isInstalled, let untrusted = codexSetup.untrustedCount, untrusted > 0 {
-                    Text("Codex runs new hooks only after you trust them. Start Codex: when it says \"Hooks need review\", review the \(untrusted) kxisland hooks (OpenIslandHooks) and trust them. Then click Refresh.")
+                    Text("kxisland could not trust its \(untrusted) hooks in Codex. Trust them yourself: in the Codex app, open Settings > Hooks; in the command line, Codex asks when it starts (\"Hooks need review\"). They run OpenIslandHooks. Then click Refresh.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -315,7 +315,7 @@ struct ClaudeSettingsView: View {
             Button("Install") { codexSetup.install() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This edits ~/.codex/hooks.json (and turns on hooks in ~/.codex/config.toml if they are off) after saving backups.")
+            Text("This edits ~/.codex/hooks.json (and turns on hooks in ~/.codex/config.toml if they are off) after saving backups, then marks kxisland's own hooks as trusted in Codex so they run without asking. Other hooks are not changed.")
         }
         .confirmationDialog(
             "Install Claude Code hooks?",
