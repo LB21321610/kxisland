@@ -153,8 +153,8 @@ kx.4 修复的验证：Debug 版编译通过；改动的函数用小程序测过
 3. 要用 Claude 功能：设置 > AI > **安装 hooks**。这会改 `~/.claude/settings.json`，改之前会在旁边存一份备份。
 4. 要用额度条：设置 > AI > 额度条 > **立即刷新**，如果弹出钥匙串窗口就选 **始终允许**。不做这步、或者之后授权失效，会改为通过 Claude Code 读取用量（见[用量](#用量claude-和-codex)）。
 5. 要用 Codex 功能：设置 > AI > Codex > **安装 hooks**，之后新开的 Codex 会话就会用上。
-6. 要让音频条跟着音乐跳：macOS 问录音权限时允许。要用给 Claude 桌面版发消息的实验功能：允许辅助功能权限。因为每次更新 App 的签名都会变，更新后 macOS 可能会再问一次。
-7. 要看设备电量：设置 > 设备 > **添加 iPhone…** 或 **添加设备…**，macOS 问蓝牙权限时允许。更新后 macOS 可能会再问一次。
+6. 要让音频条跟着音乐跳：macOS 问录音权限时允许。要用给 Claude 桌面版发消息的实验功能：允许辅助功能权限。从 2.7.3-kx.15 起，每个版本都用同一张证书签名，更新后 macOS 会记住这些权限。第一次更新到 kx.15 或更新的版本时会再问一次。
+7. 要看设备电量：设置 > 设备 > **添加 iPhone…** 或 **添加设备…**，macOS 问蓝牙权限时允许。和上面的权限一样，第一次更新到 kx.15 或更新的版本时会再问一次，之后不会再问。
 8. 更新：从 2.7.3-kx.5 起，应用会从本仓库的 Releases 自己更新。每天检查一次，安装前会先问你；也可以在菜单栏图标或 设置 > 关于 里点 **检查更新…**。kx.5 之前的版本做不到，要手动装一次最新版。
 
 ## 运行要求
@@ -212,7 +212,7 @@ cd upstream/open-vibe-island && swift build
 cd upstream/boring.notch && xcodebuild -project boringNotch.xcodeproj -scheme boringNotch -configuration Debug -destination 'platform=macOS' CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM="" build
 ```
 
-打包并安装 Release 版：
+打包并安装 Release 版（用登录钥匙串里的 kxisland 证书签名；没有这张证书的电脑可以用 `KX_SIGN_ID=-` 打 ad-hoc 包，能运行，但不要拿来发布）：
 
 ```bash
 bash tools/dev/install.sh

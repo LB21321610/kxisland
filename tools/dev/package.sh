@@ -1,7 +1,14 @@
 #!/bin/bash
-# Builds the Release app (ad-hoc signed, with bundled OpenIslandHooks) and packs it into a DMG.
-# Hardened runtime is off: with ad-hoc signing, library validation rejects the embedded
-# frameworks (no Team ID) and the app dies at launch. It is only needed for notarization.
+# Builds the Release app (with bundled OpenIslandHooks), signs it with the fixed kxisland
+# identity and packs it into a DMG.
+# Signing: xcodebuild signs ad-hoc, then every nested piece and the app are re-signed, inside
+# out, with the self-signed "kxisland Code Signing" certificate (pinned by its SHA-1 below).
+# The designated requirement is then "bundle id + this certificate" instead of the binary's
+# hash, so macOS keeps permissions (audio recording, Accessibility, Bluetooth, Keychain
+# grants) across updates. The certificate and key live in the login keychain; a backup was
+# made on 2026-12-11. KX_SIGN_ID=- builds ad-hoc (for a Mac without the key; never release it).
+# Hardened runtime stays off on the app: without a Team ID, library validation rejects the
+# embedded frameworks and the app dies at launch. It is only needed for notarization.
 # usage: package.sh            -> build/dist/kxisland-<version>-<commit>.dmg
 #        SKIP_BUILD=1 package.sh  reuse the last Release build
 #        KX_N=5 package.sh        release build: version 2.7.3-kx.5, build 271.5 (used by release.sh)
@@ -36,6 +43,36 @@ if [ "${SKIP_BUILD:-0}" != 1 ]; then
 fi
 
 [ -x "$APP/Contents/Helpers/OpenIslandHooks" ] || { echo "missing bundled OpenIslandHooks"; exit 1; }
+
+SIGN_ID="${KX_SIGN_ID:-8C89D1A4ACA4B40599AAE45D0D912D5BF507CC92}"  # "kxisland Code Signing"
+if [ "$SIGN_ID" != "-" ]; then
+  # (outputs go through variables: with pipefail, grep -q closing the pipe early fails it)
+  ids="$(security find-identity -p codesigning)"
+  grep -q "$SIGN_ID" <<<"$ids" \
+    || { echo "signing identity $SIGN_ID not in the keychain (restore the backup, or KX_SIGN_ID=- for ad-hoc)"; exit 1; }
+  # Nested code first, deepest path first; keep each piece's identifier, entitlements and
+  # flags (Sparkle's helpers keep their hardened runtime, the app keeps it off).
+  find "$APP/Contents" \( -type d \( -name '*.framework' -o -name '*.xpc' -o -name '*.app' \) \) -o \
+       \( -type f -perm +111 \( -path '*/Contents/Helpers/*' -o -path '*/Contents/Resources/*' \
+                                -o -path '*/Sparkle.framework/Versions/*/Autoupdate' \) \) \
+    | awk -F/ '{ print NF "\t" $0 }' | sort -rn | cut -f2- \
+    | while IFS= read -r p; do
+        [ -d "$p" ] || [[ "$(file -b "$p")" == *Mach-O* ]] || continue  # skip scripts
+        codesign --force --sign "$SIGN_ID" --timestamp=none --preserve-metadata=identifier,entitlements,flags "$p" 2>&1 \
+          | { grep -v 'replacing existing signature' || true; }
+      done
+  codesign --force --sign "$SIGN_ID" --timestamp=none --preserve-metadata=identifier,entitlements,flags "$APP" 2>&1 \
+    | { grep -v 'replacing existing signature' || true; }
+  # Every Mach-O file must now carry this certificate, and the app's requirement must name it.
+  while IFS= read -r f; do
+    [[ "$(file -b "$f")" == *Mach-O* ]] || continue
+    sig="$(codesign -dvv "$f" 2>&1)"
+    grep -q '^Authority=kxisland Code Signing$' <<<"$sig" || { echo "not signed with the kxisland identity: $f"; exit 1; }
+  done < <(find "$APP" -type f -perm +111)
+  req="$(codesign -d -r- "$APP" 2>&1)"
+  grep -qi "certificate leaf = H\"$SIGN_ID\"" <<<"$req" \
+    || { echo "app's designated requirement does not name $SIGN_ID"; exit 1; }
+fi
 codesign --verify --deep --strict "$APP"
 if codesign -dv "$APP" 2>&1 | grep -q "runtime"; then echo "hardened runtime still on; app will not launch ad-hoc"; exit 1; fi
 

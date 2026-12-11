@@ -3,9 +3,10 @@
 # /Applications/Boring Notch.app: quit the running copy, replace, open, check.
 # usage: install.sh               build, package, install
 #        SKIP_BUILD=1 install.sh  reuse the last Release build
-# After installing, the Keychain grant for the usage bar must be given again
-# (ad-hoc signature changes every build): Settings > AI > Usage bar >
-# Refresh now > Always Allow.
+# Builds are signed with the fixed kxisland identity (see package.sh), so macOS
+# permissions and the Keychain grant survive reinstalling. The first install
+# after the switch from ad-hoc (2026-12-11) asks for them once more.
+# A KX_SIGN_ID=- (ad-hoc) build loses them on every install.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DEST="/Applications/Boring Notch.app"
@@ -70,4 +71,4 @@ echo "spotlight: $spotlight"
 case "$DMG" in *-dirty.dmg)
   echo "note: built from uncommitted changes; after committing run SKIP_BUILD=1 tools/dev/package.sh for a clean-named DMG";;
 esac
-echo "next: Settings > AI > Usage bar > Refresh now > Always Allow (Keychain grant for the new signature)"
+echo "signed by: $(codesign -dvv "$DEST" 2>&1 | sed -n 's/^Authority=//p' | head -1)"

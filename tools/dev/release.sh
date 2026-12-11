@@ -25,6 +25,7 @@ git fetch -q origin main --tags
 HEAD_SHA=$(git rev-parse HEAD)
 [ "$HEAD_SHA" = "$(git rev-parse origin/main)" ] || { echo "HEAD is not origin/main; push first"; exit 1; }
 gh auth status >/dev/null 2>&1 || { echo "gh is not logged in"; exit 1; }
+[ "${KX_SIGN_ID:-}" != "-" ] || { echo "KX_SIGN_ID=- (ad-hoc) must not be released; releases use the kxisland identity"; exit 1; }
 [ -x "$SPARKLE_BIN/sign_update" ] || { echo "missing $SPARKLE_BIN/sign_update (build the Debug app once)"; exit 1; }
 REPO=$(git remote get-url origin | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##')
 

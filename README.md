@@ -153,8 +153,8 @@ Get the `.dmg` from [Releases](https://github.com/LB21321610/kxisland/releases).
 3. For the Claude features: Settings > AI > **Install hooks**. This changes `~/.claude/settings.json`; a backup copy is saved next to it first.
 4. For the usage bar: Settings > AI > Usage bar > **Refresh now**, then choose **Always Allow** in the Keychain prompt if one appears. If you skip this, or the access is lost later, usage is read through Claude Code instead (see [Usage](#usage-claude-and-codex)).
 5. For Codex: Settings > AI > Codex > **Install hooks**. New Codex sessions use them.
-6. For audio bars that follow the music: allow audio recording when macOS asks. For experimental sending to the Claude desktop app: allow Accessibility. macOS may ask for both again after an update, because the app's signature changes.
-7. For device battery: Settings > Devices > **Add iPhone…** or **Add Device…**, and allow Bluetooth when macOS asks. macOS may ask again after an update.
+6. For audio bars that follow the music: allow audio recording when macOS asks. For experimental sending to the Claude desktop app: allow Accessibility. From 2.7.3-kx.15 on, every version is signed with the same certificate, so macOS keeps these permissions across updates. The first update to kx.15 or later asks once more.
+7. For device battery: Settings > Devices > **Add iPhone…** or **Add Device…**, and allow Bluetooth when macOS asks. As with the permissions above, it is asked once more when you first update to kx.15 or later, and not after that.
 8. Updates: from 2.7.3-kx.5 on, the app updates itself from this repository's Releases. It checks once a day and asks before installing; you can also click **Check for Updates…** in the menu bar icon or in Settings > About. Versions before kx.5 cannot do this: install the latest version by hand once.
 
 ## Requirements
@@ -212,7 +212,7 @@ cd upstream/open-vibe-island && swift build
 cd upstream/boring.notch && xcodebuild -project boringNotch.xcodeproj -scheme boringNotch -configuration Debug -destination 'platform=macOS' CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM="" build
 ```
 
-Package and install the Release build:
+Package and install the Release build (signed with the kxisland certificate from the login keychain; `KX_SIGN_ID=-` builds ad-hoc on a Mac without it, which is fine to run but not to release):
 
 ```bash
 bash tools/dev/install.sh
