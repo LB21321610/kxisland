@@ -28,6 +28,20 @@ struct AlbumArtView: View {
     @ObservedObject var musicManager = MusicManager.shared
     @ObservedObject var vm: BoringViewModel
     let albumArtNamespace: Namespace.ID
+    // kxisland: tilt toward the pointer, with a highlight (AlbumArtTilt.swift).
+    @Default(.albumArtTilt) private var albumArtTilt
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var tilt = AlbumArtTiltState()
+
+    private var isTiltEnabled: Bool {
+        albumArtTilt && !reduceMotion && vm.notchState == .open
+    }
+
+    private var albumArtCornerRadius: CGFloat {
+        Defaults[.cornerRadiusScaling]
+            ? MusicPlayerImageSizes.cornerRadiusInset.opened
+            : MusicPlayerImageSizes.cornerRadiusInset.closed
+    }
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
@@ -64,12 +78,15 @@ struct AlbumArtView: View {
                     albumArtImage
                     appIconOverlay
                 }
+                // kxisland: the art and the app icon tilt together.
+                .modifier(AlbumArtTiltEffect(x: tilt.x, y: tilt.y))
             }
             .buttonStyle(PlainButtonStyle())
             .scaleEffect(musicManager.isPlaying ? 1 : 0.85)
             
             albumArtDarkOverlay
         }
+        .trackAlbumArtTilt($tilt, isEnabled: isTiltEnabled)
     }
 
     private var albumArtDarkOverlay: some View {
@@ -87,12 +104,12 @@ struct AlbumArtView: View {
             .aspectRatio(1, contentMode: .fit)
             .matchedGeometryEffect(id: "albumArt", in: albumArtNamespace)
             .clipped()
-            .clipShape(
-                RoundedRectangle(
-                    cornerRadius: Defaults[.cornerRadiusScaling]
-                        ? MusicPlayerImageSizes.cornerRadiusInset.opened
-                        : MusicPlayerImageSizes.cornerRadiusInset.closed)
-            )
+            .clipShape(RoundedRectangle(cornerRadius: albumArtCornerRadius))
+            .overlay {
+                // kxisland: highlight under the pointer, inside the art's corners.
+                AlbumArtGlare(tilt: tilt)
+                    .clipShape(RoundedRectangle(cornerRadius: albumArtCornerRadius))
+            }
     }
 
     @ViewBuilder

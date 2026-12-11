@@ -1198,6 +1198,10 @@ struct Appearance: View {
                 Defaults.Toggle(key: .lightingEffect) {
                     Text("Enable blur effect behind album art")
                 }
+                // kxisland
+                Defaults.Toggle(key: .albumArtTilt) {
+                    Text("Tilt album art toward the pointer, with a highlight")
+                }
                 Picker("Slider color", selection: $sliderColor) {
                     ForEach(SliderColorEnum.allCases, id: \.self) { option in
                         Text(L(option.rawValue))
