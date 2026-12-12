@@ -145,18 +145,24 @@ final class ClaudeChatController: ObservableObject {
     // MARK: Accessibility permission
 
     func refreshTrust() {
-        isTrusted = ClaudeDesktopComposer.isTrusted
+        updateTrust()
         guard !isTrusted, trustTimer == nil else { return }
         trustTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.isTrusted = ClaudeDesktopComposer.isTrusted
+                self.updateTrust()
                 if self.isTrusted || self.selectedID == nil {
                     self.trustTimer?.invalidate()
                     self.trustTimer = nil
                 }
             }
         }
+    }
+
+    /// Publishes a change only: every publish redraws the conversation.
+    private func updateTrust() {
+        let trusted = ClaudeDesktopComposer.isTrusted
+        if trusted != isTrusted { isTrusted = trusted }
     }
 
     func requestTrust() {
@@ -283,7 +289,7 @@ struct ClaudeSessionChatView: View {
                             .foregroundStyle(.gray)
                     }
                     ForEach(chat.messages) { message in
-                        bubble(message).id(message.id)
+                        ClaudeChatBubble(message: message).equatable().id(message.id)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -295,30 +301,6 @@ struct ClaudeSessionChatView: View {
                 withAnimation { proxy.scrollTo(messages.last?.id, anchor: .bottom) }
             }
         }
-    }
-
-    private func bubble(_ message: ClaudeChatMessage) -> some View {
-        let isUser = message.role == .user
-        return VStack(alignment: isUser ? .trailing : .leading, spacing: 2) {
-            if !message.text.isEmpty {
-                Text(ClaudeCompletionCard.render(message.text))
-                    .font(.callout)
-                    .foregroundStyle(.white)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(RoundedRectangle(cornerRadius: 8)
-                        .fill(isUser ? ClaudeIslandStyle.accent.opacity(0.35) : Color.white.opacity(0.08)))
-            }
-            if message.toolCount > 0 {
-                Text("Used \(message.toolCount) tools")
-                    .font(.caption)
-                    .foregroundStyle(.gray)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
-        .padding(isUser ? .leading : .trailing, 40)
     }
 
     @ViewBuilder
@@ -493,5 +475,35 @@ private struct ClaudeChatButtonStyle: ButtonStyle {
             .padding(.horizontal, 4)
             .background(Capsule().fill(fill.opacity(configuration.isPressed ? 0.7 : 1)))
             .contentShape(Capsule())
+    }
+}
+
+/// One message. Equatable: its Markdown is parsed again only when the message
+/// changes, not on every hook event or typed character.
+private struct ClaudeChatBubble: View, Equatable {
+    let message: ClaudeChatMessage
+
+    var body: some View {
+        let isUser = message.role == .user
+        return VStack(alignment: isUser ? .trailing : .leading, spacing: 2) {
+            if !message.text.isEmpty {
+                Text(ClaudeCompletionCard.render(message.text))
+                    .font(.callout)
+                    .foregroundStyle(.white)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(RoundedRectangle(cornerRadius: 8)
+                        .fill(isUser ? ClaudeIslandStyle.accent.opacity(0.35) : Color.white.opacity(0.08)))
+            }
+            if message.toolCount > 0 {
+                Text("Used \(message.toolCount) tools")
+                    .font(.caption)
+                    .foregroundStyle(.gray)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
+        .padding(isUser ? .leading : .trailing, 40)
     }
 }

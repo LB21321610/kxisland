@@ -32,7 +32,7 @@ public final class BridgeServer: @unchecked Sendable {
     private struct ClaudeTranscriptCursor {
         var transcriptPath: String
         var readOffset: UInt64
-        var pendingData = Data()
+        var pendingLines = LineSplitter()
     }
 
     private struct PendingClaudeInteraction {
@@ -2863,7 +2863,7 @@ public final class BridgeServer: @unchecked Sendable {
 
         if fileSize < cursor.readOffset {
             cursor.readOffset = fileSize
-            cursor.pendingData.removeAll(keepingCapacity: false)
+            cursor.pendingLines.reset()
             claudeTranscriptCursors[sessionID] = cursor
             return []
         }
@@ -2878,32 +2878,27 @@ public final class BridgeServer: @unchecked Sendable {
             try fileHandle.seek(toOffset: cursor.readOffset)
         } catch {
             cursor.readOffset = fileSize
-            cursor.pendingData.removeAll(keepingCapacity: false)
+            cursor.pendingLines.reset()
             claudeTranscriptCursors[sessionID] = cursor
             return []
         }
 
         var bytesRead: UInt64 = 0
+        var notifications: [ClaudeTaskNotification] = []
         while let chunk = try? fileHandle.read(upToCount: 64 * 1_024),
               !chunk.isEmpty {
-            cursor.pendingData.append(chunk)
             bytesRead += UInt64(chunk.count)
+            // The hook waits for this: skip the JSON parse of lines without a notification.
+            for line in cursor.pendingLines.append(chunk) where line.containsBytes(ClaudeTaskNotificationParser.marker) {
+                guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else {
+                    continue
+                }
+                notifications.append(
+                    contentsOf: ClaudeTaskNotificationParser.terminalNotifications(in: object)
+                )
+            }
         }
         cursor.readOffset += bytesRead
-
-        var notifications: [ClaudeTaskNotification] = []
-        let newline = UInt8(ascii: "\n")
-        while let newlineIndex = cursor.pendingData.firstIndex(of: newline) {
-            let lineData = cursor.pendingData.prefix(upTo: newlineIndex)
-            cursor.pendingData.removeSubrange(...newlineIndex)
-            guard !lineData.isEmpty,
-                  let object = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else {
-                continue
-            }
-            notifications.append(
-                contentsOf: ClaudeTaskNotificationParser.terminalNotifications(in: object)
-            )
-        }
 
         claudeTranscriptCursors[sessionID] = cursor
         return notifications

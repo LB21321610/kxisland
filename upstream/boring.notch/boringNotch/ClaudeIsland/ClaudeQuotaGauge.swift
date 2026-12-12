@@ -165,30 +165,28 @@ struct ClaudeQuotaGauge: View {
             let now = context.date
             let pastReset = reading.isMissing || reading.isPastReset(now: now)
             let stale = pastReset || (reading.cachedAt ?? cachedAt).map { now.timeIntervalSince($0) > ClaudeQuotaSettings.staleAfter } ?? false
-            let breathing = tier.breathes && !pastReset && !reduceMotion
+            let breath: GaugeBreath = !tier.breathes || pastReset ? .none : reduceMotion ? .held : .moving
 
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !breathing)) { frame in
-                ClaudeQuotaGaugeFace(
-                    heat: heat,
-                    paletteMix: paletteMix,
-                    paletteA: ClaudeQuotaPalette.of(paletteA),
-                    paletteB: ClaudeQuotaPalette.of(paletteB),
-                    label: reading.label,
-                    labelTint: isLowAlerting(pastReset: pastReset) ? ClaudeQuotaAlertStyle.low : nil,
-                    providerGlyph: reading.showsProvider ? Self.glyph(for: reading.provider) : nil,
-                    valueText: pastReset ? nil : valueText(now: now),
-                    percentValue: shownPercentage,
-                    fraction: pastReset ? 0 : min(max(shownPercentage / 100, 0), 1),
-                    tickPositions: showsRemaining
-                        ? [100 - ClaudeQuotaTier.highThreshold, 100 - ClaudeQuotaTier.criticalThreshold]
-                        : [ClaudeQuotaTier.highThreshold, ClaudeQuotaTier.criticalThreshold],
-                    numberGlows: tier >= .high && !pastReset,
-                    breath: breathPhase(at: frame.date, breathing: breathing, critical: tier.breathes && !pastReset),
-                    sweepID: sweepID,
-                    reduceMotion: reduceMotion,
-                    greyness: stale ? 1 : 0
-                )
-            }
+            ClaudeQuotaGaugeFace(
+                heat: heat,
+                paletteMix: paletteMix,
+                paletteA: ClaudeQuotaPalette.of(paletteA),
+                paletteB: ClaudeQuotaPalette.of(paletteB),
+                label: reading.label,
+                labelTint: isLowAlerting(pastReset: pastReset) ? ClaudeQuotaAlertStyle.low : nil,
+                providerGlyph: reading.showsProvider ? Self.glyph(for: reading.provider) : nil,
+                valueText: pastReset ? nil : valueText(now: now),
+                percentValue: shownPercentage,
+                fraction: pastReset ? 0 : min(max(shownPercentage / 100, 0), 1),
+                tickPositions: showsRemaining
+                    ? [100 - ClaudeQuotaTier.highThreshold, 100 - ClaudeQuotaTier.criticalThreshold]
+                    : [ClaudeQuotaTier.highThreshold, ClaudeQuotaTier.criticalThreshold],
+                numberGlows: tier >= .high && !pastReset,
+                breath: breath,
+                sweepID: sweepID,
+                reduceMotion: reduceMotion,
+                greyness: stale ? 1 : 0
+            )
             .opacity(stale ? 0.4 : 1)
             .animation(.easeInOut(duration: 0.5), value: stale)
             .accessibilityElement(children: .ignore)
@@ -230,15 +228,6 @@ struct ClaudeQuotaGauge: View {
         alertTint = alert.tint
         alertFlash += 1
         sweepID += 1
-    }
-
-    /// Breathing glow strength: nil when not critical; fixed 0.5 with reduce motion;
-    /// otherwise 0...1 easing back and forth, 1.2 s each way.
-    private func breathPhase(at date: Date, breathing: Bool, critical: Bool) -> Double? {
-        guard critical else { return nil }
-        guard breathing else { return 0.5 }
-        let t = date.timeIntervalSinceReferenceDate / 1.2 * .pi
-        return (1 - cos(t)) / 2
     }
 
     /// Used or remaining percentage, per the setting (tiers always use "used").
@@ -311,8 +300,7 @@ private struct ClaudeQuotaGaugeFace: View, Animatable {
     /// Threshold tick marks, in percent of the bar width.
     let tickPositions: [Double]
     let numberGlows: Bool
-    /// Critical glow strength 0...1, nil when not critical.
-    let breath: Double?
+    let breath: GaugeBreath
     let sweepID: Int
     let reduceMotion: Bool
 
@@ -366,38 +354,43 @@ private struct ClaudeQuotaGaugeFace: View, Animatable {
                 }
                 .fixedSize()
                 Spacer(minLength: 0)
+                // Laid out here, drawn by the breathing layer on top.
                 numberText
-                    .foregroundStyle(colours.bright)
-                    .shadow(color: colours.bright.opacity(numberGlowStrength), radius: 3)
-                    .opacity(breath.map { 0.5 + 0.5 * $0 } ?? 1)
+                    .hidden()
+                    .overlay {
+                        GaugeBreathing(breath, .fade) {
+                            numberText
+                                .foregroundStyle(colours.bright)
+                                .shadow(color: colours.bright.opacity(numberGlowStrength), radius: 3)
+                        }
+                    }
             }
             .frame(width: width)
 
             ZStack(alignment: .leading) {
-                ZStack(alignment: .leading) {
-                    Rectangle()
-                        .fill(.white.opacity(0.12))
-                    Rectangle()
-                        .fill(LinearGradient(colors: [colours.dark, colours.bright], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: fillWidth)
-                        .animation(fillAnimation, value: fraction)
-                    ForEach(tickPositions, id: \.self) { threshold in
+                GaugeBreathing(breath, .glow(NSColor(colours.bright))) {
+                    ZStack(alignment: .leading) {
                         Rectangle()
-                            .fill(.white.opacity(0.3))
-                            .frame(width: 1)
-                            .offset(x: width * threshold / 100 - 0.5)
+                            .fill(.white.opacity(0.12))
+                        Rectangle()
+                            .fill(LinearGradient(colors: [colours.dark, colours.bright], startPoint: .leading, endPoint: .trailing))
+                            .frame(width: fillWidth)
+                            .animation(fillAnimation, value: fraction)
+                        ForEach(tickPositions, id: \.self) { threshold in
+                            Rectangle()
+                                .fill(.white.opacity(0.3))
+                                .frame(width: 1)
+                                .offset(x: width * threshold / 100 - 0.5)
+                        }
+                        if sweepID > 0 {
+                            ClaudeQuotaSweep(width: width)
+                                .id(sweepID)
+                        }
                     }
-                    if sweepID > 0 {
-                        ClaudeQuotaSweep(width: width)
-                            .id(sweepID)
-                    }
+                    .frame(width: width, height: barHeight)
+                    .clipShape(RoundedRectangle(cornerRadius: barHeight / 2))
                 }
                 .frame(width: width, height: barHeight)
-                .clipShape(RoundedRectangle(cornerRadius: barHeight / 2))
-                .shadow(
-                    color: colours.bright.opacity(breath.map { 0.15 + 0.85 * $0 } ?? 0),
-                    radius: breath.map { 2 + 4 * $0 } ?? 3
-                )
 
                 Circle()
                     .fill(.white)

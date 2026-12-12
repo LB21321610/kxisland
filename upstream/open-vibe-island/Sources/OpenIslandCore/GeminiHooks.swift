@@ -204,7 +204,7 @@ public extension GeminiHookPayload {
     func withRuntimeContext(environment: [String: String]) -> GeminiHookPayload {
         withRuntimeContext(
             environment: environment,
-            currentTTYProvider: { currentTTY() },
+            currentTTYProvider: { HookRuntimeProbe.currentTTY() },
             terminalLocatorProvider: { terminalLocator(for: $0) }
         )
     }
@@ -410,27 +410,17 @@ public extension GeminiHookPayload {
         return nil
     }
 
-    private func currentTTY() -> String? {
-        if let tty = commandOutput(executablePath: "/usr/bin/tty", arguments: []),
-           !tty.contains("not a tty") {
-            return tty
+    /// Unlike the other agents', an empty answer stays an empty first value.
+    private func osascriptValues(script: String) -> [String] {
+        guard let raw = SubprocessRunner.run(
+            executablePath: "/usr/bin/osascript",
+            arguments: ["-e", script],
+            timeout: 60
+        )?.standardOutput, !raw.isEmpty else {
+            return []
         }
 
-        return parentProcessTTY()
-    }
-
-    private func parentProcessTTY() -> String? {
-        let ppid = getppid()
-        guard let raw = commandOutput(executablePath: "/bin/ps", arguments: ["-p", "\(ppid)", "-o", "tty="]) else {
-            return nil
-        }
-
-        let tty = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !tty.isEmpty, tty != "??", tty != "-" else {
-            return nil
-        }
-
-        return tty.hasPrefix("/dev/") ? tty : "/dev/\(tty)"
+        return HookRuntimeProbe.splitValues(raw)
     }
 
     private func terminalLocator(for terminalApp: String) -> (sessionID: String?, tty: String?, title: String?) {
@@ -502,42 +492,6 @@ public extension GeminiHookPayload {
         default:
             ""
         }
-    }
-
-    private func osascriptValues(script: String) -> [String] {
-        guard let raw = commandOutput(executablePath: "/usr/bin/osascript", arguments: ["-e", script]) else {
-            return []
-        }
-
-        let separator = String(UnicodeScalar(31)!)
-        return raw
-            .components(separatedBy: separator)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-    }
-
-    private func commandOutput(executablePath: String, arguments: [String]) -> String? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: executablePath)
-        process.arguments = arguments
-
-        let outputPipe = Pipe()
-        process.standardOutput = outputPipe
-        process.standardError = Pipe()
-
-        do {
-            try process.run()
-            process.waitUntilExit()
-        } catch {
-            return nil
-        }
-
-        let data = outputPipe.fileHandleForReading.readDataToEndOfFile()
-        guard !data.isEmpty else {
-            return nil
-        }
-
-        return String(data: data, encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 

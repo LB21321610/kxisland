@@ -11,7 +11,7 @@ public enum HostAppResolver {
                let bundleURL = outermostAppBundle(containing: path) {
                 return appName(for: bundleURL)
             }
-            pid = parentPID(of: pid)
+            pid = HookRuntimeProbe.parentPID(of: pid) ?? 0
         }
         return nil
     }
@@ -42,13 +42,5 @@ public enum HostAppResolver {
         var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
         guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
         return String(cString: buffer)
-    }
-
-    private static func parentPID(of pid: pid_t) -> pid_t {
-        var info = kinfo_proc()
-        var size = MemoryLayout<kinfo_proc>.stride
-        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
-        guard sysctl(&mib, u_int(mib.count), &info, &size, nil, 0) == 0, size > 0 else { return 0 }
-        return info.kp_eproc.e_ppid
     }
 }

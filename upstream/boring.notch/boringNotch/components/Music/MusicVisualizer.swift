@@ -10,9 +10,7 @@ import SwiftUI
 
 class AudioSpectrum: NSView {
     private var barLayers: [CAShapeLayer] = []
-    private var barScales: [CGFloat] = []
     private var isPlaying: Bool = true
-    private var animationTimer: Timer?
     // kxisland: true while MusicRhythmController feeds real audio levels.
     private var usesLiveLevels = false
     
@@ -51,48 +49,35 @@ class AudioSpectrum: NSView {
                                     yRadius: barWidth / 2)
             barLayer.path = path.cgPath
             barLayers.append(barLayer)
-            barScales.append(0.35)
             layer?.addSublayer(barLayer)
         }
     }
     
+    // kxisland: one long random keyframe animation per bar, played by the render
+    // server. A timer adding a new animation every 0.3 s made the notch's SwiftUI
+    // hosting view lay out each time, and kept firing after the view was gone.
+    private static let stepDuration: TimeInterval = 0.3
+    private static let randomKey = "scaleY"
+
     private func startAnimating() {
-        guard animationTimer == nil, !usesLiveLevels else { return }
-        animationTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in
-            self?.updateBars()
-        }
-    }
-    
-    private func stopAnimating() {
-        animationTimer?.invalidate()
-        animationTimer = nil
-        resetBars()
-    }
-    
-    private func updateBars() {
-        for (i, barLayer) in barLayers.enumerated() {
-            let currentScale = barScales[i]
-            let targetScale = CGFloat.random(in: 0.35 ... 1.0)
-            barScales[i] = targetScale
-            let animation = CABasicAnimation(keyPath: "transform.scale.y")
-            animation.fromValue = currentScale
-            animation.toValue = targetScale
-            animation.duration = 0.3
-            animation.autoreverses = true
-            animation.fillMode = .forwards
-            animation.isRemovedOnCompletion = false
-            if #available(macOS 13.0, *) {
-                animation.preferredFrameRateRange = CAFrameRateRange(minimum: 24, maximum: 24, preferred: 24)
-            }
-            barLayer.add(animation, forKey: "scaleY")
+        guard window != nil, !usesLiveLevels else { return }
+        for (i, barLayer) in barLayers.enumerated() where barLayer.animation(forKey: Self.randomKey) == nil {
+            // About a minute, a different length per bar so they never repeat together.
+            let steps = 200 + 7 * i
+            var values = (0 ..< steps).map { _ in CGFloat.random(in: 0.35 ... 1.0) }
+            values.append(values[0])
+            let animation = CAKeyframeAnimation(keyPath: "transform.scale.y")
+            animation.values = values
+            animation.duration = Double(steps) * Self.stepDuration
+            animation.preferredFrameRateRange = CAFrameRateRange(minimum: 24, maximum: 24, preferred: 24)
+            barLayer.add(animation.loopingForever(), forKey: Self.randomKey)
         }
     }
     
     private func resetBars() {
-        for (i, barLayer) in barLayers.enumerated() {
+        for barLayer in barLayers {
             barLayer.removeAllAnimations()
             barLayer.transform = CATransform3DMakeScale(1, 0.35, 1)
-            barScales[i] = 0.35
         }
     }
     
@@ -101,7 +86,7 @@ class AudioSpectrum: NSView {
         if isPlaying {
             startAnimating()
         } else {
-            stopAnimating()
+            resetBars()
         }
     }
 
@@ -110,6 +95,7 @@ class AudioSpectrum: NSView {
         super.viewDidMoveToWindow()
         if window != nil {
             MusicRhythmController.shared.attach(self)
+            if isPlaying { startAnimating() }
         } else {
             MusicRhythmController.shared.detach(self)
         }
@@ -125,8 +111,6 @@ class AudioSpectrum: NSView {
         }
         if !usesLiveLevels {
             usesLiveLevels = true
-            animationTimer?.invalidate()
-            animationTimer = nil
             barLayers.forEach { $0.removeAllAnimations() }
         }
         guard isPlaying else { return }
@@ -136,7 +120,6 @@ class AudioSpectrum: NSView {
         CATransaction.setDisableActions(true)
         for (i, barLayer) in barLayers.enumerated() where i < levels.count {
             barLayer.transform = CATransform3DMakeScale(1, levels[i], 1)
-            barScales[i] = levels[i]
         }
         CATransaction.commit()
     }

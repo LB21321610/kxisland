@@ -63,6 +63,14 @@ enum CodexQuotaLogReader {
         var root: URL?
         var files: [URL] = []
         var scannedAt: Date?
+        /// What each of the newest files gave, for as long as the file is unchanged.
+        var records: [String: Record] = [:]
+    }
+
+    private struct Record {
+        let modified: Date
+        let size: Int
+        let snapshot: CodexQuotaSnapshot?
     }
 
     private static let cache = Cache()
@@ -86,16 +94,30 @@ enum CodexQuotaLogReader {
             cache.scannedAt = now
         }
         var seen = Set<String>()
-        let files: [(url: URL, modified: Date)] = candidates.compactMap { url in
+        let files: [(url: URL, modified: Date, size: Int)] = candidates.compactMap { url in
+            // A kept URL remembers the values of the last look.
+            var url = url
+            url.removeAllCachedResourceValues()
             guard seen.insert(url.path).inserted,
-                  let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey]),
+                  let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey, .fileSizeKey]),
                   values.isRegularFile == true else { return nil }
-            return (url, values.contentModificationDate ?? .distantPast)
+            return (url, values.contentModificationDate ?? .distantPast, values.fileSize ?? -1)
         }
         let sorted = files.sorted { $0.modified > $1.modified }
         cache.files = sorted.prefix(cachedFiles).map(\.url)
+        var records: [String: Record] = [:]
+        for file in sorted.prefix(maxFiles) {
+            let path = file.url.path
+            if let known = cache.records[path], known.modified == file.modified, known.size == file.size {
+                records[path] = known
+            } else if fm.isReadableFile(atPath: path) {
+                records[path] = Record(modified: file.modified, size: file.size,
+                                       snapshot: latestRecord(in: file.url, modified: file.modified))
+            }
+        }
+        cache.records = records
         return sorted.prefix(maxFiles)
-            .compactMap { latestRecord(in: $0.url, modified: $0.modified) }
+            .compactMap { records[$0.url.path]?.snapshot }
             .max { ($0.cachedAt ?? .distantPast) < ($1.cachedAt ?? .distantPast) }
     }
 

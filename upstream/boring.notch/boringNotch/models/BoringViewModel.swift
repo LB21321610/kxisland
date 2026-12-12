@@ -16,22 +16,21 @@ class BoringViewModel: NSObject, ObservableObject {
     let animationLibrary: BoringAnimations = .init()
     let animation: Animation?
 
-    @Published var contentType: ContentType = .normal
     @Published private(set) var notchState: NotchState = .closed
 
     @Published var dragDetectorTargeting: Bool = false
     @Published var generalDropTargeting: Bool = false
     @Published var dropZoneTargeting: Bool = false
-    @Published var dropEvent: Bool = false
+    var dropEvent: Bool = false
     @Published var anyDropZoneTargeting: Bool = false
     var cancellables: Set<AnyCancellable> = []
     
     @Published var hideOnClosed: Bool = true
 
-    @Published var edgeAutoOpenActive: Bool = false
-    @Published var isHoveringCalendar: Bool = false
+    // Read only by gesture handlers: not published, so hovering redraws nothing.
+    var isHoveringCalendar: Bool = false
     /// kxisland: the pointer is over a scrolling Claude list; scrolling must not close the notch.
-    @Published var isHoveringClaudeScroll: Bool = false
+    var isHoveringClaudeScroll: Bool = false
     @Published var isBatteryPopoverActive: Bool = false
 
     @Published var screenUUID: String?
@@ -41,7 +40,7 @@ class BoringViewModel: NSObject, ObservableObject {
     
     let webcamManager = WebcamManager.shared
     @Published var isCameraExpanded: Bool = false
-    @Published var isRequestingAuthorization: Bool = false
+    var isRequestingAuthorization: Bool = false
     
     deinit {
         destroy()
@@ -210,7 +209,6 @@ class BoringViewModel: NSObject, ObservableObject {
         self.notchState = .closed
         self.isBatteryPopoverActive = false
         self.coordinator.sneakPeek.show = false
-        self.edgeAutoOpenActive = false
 
         // Set the current view to shelf if it contains files and the user enables openShelfByDefault
         // Otherwise, if the user has not enabled openLastShelfByDefault, set the view to home

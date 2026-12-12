@@ -175,36 +175,3 @@ struct ClaudeQuotaMirrorSpacer: View {
         }
     }
 }
-
-/// Pulsing four-point spark used as the Claude glyph.
-struct ClaudeSparkIcon: View {
-    var isAttention: Bool = false
-    @State private var pulse = false
-
-    var body: some View {
-        Image(systemName: isAttention ? "hand.raised.fill" : "sparkle")
-            .resizable()
-            .scaledToFit()
-            .foregroundStyle(isAttention ? ClaudeIslandStyle.attention : ClaudeIslandStyle.accent)
-            .scaleEffect(pulse ? 1.0 : 0.78)
-            .opacity(pulse ? 1.0 : 0.7)
-            .animation(.easeInOut(duration: isAttention ? 0.5 : 0.9).repeatForever(autoreverses: true), value: pulse)
-            .onAppear { pulse = true }
-    }
-}
-
-/// Three dots that light up in turn while Claude works.
-struct ClaudeRunningDots: View {
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.35)) { context in
-            let step = Int(context.date.timeIntervalSinceReferenceDate / 0.35) % 3
-            HStack(spacing: 2) {
-                ForEach(0..<3, id: \.self) { index in
-                    Circle()
-                        .fill(ClaudeIslandStyle.accent.opacity(index == step ? 1 : 0.3))
-                        .frame(width: 4, height: 4)
-                }
-            }
-        }
-    }
-}

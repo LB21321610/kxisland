@@ -373,7 +373,7 @@ public extension GrokHookPayload {
     func withRuntimeContext(environment: [String: String]) -> GrokHookPayload {
         withRuntimeContext(
             environment: environment,
-            currentTTYProvider: { currentTTY() },
+            currentTTYProvider: { HookRuntimeProbe.currentTTY() },
             terminalLocatorProvider: { terminalLocator(for: $0) }
         )
     }
@@ -562,33 +562,11 @@ public extension GrokHookPayload {
         return nil
     }
 
-    private func currentTTY() -> String? {
-        if let tty = commandOutput(executablePath: "/usr/bin/tty", arguments: []),
-           !tty.contains("not a tty") {
-            return tty
-        }
-        return parentProcessTTY()
-    }
-
-    private func parentProcessTTY() -> String? {
-        let ppid = getppid()
-        guard let raw = commandOutput(executablePath: "/bin/ps", arguments: ["-p", "\(ppid)", "-o", "tty="]) else {
-            return nil
-        }
-
-        let tty = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !tty.isEmpty, tty != "??", tty != "-" else {
-            return nil
-        }
-
-        return tty.hasPrefix("/dev/") ? tty : "/dev/\(tty)"
-    }
-
     private func terminalLocator(for terminalApp: String) -> (sessionID: String?, tty: String?, title: String?) {
         let normalized = terminalApp.lowercased()
 
         if normalized.contains("iterm") {
-            let values = osascriptValues(script: """
+            let values = HookRuntimeProbe.osascriptValues(script: """
             tell application "iTerm"
                 if not (it is running) then return ""
                 tell current session of current window
@@ -604,7 +582,7 @@ public extension GrokHookPayload {
         }
 
         if normalized.contains("ghostty") {
-            let values = osascriptValues(script: """
+            let values = HookRuntimeProbe.osascriptValues(script: """
             tell application "Ghostty"
                 if not (it is running) then return ""
                 tell focused terminal of selected tab of front window
@@ -616,7 +594,7 @@ public extension GrokHookPayload {
         }
 
         if normalized.contains("terminal") {
-            let values = osascriptValues(script: """
+            let values = HookRuntimeProbe.osascriptValues(script: """
             tell application "Terminal"
                 if not (it is running) then return ""
                 tell selected tab of front window
@@ -628,47 +606,6 @@ public extension GrokHookPayload {
         }
 
         return (nil, nil, nil)
-    }
-
-    private func osascriptValues(script: String) -> [String] {
-        guard let raw = commandOutput(executablePath: "/usr/bin/osascript", arguments: ["-e", script]) else {
-            return []
-        }
-
-        let separator = String(UnicodeScalar(31)!)
-        return raw
-            .components(separatedBy: separator)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-    }
-
-    private func commandOutput(executablePath: String, arguments: [String]) -> String? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: executablePath)
-        process.arguments = arguments
-
-        let outputPipe = Pipe()
-        process.standardOutput = outputPipe
-        process.standardError = Pipe()
-
-        do {
-            try process.run()
-            process.waitUntilExit()
-        } catch {
-            return nil
-        }
-
-        guard process.terminationStatus == 0 else {
-            return nil
-        }
-
-        let data = outputPipe.fileHandleForReading.readDataToEndOfFile()
-        guard let output = String(data: data, encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-              !output.isEmpty else {
-            return nil
-        }
-
-        return output
     }
 }
 

@@ -95,37 +95,10 @@ public enum WarpProcessResolver {
     // MARK: - Default providers (production)
 
     static let defaultParentPIDProvider: @Sendable (pid_t) -> pid_t? = { pid in
-        guard let output = runSubprocess(
-            executable: "/bin/ps",
-            arguments: ["-o", "ppid=", "-p", "\(pid)"]
-        ) else { return nil }
-        let trimmed = output.trimmingCharacters(in: .whitespacesAndNewlines)
-        return pid_t(trimmed)
+        HookRuntimeProbe.parentPID(of: pid)
     }
 
     static let defaultCommandProvider: @Sendable (pid_t) -> String? = { pid in
-        guard let output = runSubprocess(
-            executable: "/bin/ps",
-            arguments: ["-o", "command=", "-p", "\(pid)"]
-        ) else { return nil }
-        return output.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private static func runSubprocess(executable: String, arguments: [String]) -> String? {
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: executable)
-        task.arguments = arguments
-        let stdout = Pipe()
-        task.standardOutput = stdout
-        task.standardError = Pipe()
-        do {
-            try task.run()
-            task.waitUntilExit()
-        } catch {
-            return nil
-        }
-        guard task.terminationStatus == 0 else { return nil }
-        let data = stdout.fileHandleForReading.readDataToEndOfFile()
-        return String(data: data, encoding: .utf8)
+        SubprocessRunner.output(executablePath: "/bin/ps", arguments: ["-o", "command=", "-p", "\(pid)"])
     }
 }

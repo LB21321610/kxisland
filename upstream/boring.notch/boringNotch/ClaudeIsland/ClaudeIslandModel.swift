@@ -61,14 +61,12 @@ final class ClaudeIslandModel: ObservableObject {
     var activeActionableSession: AgentSession? { state.activeActionableSession }
 
     /// Sessions currently running (excludes stale ones and ended sessions).
-    var runningSessions: [AgentSession] {
+    var runningCount: Int {
         let cutoff = Date().addingTimeInterval(-Self.runningStalenessWindow)
-        return state.sessions.filter { session in
+        return state.sessionsByID.values.count { session in
             session.phase == .running && !session.isSessionEnded && session.updatedAt >= cutoff
         }
     }
-
-    var runningCount: Int { runningSessions.count }
 
     var attentionCount: Int { state.attentionCount }
 

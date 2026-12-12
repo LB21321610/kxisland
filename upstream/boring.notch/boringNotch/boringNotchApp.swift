@@ -256,10 +256,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             window.disableSkyLight()
         }
 
-        window.contentView = NSHostingView(
+        let hostingView = NSHostingView(
             rootView: ContentView()
                 .environmentObject(viewModel)
         )
+        // kxisland: the window has a fixed size, so don't measure the content's
+        // minimum / maximum size again on every update.
+        hostingView.sizingOptions = []
+        window.contentView = hostingView
 
         window.orderFrontRegardless()
         NotchSpaceManager.shared.notchSpace.windows.insert(window)
@@ -292,6 +296,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // kxisland: start reading the levels now, so the first HUD shows the right value.
+        _ = VolumeManager.shared
+        _ = BrightnessManager.shared
         ClaudeIslandModel.shared.start()
         ClaudeQuotaModel.shared.start()
         ClaudeCostModel.shared.start()

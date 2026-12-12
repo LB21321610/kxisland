@@ -577,6 +577,8 @@ final class MusicRhythmController: ObservableObject {
     private static let stopDelay: TimeInterval = 1.5
     /// Bar refresh interval.
     static let tickInterval: TimeInterval = 1.0 / 30.0
+    /// Between checks for sound while there is none (the bars are random then).
+    private static let silentTickInterval: TimeInterval = 0.2
     /// Block RMS below this (about -80 dBFS) counts as silence.
     private static let silenceRMS: Float = 1e-4
 
@@ -596,6 +598,7 @@ final class MusicRhythmController: ObservableObject {
     private var lastSound = Date.distantPast
     private var lastTick = Date()
     private var usingLiveLevels = false
+    private var isSilent = false
     /// Lowest auto-gain reference, in the analyzer's band-power dB (a
     /// full-scale sine in one band is about +54).
     private static let peakFloor: Float = 0
@@ -719,6 +722,7 @@ final class MusicRhythmController: ObservableObject {
             liveSince = Date()
             lastSound = .distantPast
             lastTick = Date()
+            isSilent = false
             if !status.followsMusic { setStatus(.connecting(app: app)) }
             startTicking()
         case .noProcess:
@@ -758,12 +762,19 @@ final class MusicRhythmController: ObservableObject {
         tickTimer?.invalidate()
         // 30 Hz, set directly (no animation): half the main-thread cost of 60 Hz;
         // the attack / release smoothing below keeps the motion even.
-        let timer = Timer(timeInterval: Self.tickInterval, repeats: true) { [weak self] _ in
+        let interval = isSilent ? Self.silentTickInterval : Self.tickInterval
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
-        timer.tolerance = 0.005
+        timer.tolerance = isSilent ? 0.05 : 0.005
         RunLoop.main.add(timer, forMode: .common)
         tickTimer = timer
+    }
+
+    private func setSilent(_ silent: Bool) {
+        guard silent != isSilent else { return }
+        isSilent = silent
+        startTicking()
     }
 
     private func tick() {
@@ -783,12 +794,14 @@ final class MusicRhythmController: ObservableObject {
         if hasSound && !usingLiveLevels {
             usingLiveLevels = true
             setStatus(.live(app: app))
+            setSilent(false)
         } else if !hasSound && now.timeIntervalSince(liveSince) >= Self.silenceTimeout {
             if usingLiveLevels || status != .silent(app: app) {
                 Self.logger.notice("viz: silent for \(Self.silenceTimeout, privacy: .public)s (blocks=\(count, privacy: .public) rms=\(rms, privacy: .public))")
                 goRandom()
                 setStatus(.silent(app: app))
             }
+            setSilent(true)
         }
 
         // Levels: dB → per-band rolling peak (auto gain) → 0...1 → attack / release.

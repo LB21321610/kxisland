@@ -90,9 +90,12 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
         var currentToolInputPreview: String?
         var pendingToolUses: [String: (name: String, preview: String?)] = [:]
 
-        let processLine: (String) -> Void = { line in
-            guard let data = line.data(using: .utf8),
-                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        let timestampFormatter = ISO8601DateFormatter()
+        let processLine: (Data) -> Void = { line in
+            // Invalid UTF-8 (a cut-off character) is repaired before a second try.
+            let json = (try? JSONSerialization.jsonObject(with: line))
+                ?? (try? JSONSerialization.jsonObject(with: Data(String(decoding: line, as: UTF8.self).utf8)))
+            guard let object = json as? [String: Any] else {
                 return
             }
 
@@ -117,7 +120,7 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
             }
 
             if let timestampText = object["timestamp"] as? String,
-               let timestamp = ISO8601DateFormatter().date(from: timestampText) {
+               let timestamp = timestampFormatter.date(from: timestampText) {
                 updatedAt = timestamp
             }
 
@@ -172,21 +175,17 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
             }
         }
 
-        var buffer = Data()
+        var splitter = LineSplitter()
         while let chunk = try? fileHandle.read(upToCount: Self.streamingChunkSize),
               !chunk.isEmpty {
-            buffer.append(chunk)
-            for line in extractCompleteLines(from: &buffer) {
-                processLine(line)
+            autoreleasepool {
+                splitter.append(chunk).forEach(processLine)
             }
         }
 
         // Honor a final line written without a trailing newline.
-        if !buffer.isEmpty {
-            let trailing = String(decoding: buffer, as: UTF8.self)
-            if !trailing.isEmpty {
-                processLine(trailing)
-            }
+        if !splitter.remainder.isEmpty {
+            processLine(splitter.remainder)
         }
 
         guard let cwd else {
@@ -227,18 +226,6 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
     }
 
     private static let streamingChunkSize = 64 * 1_024
-
-    private func extractCompleteLines(from buffer: inout Data) -> [String] {
-        let newline = UInt8(ascii: "\n")
-        var lines: [String] = []
-        while let newlineIndex = buffer.firstIndex(of: newline) {
-            let lineData = buffer.prefix(upTo: newlineIndex)
-            buffer.removeSubrange(...newlineIndex)
-            guard !lineData.isEmpty else { continue }
-            lines.append(String(decoding: lineData, as: UTF8.self))
-        }
-        return lines
-    }
 
     private func promptText(from content: Any?) -> String? {
         if let text = content as? String {

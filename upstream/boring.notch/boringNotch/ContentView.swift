@@ -16,13 +16,10 @@ import SwiftUIIntrospect
 @MainActor
 struct ContentView: View {
     @EnvironmentObject var vm: BoringViewModel
-    @ObservedObject var webcamManager = WebcamManager.shared
 
     @ObservedObject var coordinator = BoringViewCoordinator.shared
     @ObservedObject var musicManager = MusicManager.shared
     @ObservedObject var batteryModel = BatteryStatusViewModel.shared
-    @ObservedObject var brightnessManager = BrightnessManager.shared
-    @ObservedObject var volumeManager = VolumeManager.shared
     @ObservedObject var claudeModel = ClaudeIslandModel.shared
     @ObservedObject var quotaModel = ClaudeQuotaModel.shared
     @ObservedObject var deviceModel = DeviceBatteryModel.shared // kxisland

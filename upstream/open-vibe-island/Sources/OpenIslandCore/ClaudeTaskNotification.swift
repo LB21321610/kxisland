@@ -7,6 +7,10 @@ struct ClaudeTaskNotification: Equatable {
 }
 
 enum ClaudeTaskNotificationParser {
+    /// In the raw JSON of every line that holds a notification (the tag without
+    /// its brackets, which JSON may escape).
+    static let marker = Data("task-notification".utf8)
+
     private static let terminalStatuses: Set<String> = [
         "completed",
         "failed",

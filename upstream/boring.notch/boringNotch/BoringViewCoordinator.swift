@@ -228,10 +228,7 @@ class BoringViewCoordinator: ObservableObject {
         }
         Task { @MainActor in
             withAnimation(.smooth) {
-                self.sneakPeek.show = status
-                self.sneakPeek.type = type
-                self.sneakPeek.value = value
-                self.sneakPeek.icon = icon
+                self.sneakPeek = .init(show: status, type: type, value: value, icon: icon)
             }
         }
 
@@ -277,10 +274,7 @@ class BoringViewCoordinator: ObservableObject {
     ) {
         Task { @MainActor in
             withAnimation(.smooth) {
-                self.expandingView.show = status
-                self.expandingView.type = type
-                self.expandingView.value = value
-                self.expandingView.browser = browser
+                self.expandingView = .init(show: status, type: type, value: value, browser: browser)
             }
         }
     }
