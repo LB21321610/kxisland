@@ -2,7 +2,7 @@
 
 [English](README.md) | **中文**
 
-> **最新版本是 2.7.3-kx.13。** 2.7.3-kx.10 是第一个正式版本。代码经过了几次审查，找到的 bug 已经修复（[详情](#代码审查)）。它仍然只在我自己的电脑上确认过，没有在任何其他电脑上验证过。安装前请先看[免责声明](#免责声明)。
+> **最新版本是 2.7.3-kx.13。** 2.7.3-kx.10 是第一个正式版本。代码经过了几次审查，找到的 bug 已经修复（[详情](#代码审查)）。它仍然只在我自己的电脑上确认过，没有在任何其他电脑上验证过。安装前请先看[免责声明](#免责声明)。现在作者已经没有token了 下周三后再进行更新 预告一下 会让性能大幅度提升 大幅减少占用率
 
 kxisland 是把 [Boring Notch](https://github.com/TheBoredTeam/boring.notch) 和 [Open Island](https://github.com/Octane0411/open-vibe-island) 合并成的一个 macOS 刘海应用。合并和新功能都是用 Claude（通过 Claude Code）写的。
 
