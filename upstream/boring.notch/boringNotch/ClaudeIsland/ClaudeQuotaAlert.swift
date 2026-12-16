@@ -210,9 +210,9 @@ final class ClaudeQuotaAlertModel: ObservableObject {
         fireDueResets()
         let coordinator = BoringViewCoordinator.shared
         coordinator.$sneakPeek
-            .combineLatest(coordinator.$expandingView, DeviceBatteryModel.shared.$banner)
+            .combineLatest(coordinator.$expandingView, DeviceBatteryModel.shared.$banner, WeatherAlertModel.shared.$current)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _, _, _ in self?.pump() }
+            .sink { [weak self] _, _, _, _ in self?.pump() }
             .store(in: &cancellables)
         NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .receive(on: DispatchQueue.main)
@@ -427,6 +427,7 @@ final class ClaudeQuotaAlertModel: ObservableObject {
             return true
         }
         if DeviceBatteryModel.shared.banner != nil { return true }
+        if WeatherAlertModel.shared.current != nil { return true } // weather alert line showing
         if let vm = ClaudeNotchRegistry.shared.selectedViewModel, vm.hideOnClosed || vm.notchState == .open {
             return true
         }

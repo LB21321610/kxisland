@@ -18,6 +18,9 @@ struct WeatherPlace: Codable, Equatable, Hashable, Sendable {
     var latitude: Double
     var longitude: Double
     var timezone: String?
+    /// ISO code from the city search ("CA", "US"); nil for cities saved before
+    /// weather alerts (picks the official alert source).
+    var countryCode: String?
 
     /// Name, region and country, leaving out parts that repeat the name.
     var parts: [String] {
@@ -58,6 +61,16 @@ struct WeatherForecast: Codable, Equatable, Sendable {
         var code: Int
         var precipitationProbability: Int?
         var isDay: Bool
+        // For weather alerts; optional, so caches written before them still load.
+        /// Rain + showers + snow (water), mm in the hour.
+        var precipitation: Double?
+        var rain: Double?
+        var showers: Double?
+        /// cm in the hour.
+        var snowfall: Double?
+        /// km/h.
+        var windGusts: Double?
+        var apparentTemperature: Double?
     }
 
     struct Day: Codable, Equatable, Sendable {
@@ -146,7 +159,7 @@ enum WeatherClient {
             URLQueryItem(name: "latitude", value: String(format: "%.2f", latitude)),
             URLQueryItem(name: "longitude", value: String(format: "%.2f", longitude)),
             URLQueryItem(name: "current", value: "temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,relative_humidity_2m,precipitation"),
-            URLQueryItem(name: "hourly", value: "temperature_2m,weather_code,precipitation_probability,is_day"),
+            URLQueryItem(name: "hourly", value: "temperature_2m,weather_code,precipitation_probability,is_day,precipitation,rain,showers,snowfall,wind_gusts_10m,apparent_temperature"),
             URLQueryItem(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"),
             URLQueryItem(name: "timezone", value: "auto"),
             URLQueryItem(name: "forecast_days", value: "6"),
@@ -187,6 +200,7 @@ enum WeatherClient {
                     var latitude: Double
                     var longitude: Double
                     var timezone: String?
+                    var country_code: String?
                 }
                 var results: [Result]?
             }
@@ -195,7 +209,8 @@ enum WeatherClient {
             }
             return .success((response.results ?? []).map {
                 WeatherPlace(name: $0.name, admin1: $0.admin1, country: $0.country,
-                             latitude: $0.latitude, longitude: $0.longitude, timezone: $0.timezone)
+                             latitude: $0.latitude, longitude: $0.longitude, timezone: $0.timezone,
+                             countryCode: $0.country_code?.uppercased())
             })
         case let .failure(error):
             return .failure(error)
@@ -241,6 +256,12 @@ enum WeatherClient {
             var weather_code: [Int?]
             var precipitation_probability: [Int?]?
             var is_day: [Int?]?
+            var precipitation: [Double?]?
+            var rain: [Double?]?
+            var showers: [Double?]?
+            var snowfall: [Double?]?
+            var wind_gusts_10m: [Double?]?
+            var apparent_temperature: [Double?]?
         }
         struct Daily: Decodable {
             var time: [String]
@@ -284,7 +305,13 @@ enum WeatherClient {
                 let rain = hourly.precipitation_probability?[safe: index] ?? nil
                 let isDay = (hourly.is_day?[safe: index] ?? nil).map { $0 == 1 } ?? true
                 hours.append(.init(time: time, temperature: temperature, code: code,
-                                   precipitationProbability: rain, isDay: isDay))
+                                   precipitationProbability: rain, isDay: isDay,
+                                   precipitation: hourly.precipitation?[safe: index] ?? nil,
+                                   rain: hourly.rain?[safe: index] ?? nil,
+                                   showers: hourly.showers?[safe: index] ?? nil,
+                                   snowfall: hourly.snowfall?[safe: index] ?? nil,
+                                   windGusts: hourly.wind_gusts_10m?[safe: index] ?? nil,
+                                   apparentTemperature: hourly.apparent_temperature?[safe: index] ?? nil))
             }
         }
 

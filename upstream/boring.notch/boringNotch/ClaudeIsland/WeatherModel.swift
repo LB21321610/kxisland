@@ -107,11 +107,13 @@ final class WeatherModel: ObservableObject {
     /// Last fix and its place name (memory only; a move under 5 km keeps both).
     private var lastLocation: CLLocation?
     private var lastLocationName: String?
+    /// ISO country code of the last fix (memory only; picks the official alert source).
+    private var lastLocationCountry: String?
     static let locationPlaceID = "location"
     static let sameLocationDistance: CLLocationDistance = 5_000
 
-    /// Cache ID of the place `forecast` belongs to.
-    private var placeID: String?
+    /// Cache ID of the place `forecast` belongs to (weather alerts read it).
+    private(set) var placeID: String?
     private var lastAttempt: Date?
     private var backoff: TimeInterval = 0
     private var backoffUntil: Date?
@@ -287,14 +289,17 @@ final class WeatherModel: ObservableObject {
                 if let last = lastLocation, last.distance(from: location) < Self.sameLocationDistance, name != nil {
                     fix = last
                 } else {
-                    name = await WeatherLocationProvider.placeName(for: location)
+                    let found = await WeatherLocationProvider.placeName(for: location)
+                    name = found.name
                     lastLocation = location
                     lastLocationName = name
+                    lastLocationCountry = found.countryCode
                 }
                 let shown = name ?? String(localized: "Current location")
                 if useLocation { locationStatus = .located(shown) }
                 ClaudeIslandModel.logger.info("weather: located \(shown, privacy: .public)")
-                return (WeatherPlace(name: shown, latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude),
+                return (WeatherPlace(name: shown, latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude,
+                                     countryCode: lastLocationCountry),
                         .location, Self.locationPlaceID)
             case let .failure(failure):
                 // Replaced by a newer request, whose result will be used instead.
@@ -346,6 +351,7 @@ final class WeatherModel: ObservableObject {
             backoff = 0
             backoffUntil = nil
             writeCache()
+            WeatherAlertModel.shared.forecastDidUpdate(place: place, placeID: placeID)
             ClaudeIslandModel.logger.info("weather: fetched \(place.name, privacy: .public) source=\(source.rawValue, privacy: .public) in \(milliseconds, privacy: .public) ms (\(reason, privacy: .public))")
         case let .failure(error):
             let floor: TimeInterval = error == .rateLimited ? 5 * 60 : 60

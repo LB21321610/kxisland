@@ -13,6 +13,7 @@ import SwiftUI
 
 struct WeatherTabView: View {
     @ObservedObject private var model = WeatherModel.shared
+    @ObservedObject private var alerts = WeatherAlertModel.shared // kxisland: weather alerts
 
     @EnvironmentObject var vm: BoringViewModel
 
@@ -30,7 +31,13 @@ struct WeatherTabView: View {
                 now: context.date,
                 onRefresh: { WeatherModel.shared.refresh(reason: "refresh button", trigger: .user) },
                 onOpenSettings: { WeatherModel.openSettings() },
-                compact: WeatherTabContent.isCompact(headerHeight: max(24, vm.effectiveClosedNotchHeight))
+                compact: WeatherTabContent.isCompact(headerHeight: max(24, vm.effectiveClosedNotchHeight)),
+                alertRows: alerts.isEnabled
+                    ? WeatherAlertRow.rows(events: alerts.events, official: alerts.officialAlerts,
+                                           timeZone: model.forecast?.timeZone ?? .current, now: context.date)
+                    : [],
+                // Same flag as the battery menu: the notch stays open while the list is.
+                onAlertListShown: { vm.isBatteryPopoverActive = $0 }
             )
         }
         .onAppear { WeatherModel.shared.setTabVisible(true) }
@@ -54,6 +61,9 @@ struct WeatherTabContent: View {
     let onOpenSettings: () -> Void
     /// Drops the hourly rain row, for a tall top row (see `isCompact`).
     var compact = false
+    /// Weather alerts that apply now: a badge in the top row (no extra height).
+    var alertRows: [WeatherAlertRow] = []
+    var onAlertListShown: (Bool) -> Void = { _ in }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Drives the column fade-in and the trace drawing when the tab appears.
@@ -356,6 +366,10 @@ struct WeatherTabContent: View {
                 .foregroundStyle(.gray)
                 .lineLimit(1)
                 .opacity(isReady ? 1 : 0)
+            if !alertRows.isEmpty {
+                WeatherAlertBadge(rows: alertRows, onListShown: onAlertListShown)
+                    .layoutPriority(1)
+            }
             Spacer(minLength: 6)
             sourceLine
         }

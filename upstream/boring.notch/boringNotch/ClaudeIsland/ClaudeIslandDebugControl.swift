@@ -374,6 +374,13 @@ enum ClaudeIslandDebugControl {
             try? rep.representation(using: .png, properties: [:])?.write(to: url)
             ClaudeIslandModel.logger.notice("snapshot \(url.path, privacy: .public) (window capture)")
         }
+        // Popovers draw on a material that `cacheDisplay` leaves out: captured as windows too.
+        for (index, window) in NSApp.windows.enumerated() where window.isVisible && String(describing: type(of: window)).contains("Popover") {
+            guard let image = captureOwnWindow(window) else { continue }
+            let url = URL(fileURLWithPath: directory).appendingPathComponent("popover-\(index).png")
+            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url)
+            ClaudeIslandModel.logger.notice("snapshot \(url.path, privacy: .public) (popover capture)")
+        }
         for (index, window) in NSApp.windows.enumerated() where window.isVisible {
             guard let view = window.contentView, view.bounds.width > 0, view.bounds.height > 0,
                   let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
@@ -481,6 +488,7 @@ enum ClaudeIslandDebugControl {
                        ClaudeQuotaAlertSettings.criticalEnabledKey, ClaudeQuotaAlertSettings.resetNoticeKey,
                        ClaudeCodeUsageProbe.debugClaudePathKey, ClaudeQuotaSettings.debugTokenExpiredKey,
                        ClaudeQuotaSettings.debugRateLimitedKey, ClaudeQuotaSettings.debugSecurityToolFailsKey]
+            + WeatherAlertSettings.allKeys
         let parts = assignment.split(separator: "=", maxSplits: 1).map(String.init)
         guard let key = parts.first, allowed.contains(key) else {
             ClaudeIslandModel.logger.notice("debug quota:set refused \(assignment, privacy: .public)")
@@ -541,6 +549,10 @@ enum ClaudeIslandDebugControl {
     /// `weather:age:<minutes>` (move the fetch time back).
     private static func handleWeather(_ command: String) {
         let model = WeatherModel.shared
+        if command.hasPrefix("alerts:") {
+            handleWeatherAlerts(String(command.dropFirst("alerts:".count)))
+            return
+        }
         if command == "refresh" {
             model.refresh(reason: "debug command", trigger: .forced)
         } else if command == "press" {
@@ -592,6 +604,44 @@ enum ClaudeIslandDebugControl {
             model.debugSetAge(minutes: minutes)
         } else {
             ClaudeIslandModel.logger.notice("debug weather: unknown \(command, privacy: .public)")
+        }
+    }
+
+    /// `weather:alerts:dump` (events, official alerts, marks, queue),
+    /// `weather:alerts:demo:<rain|snow|thunder|freezing|wind|cold|heat|ecYellow|ecOrange|nwsRed>`
+    /// (queue a made-up line, no mark), `weather:alerts:official:<file>` (EC or
+    /// NWS JSON instead of the services; empty goes back), `weather:alerts:clear`
+    /// (marks), `weather:alerts:eval` (check the cached forecast now, and ask
+    /// the official services), `weather:alerts:list` (open the tab's list) and
+    /// `weather:alerts:reset` (all alert settings to defaults). Settings: `quota:set:kxisland.weatherAlerts.<key>=<value>`.
+    private static func handleWeatherAlerts(_ command: String) {
+        let alerts = WeatherAlertModel.shared
+        if command == "dump" {
+            alerts.debugDump()
+        } else if command.hasPrefix("demo:") {
+            let name = String(command.dropFirst("demo:".count))
+            if let demo = WeatherAlertModel.Demo(rawValue: name) {
+                alerts.showDemo(demo)
+            } else {
+                ClaudeIslandModel.logger.notice("debug weather alerts: unknown demo \(name, privacy: .public)")
+            }
+        } else if command.hasPrefix("official:") {
+            let path = String(command.dropFirst("official:".count))
+            alerts.debugOfficialFixture = path.isEmpty ? nil : URL(fileURLWithPath: path)
+            ClaudeIslandModel.logger.notice("weather alerts: official fixture \(path.isEmpty ? "off" : path, privacy: .public)")
+        } else if command == "clear" {
+            alerts.debugClearMarks()
+            ClaudeIslandModel.logger.notice("weather alerts: marks cleared")
+        } else if command == "eval" {
+            alerts.evaluate(reason: "debug", fetchOfficial: true)
+        } else if command == "list" {
+            NotificationCenter.default.post(name: Notification.Name("kxisland.debugWeatherAlertList"), object: nil)
+        } else if command == "reset" {
+            // Every weatherAlerts.* setting back to its default (master switch off), marks included.
+            WeatherAlertSettings.allKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
+            ClaudeIslandModel.logger.notice("weather alerts: settings reset")
+        } else {
+            ClaudeIslandModel.logger.notice("debug weather alerts: unknown \(command, privacy: .public)")
         }
     }
 

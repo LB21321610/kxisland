@@ -95,12 +95,14 @@ final class WeatherLocationProvider: NSObject, ObservableObject {
         continuation.resume(returning: result)
     }
 
-    /// The city (or nearest named place) at `location`, in the app's language.
-    /// MapKit's request on macOS 26 (CLGeocoder is deprecated there), CLGeocoder before.
-    static func placeName(for location: CLLocation) async -> String? {
+    /// The city (or nearest named place) at `location`, in the app's language,
+    /// and its ISO country code ("CA", "US"; picks the official alert source,
+    /// kept in memory only). MapKit's request on macOS 26 (CLGeocoder is
+    /// deprecated there), CLGeocoder before.
+    static func placeName(for location: CLLocation) async -> (name: String?, countryCode: String?) {
         let locale = Locale(identifier: AppLanguage.current.rawValue)
         if #available(macOS 26, *) {
-            guard let request = MKReverseGeocodingRequest(location: location) else { return nil }
+            guard let request = MKReverseGeocodingRequest(location: location) else { return (nil, nil) }
             request.preferredLocale = locale
             // The completion handler runs on the main actor; only the name leaves it.
             return await withCheckedContinuation { continuation in
@@ -109,7 +111,8 @@ final class WeatherLocationProvider: NSObject, ObservableObject {
                         ClaudeIslandModel.logger.info("weather: place name failed \(error.localizedDescription, privacy: .public)")
                     }
                     let item = items?.first
-                    continuation.resume(returning: item?.addressRepresentations?.cityName ?? item?.name)
+                    continuation.resume(returning: (item?.addressRepresentations?.cityName ?? item?.name,
+                                                    item?.addressRepresentations?.region?.identifier.uppercased()))
                     _ = request
                 }
             }
@@ -117,10 +120,11 @@ final class WeatherLocationProvider: NSObject, ObservableObject {
             do {
                 let placemarks = try await CLGeocoder().reverseGeocodeLocation(location, preferredLocale: locale)
                 let placemark = placemarks.first
-                return placemark?.locality ?? placemark?.subAdministrativeArea ?? placemark?.name
+                return (placemark?.locality ?? placemark?.subAdministrativeArea ?? placemark?.name,
+                        placemark?.isoCountryCode?.uppercased())
             } catch {
                 ClaudeIslandModel.logger.info("weather: place name failed \(error.localizedDescription, privacy: .public)")
-                return nil
+                return (nil, nil)
             }
         }
     }

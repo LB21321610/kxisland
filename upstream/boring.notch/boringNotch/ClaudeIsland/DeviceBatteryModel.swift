@@ -401,12 +401,17 @@ final class DeviceBatteryModel: ObservableObject {
         pumpBanner()
     }
 
+    /// kxisland: a device line is waiting (it waits 10 s at most, so the
+    /// weather line lets it go first).
+    var hasWaitingBanner: Bool { !queue.isEmpty }
+
     /// Something else is using the row under the camera (HUD, song title) or
     /// the whole first row (the Mac's charging notice).
     private var bannerBlocked: Bool {
         let coordinator = BoringViewCoordinator.shared
         return coordinator.sneakPeek.show || (coordinator.expandingView.show && coordinator.expandingView.type == .battery)
             || ClaudeQuotaAlertModel.shared.current != nil // usage alert line (or flash) showing
+            || WeatherAlertModel.shared.current != nil // weather alert line showing
     }
 
     private func pumpBanner() {

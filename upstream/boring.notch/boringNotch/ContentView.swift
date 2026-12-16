@@ -24,6 +24,7 @@ struct ContentView: View {
     @ObservedObject var quotaModel = ClaudeQuotaModel.shared
     @ObservedObject var deviceModel = DeviceBatteryModel.shared // kxisland
     @ObservedObject var quotaAlerts = ClaudeQuotaAlertModel.shared // kxisland
+    @ObservedObject var weatherAlerts = WeatherAlertModel.shared // kxisland
     @State private var hoverTask: Task<Void, Never>?
     @State private var isHovering: Bool = false
     @State private var anyDropDebounceTask: Task<Void, Never>?
@@ -134,6 +135,13 @@ struct ContentView: View {
             && !coordinator.sneakPeek.show && !coordinator.helloAnimationRunning
     }
 
+    /// kxisland: weather alert line, same row (the three lines wait for each other).
+    private var showsWeatherAlertBanner: Bool {
+        guard weatherAlerts.current != nil else { return false }
+        return vm.notchState == .closed && !vm.hideOnClosed && deviceModel.banner == nil && quotaAlerts.current == nil
+            && !coordinator.sneakPeek.show && !coordinator.helloAnimationRunning
+    }
+
     var body: some View {
         // Calculate scale based on gesture progress only
         let gestureScale: CGFloat = {
@@ -184,6 +192,7 @@ struct ContentView: View {
                             .animation(animationSpring, value: quotaModel.showWhenIdle)
                             .animation(DeviceBannerMotion.resize, value: deviceModel.banner?.id) // kxisland: grow / shrink with the device row
                             .animation(DeviceBannerMotion.resize, value: quotaAlerts.current?.id) // kxisland: and with the usage alert row
+                            .animation(DeviceBannerMotion.resize, value: weatherAlerts.current?.id) // kxisland: and with the weather alert row
                     }
                     .contentShape(Rectangle())
                     .onHover { hovering in
@@ -415,9 +424,15 @@ struct ContentView: View {
                           ClaudeQuotaAlertBanner(alert: alert)
                               .transition(DeviceBannerMotion.transition)
                       }
+
+                      // kxisland: weather alert, same row.
+                      if showsWeatherAlertBanner, let item = weatherAlerts.current {
+                          WeatherAlertBanner(item: item)
+                              .transition(DeviceBannerMotion.transition)
+                      }
                   }
               }
-              .conditionalModifier(showsDeviceBanner || showsQuotaAlertBanner || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard) || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed))) { view in
+              .conditionalModifier(showsDeviceBanner || showsQuotaAlertBanner || showsWeatherAlertBanner || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard) || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed))) { view in
                   view
                       .fixedSize()
               }

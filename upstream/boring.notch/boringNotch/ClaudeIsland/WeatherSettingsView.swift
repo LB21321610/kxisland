@@ -2,8 +2,8 @@
 //  WeatherSettingsView.swift
 //  boringNotch
 //
-//  kxisland: "Weather" pane in Settings: city search, update interval, units
-//  and the Open-Meteo attribution.
+//  kxisland: "Weather" pane in Settings: city search, alerts, update interval,
+//  units and the Open-Meteo attribution.
 //
 
 import AppKit
@@ -62,6 +62,8 @@ struct WeatherSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
+            WeatherAlertSettingsSections(hasPlace: model.hasPlace)
 
             Section {
                 Picker("Update every", selection: $refreshMinutes) {
@@ -166,7 +168,7 @@ struct WeatherSettingsView: View {
                     HStack {
                         Text(place.displayName)
                         Spacer()
-                        if place == model.city {
+                        if place.cacheID == model.city?.cacheID {
                             Image(systemName: "checkmark").foregroundStyle(.secondary)
                         }
                     }

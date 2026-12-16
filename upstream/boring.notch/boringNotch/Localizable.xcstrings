@@ -629,6 +629,22 @@
         }
       }
     },
+    "%@ cold %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cold %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 起极寒 %2$@"
+          }
+        }
+      }
+    },
     "%@ d early" : {
       "localizations" : {
         "en" : {
@@ -641,6 +657,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "提前%@天"
+          }
+        }
+      }
+    },
+    "%@ freezing rain" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ freezing rain"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 起冻雨"
+          }
+        }
+      }
+    },
+    "%@ gusts %lld km/h" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gusts %lld km/h"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 起大风 · %2$lld km/h"
+          }
+        }
+      }
+    },
+    "%@ heat %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ heat %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 起高温 %2$@"
           }
         }
       }
@@ -661,6 +725,54 @@
         }
       }
     },
+    "%@ rain" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ rain"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 起下雨"
+          }
+        }
+      }
+    },
+    "%@ rain · %lld%%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ rain · %lld%%"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 起下雨 · %2$lld%%"
+          }
+        }
+      }
+    },
+    "%@ snow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ snow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 起下雪"
+          }
+        }
+      }
+    },
     "%@ this month" : {
       "localizations" : {
         "en" : {
@@ -673,6 +785,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "本月 %@"
+          }
+        }
+      }
+    },
+    "%@ thunderstorms" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ thunderstorms"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 起雷暴"
           }
         }
       }
@@ -985,6 +1113,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 小时前"
+          }
+        }
+      }
+    },
+    "%lld h before" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld h before"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提前 %lld 小时"
           }
         }
       }
@@ -2821,6 +2965,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用到 %lld%% 时提醒（不出声）"
+          }
+        }
+      }
+    },
+    "Alerts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预警"
           }
         }
       }
@@ -12283,6 +12443,54 @@
         }
       }
     },
+    "Extreme cold, feels %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extreme cold, feels %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "极寒 · 体感 %@"
+          }
+        }
+      }
+    },
+    "Extreme heat, feels %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extreme heat, feels %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高温 · 体感 %@"
+          }
+        }
+      }
+    },
+    "Extreme temperature (feels ≤ −25° or ≥ 35°)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extreme temperature (feels ≤ −25° or ≥ 35°)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "极端温度（体感 ≤ −25° 或 ≥ 35°）"
+          }
+        }
+      }
+    },
     "Failed to convert image format" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12716,6 +12924,22 @@
         }
       }
     },
+    "Forecast alerts are hourly model forecasts, a heads-up only." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forecast alerts are hourly model forecasts, a heads-up only."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预报提醒来自逐小时的模型预报，仅供参考。"
+          }
+        }
+      }
+    },
     "Format:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12796,6 +13020,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "冻雨"
+          }
+        }
+      }
+    },
+    "Freezing rain and ice" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freezing rain and ice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冻雨 / 结冰"
+          }
+        }
+      }
+    },
+    "Freezing rain until %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freezing rain until %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冻雨 · 到 %@"
+          }
+        }
+      }
+    },
+    "From" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从"
+          }
+        }
+      }
+    },
+    "From Environment Canada and the US National Weather Service, for places in Canada and the US only. Each weather update asks them once more." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From Environment Canada and the US National Weather Service, for places in Canada and the US only. Each weather update asks them once more."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来自加拿大环境部（Environment Canada）和美国国家气象局（NWS），只覆盖加拿大和美国的地点。每次天气更新会多问一次。"
           }
         }
       }
@@ -13617,6 +13905,22 @@
         }
       }
     },
+    "Gusts %lld km/h until %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gusts %lld km/h until %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "阵风 %1$lld km/h · 到 %2$@"
+          }
+        }
+      }
+    },
     "HUD style" : {
       "localizations" : {
         "ar" : {
@@ -13813,6 +14117,22 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "HUD"
+          }
+        }
+      }
+    },
+    "Heads-up" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heads-up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提前量"
           }
         }
       }
@@ -15685,6 +16005,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "许可"
+          }
+        }
+      }
+    },
+    "Light too" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light too"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小雨小雪也提醒"
           }
         }
       }
@@ -17843,6 +18179,22 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "镜子大小"
+          }
+        }
+      }
+    },
+    "Moderate and heavier" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moderate and heavier"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只提醒中雨中雪以上"
           }
         }
       }
@@ -20148,6 +20500,22 @@
         }
       }
     },
+    "Off by default. A short line slides out under the camera before rain, snow, thunderstorms, freezing rain, strong wind or extreme temperatures. Extreme temperatures are looked at 24 hours ahead." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off by default. A short line slides out under the camera before rain, snow, thunderstorms, freezing rain, strong wind or extreme temperatures. Extreme temperatures are looked at 24 hours ahead."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认关闭。下雨、下雪、雷暴、冻雨、大风或极端温度之前，摄像头下面会滑出一条短提示。极端温度看未来 24 小时。"
+          }
+        }
+      }
+    },
     "Off by default. When on, the Mac's location is looked up once per update (about 1 km accuracy, never tracked) and the city above is used whenever it is unavailable." : {
       "localizations" : {
         "en" : {
@@ -20160,6 +20528,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "默认关闭。开启后，每次更新时查一次这台 Mac 的位置（精确到约 1 公里，不持续追踪）；拿不到位置时使用上面的城市。"
+          }
+        }
+      }
+    },
+    "Official alerts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Official alerts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "官方预警"
           }
         }
       }
@@ -20945,6 +21329,22 @@
         }
       }
     },
+    "Orange %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orange %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "官方 · 橙色 %@"
+          }
+        }
+      }
+    },
     "Other…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21125,6 +21525,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择颜色"
+          }
+        }
+      }
+    },
+    "Pick a city above or turn on location first." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a city above or turn on location first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先在上面选城市或打开定位。"
           }
         }
       }
@@ -21457,6 +21873,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保留元数据"
+          }
+        }
+      }
+    },
+    "Preview an alert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview an alert"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预览一条提醒"
           }
         }
       }
@@ -21844,6 +22276,38 @@
         }
       }
     },
+    "Quiet hours" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quiet hours"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免打扰时段"
+          }
+        }
+      }
+    },
+    "Quiet hours hold lines until they end; anything still to come shows then. Forecasts are hourly model data, a heads-up only, and the Mac gives no alerts while asleep. Only coordinates rounded to about 1 km are sent." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quiet hours hold lines until they end; anything still to come shows then. Forecasts are hourly model data, a heads-up only, and the Mac gives no alerts while asleep. Only coordinates rounded to about 1 km are sent."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免打扰时段内的提示会等到时段结束，那时还没结束的事件再显示。预报是逐小时的模型数据，只是提醒；Mac 睡眠时不提醒。只发送取整到约 1 km 的坐标。"
+          }
+        }
+      }
+    },
     "Quit" : {
       "localizations" : {
         "ar" : {
@@ -22110,6 +22574,38 @@
         }
       }
     },
+    "Rain and snow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rain and snow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "降水灵敏度"
+          }
+        }
+      }
+    },
+    "Rain until %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rain until %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下雨 · 到 %@"
+          }
+        }
+      }
+    },
     "Ran out %@ days early last week: consider %@" : {
       "localizations" : {
         "en" : {
@@ -22368,6 +22864,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "推荐的应用"
+          }
+        }
+      }
+    },
+    "Red %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Red %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "官方 · 红色 %@"
           }
         }
       }
@@ -26629,6 +27141,22 @@
         }
       }
     },
+    "Snow until %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snow until %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下雪 · 到 %@"
+          }
+        }
+      }
+    },
     "Software updates" : {
       "localizations" : {
         "ar" : {
@@ -26741,6 +27269,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "部分模型没有价格，未计入金额"
+          }
+        }
+      }
+    },
+    "Sound for orange and red alerts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound for orange and red alerts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "橙色 / 红色预警响铃"
           }
         }
       }
@@ -27107,6 +27651,22 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "已停止"
+          }
+        }
+      }
+    },
+    "Strong wind (gusts 60 km/h and up)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strong wind (gusts 60 km/h and up)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大风（阵风 60 km/h 以上）"
           }
         }
       }
@@ -27770,6 +28330,38 @@
         }
       }
     },
+    "Thunderstorms" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thunderstorms"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雷暴"
+          }
+        }
+      }
+    },
+    "Thunderstorms until %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thunderstorms until %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雷暴 · 到 %@"
+          }
+        }
+      }
+    },
     "Tilt album art toward the pointer, with a highlight" : {
       "localizations" : {
         "en" : {
@@ -27982,6 +28574,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "进度条使用强调色"
+          }
+        }
+      }
+    },
+    "To" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到"
           }
         }
       }
@@ -29739,6 +30347,22 @@
         }
       }
     },
+    "View original" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View original"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看原文"
+          }
+        }
+      }
+    },
     "Volume" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -29769,6 +30393,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "天气"
+          }
+        }
+      }
+    },
+    "Weather alerts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weather alerts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "天气预警"
+          }
+        }
+      }
+    },
+    "Weather alerts: %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weather alerts: %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "天气预警：%lld 条"
           }
         }
       }
@@ -30411,6 +31067,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "适用于大多数媒体应用（包括浏览器），可识别正在播放的内容。注意：以后的 macOS 版本可能会移除这个功能。"
+          }
+        }
+      }
+    },
+    "Yellow %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yellow %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "官方 · 黄色 %@"
           }
         }
       }
@@ -31656,6 +32328,22 @@
         }
       }
     },
+    "tomorrow %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tomorrow %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天 %@"
+          }
+        }
+      }
+    },
     "unmuted" : {
       "localizations" : {
         "ar" : {
@@ -31756,6 +32444,22 @@
         }
       }
     },
+    "until %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "until %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到 %@"
+          }
+        }
+      }
+    },
     "updated %@" : {
       "localizations" : {
         "en" : {
@@ -31768,6 +32472,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@更新"
+          }
+        }
+      }
+    },
+    "weather.alert.rain" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rain"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下雨"
+          }
+        }
+      }
+    },
+    "weather.alert.snow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下雪"
           }
         }
       }
