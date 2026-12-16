@@ -3,9 +3,10 @@
 //  boringNotch
 //
 //  kxisland: the open notch's fourth tab. Left: what is left of the 5-hour and
-//  weekly quotas, plus extra usage when the account has it. Right: an
-//  estimated API cost of the Claude Code logs (today, this week's window, the
-//  last 30 days) and a 30-day bar chart.
+//  weekly quotas, plus extra usage when the account has it. Right, switched
+//  between two pages: an estimated API cost of the Claude Code logs (today,
+//  this week's window, the last 30 days) and a 30-day bar chart; or the quota
+//  record with a plan suggestion (ClaudeQuotaRecordView).
 //
 
 import OpenIslandCore
@@ -33,6 +34,7 @@ struct ClaudeUsageTabView: View {
                 codexStale: quota.isCodexStale(now: context.date),
                 claudeForecast: quota.claudeForecast(now: context.date),
                 codexForecast: quota.codexForecast(now: context.date),
+                planAdvice: quota.planAdvice(now: context.date),
                 now: context.date,
                 onRefresh: {
                     ClaudeQuotaModel.shared.reloadNow(reason: "usage tab", userInitiated: true)
@@ -69,8 +71,17 @@ struct ClaudeUsageTabContent: View {
     /// When each tool's 5-hour window runs out at the current pace.
     var claudeForecast: ClaudeQuotaForecast? = nil
     var codexForecast: ClaudeQuotaForecast? = nil
+    /// The quota record page's content; nil shows no switch (previews).
+    var planAdvice: ClaudePlanAdvice? = nil
     let now: Date
     let onRefresh: () -> Void
+    @AppStorage(ClaudeUsageRightPane.key) private var rightPane: ClaudeUsageRightPane = .cost
+    /// The page on screen. Follows `rightPane` inside an animation: a change
+    /// of the stored setting alone reaches the view outside the click's
+    /// transaction, so the pages would swap without moving.
+    @State private var shownPane: ClaudeUsageRightPane?
+    @Namespace private var paneIndicator
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if provider == .codex {
@@ -94,7 +105,7 @@ struct ClaudeUsageTabContent: View {
                 .fill(Color.white.opacity(0.12))
                 .frame(width: 1)
                 .padding(.vertical, 2)
-            costColumn
+            rightColumn
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .padding(.horizontal, 6)
@@ -438,14 +449,25 @@ struct ClaudeUsageTabContent: View {
 
     // MARK: Cost column
 
-    private var costColumn: some View {
+    /// "Est. cost | Quota record" over the chosen page.
+    private var rightColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
-                Text("Cost (estimated)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.gray)
-                    .help(Text(ClaudePricingStatusText.text(pricingStatus, now: now)))
-                if summary?.hasUnpriced == true {
+                if let planAdvice {
+                    paneButton(.cost)
+                        .help(Text(ClaudePricingStatusText.text(pricingStatus, now: now)))
+                    Text(verbatim: "|")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.gray.opacity(0.6))
+                        .accessibilityHidden(true)
+                    paneButton(.record)
+                } else {
+                    Text("Cost (estimated)")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.gray)
+                        .help(Text(ClaudePricingStatusText.text(pricingStatus, now: now)))
+                }
+                if showsRecord == false, summary?.hasUnpriced == true {
                     Image(systemName: "exclamationmark.circle")
                         .font(.system(size: 10))
                         .foregroundStyle(.gray)
@@ -457,32 +479,96 @@ struct ClaudeUsageTabContent: View {
             }
             .frame(height: 16)
 
-            if let summary, summary.hasNoLogs {
-                Spacer(minLength: 0)
-                Text("No Claude Code logs found")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.gray)
-                Spacer(minLength: 0)
-            } else {
-                Spacer(minLength: 4)
-                HStack(alignment: .top, spacing: 8) {
-                    costCell(String(localized: "Today"), total: summary?.today)
-                    weekCell
-                    costCell(String(localized: "Last 30 days"), total: summary?.last30Days)
+            // The cost page sits left of the record page: switching slides
+            // the old page out and the new one in from its side.
+            ZStack(alignment: .top) {
+                if showsRecord, let planAdvice {
+                    ClaudeQuotaRecordPane(advice: planAdvice, palette: palette, now: now)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .transition(pageTransition(from: .trailing))
+                } else {
+                    VStack(alignment: .leading, spacing: 0) { costBody }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .transition(pageTransition(from: .leading))
                 }
-                Spacer(minLength: 6)
-                ClaudeCostChart(days: summary?.daily ?? [], palette: palette)
-                    .frame(height: 40)
-                HStack {
-                    Text(summary?.daily.first.map { Self.shortDate($0.day) } ?? "")
-                    Spacer(minLength: 4)
-                    Text(summary.map { String(localized: "Today \(Self.cost($0.today.cost))") } ?? "")
-                }
-                .font(.system(size: 10).monospacedDigit())
-                .foregroundStyle(.gray)
-                .padding(.top, 3)
-                Spacer(minLength: 0)
             }
+            .clipped()
+        }
+        // Holds the page from the start, so a change of the stored setting is
+        // seen as a change (and animated) instead of being followed directly.
+        .onAppear { if shownPane == nil { shownPane = rightPane } }
+        .onChange(of: rightPane) { _, newPane in
+            guard newPane != shownPane else { return }
+            withAnimation(paneAnimation) { shownPane = newPane }
+        }
+    }
+
+    private var paneAnimation: Animation {
+        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.86)
+    }
+
+    private func pageTransition(from edge: HorizontalEdge) -> AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        return .offset(x: edge == .leading ? -28 : 28).combined(with: .opacity)
+    }
+
+    private var pane: ClaudeUsageRightPane { shownPane ?? rightPane }
+    private var showsRecord: Bool { planAdvice != nil && pane == .record }
+
+    private func paneButton(_ pane: ClaudeUsageRightPane) -> some View {
+        let selected = self.pane == pane
+        return Button {
+            guard self.pane != pane else { return }
+            withAnimation(paneAnimation) { shownPane = pane }
+            rightPane = pane
+        } label: {
+            Text(pane.title)
+                .font(.system(size: 10, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? .white : .gray)
+                .lineLimit(1)
+                // A short line under the chosen title slides to the other one.
+                .overlay(alignment: .bottom) {
+                    if selected {
+                        Capsule()
+                            .fill(ClaudeQuotaPalette.of(palette).bright[0].color)
+                            .frame(height: 1.5)
+                            .offset(y: 3)
+                            .matchedGeometryEffect(id: "paneIndicator", in: paneIndicator)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private var costBody: some View {
+        if let summary, summary.hasNoLogs {
+            Spacer(minLength: 0)
+            Text("No Claude Code logs found")
+                .font(.system(size: 12))
+                .foregroundStyle(.gray)
+            Spacer(minLength: 0)
+        } else {
+            Spacer(minLength: 4)
+            HStack(alignment: .top, spacing: 8) {
+                costCell(String(localized: "Today"), total: summary?.today)
+                weekCell
+                costCell(String(localized: "Last 30 days"), total: summary?.last30Days)
+            }
+            Spacer(minLength: 6)
+            ClaudeCostChart(days: summary?.daily ?? [], palette: palette)
+                .frame(height: 40)
+            HStack {
+                Text(summary?.daily.first.map { Self.shortDate($0.day) } ?? "")
+                Spacer(minLength: 4)
+                Text(summary.map { String(localized: "Today \(Self.cost($0.today.cost))") } ?? "")
+            }
+            .font(.system(size: 10).monospacedDigit())
+            .foregroundStyle(.gray)
+            .padding(.top, 3)
+            Spacer(minLength: 0)
         }
     }
 
@@ -542,6 +628,22 @@ struct ClaudeUsageTabContent: View {
 }
 
 // MARK: - Pieces
+
+/// The Usage tab's right column: the cost page (default) or the quota record.
+enum ClaudeUsageRightPane: String {
+    case cost
+    case record
+
+    static let key = "kxisland.usageTab.rightPane"
+
+    var title: String {
+        switch self {
+        // Short: the switch and "Account · 2 min ago" share one line.
+        case .cost: return String(localized: "Est. cost")
+        case .record: return String(localized: "Quota record")
+        }
+    }
+}
 
 /// One quota row: label and "value · detail" over an 8 pt bar.
 struct ClaudeUsageBarRow: View {

@@ -85,6 +85,28 @@ enum QuotaProviderChoice: String, CaseIterable, Identifiable {
     var showsCodex: Bool { self != .claude }
 }
 
+/// Which Claude plan the plan advice is for (Settings > AI > Usage bar).
+enum ClaudePlanChoice: String, CaseIterable, Identifiable {
+    /// From Claude Code's login in the Keychain.
+    case auto
+    case pro
+    case max
+    case ultra
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .auto: return String(localized: "Automatic")
+        case .pro: return "Pro"
+        case .max: return "Max"
+        case .ultra: return "Ultra"
+        }
+    }
+
+    var plan: ClaudePlan? { ClaudePlan(rawValue: rawValue) }
+}
+
 enum ClaudeQuotaSettings {
     static let enabledKey = "kxisland.quotaBarEnabled"
     static let windowKey = "kxisland.quotaBarWindow"
@@ -107,6 +129,21 @@ enum ClaudeQuotaSettings {
     static let tabProviderKey = "kxisland.quotaTabProvider"
     /// Read Codex usage from the Codex account through `codex app-server`.
     static let useCodexAccountKey = "kxisland.quotaUseCodexAccount"
+    /// The Claude plan for the plan advice (ClaudePlanChoice).
+    static let planKey = "kxisland.claudePlan"
+    /// The plan fields last read from Claude Code's login (not secret).
+    static let detectedPlanTypeKey = "kxisland.claudeDetectedPlanType"
+    static let detectedPlanTierKey = "kxisland.claudeDetectedPlanTier"
+
+    static var planChoice: ClaudePlanChoice {
+        UserDefaults.standard.string(forKey: planKey).flatMap(ClaudePlanChoice.init(rawValue:)) ?? .auto
+    }
+
+    static var detectedPlan: ClaudePlanDetection {
+        let defaults = UserDefaults.standard
+        return ClaudePlanCatalog.detect(subscriptionType: defaults.string(forKey: detectedPlanTypeKey),
+                                        rateLimitTier: defaults.string(forKey: detectedPlanTierKey))
+    }
 
     /// `codex app-server` is started at most this often in the background
     /// ("Refresh now" and a passed reset time read sooner).
@@ -291,6 +328,19 @@ final class ClaudeQuotaModel: ObservableObject {
     /// Reads of each tool's 5-hour window, for the run-out forecast (ClaudeQuotaForecast).
     @Published private(set) var claudeFiveHourSamples: [ClaudeQuotaSample] = []
     @Published private(set) var codexFiveHourSamples: [ClaudeQuotaSample] = []
+    /// Claude's 5-hour and weekly windows over the last weeks, for the plan
+    /// advice (ClaudeQuotaHistory). Loaded from disk on start.
+    @Published private(set) var quotaHistory = ClaudeQuotaHistory()
+    @Published private(set) var planChoice = ClaudeQuotaSettings.planChoice
+    /// The plan Claude Code's login names, as last read.
+    @Published private(set) var detectedPlan = ClaudeQuotaSettings.detectedPlan
+    private var historyLoaded = false
+    private var historySave: Task<Void, Never>?
+    #if DEBUG
+    /// Debug only (`quota:history:demo:<scenario>`): made-up history shown
+    /// instead of the real one, in memory only.
+    @Published private(set) var debugHistoryDemo: (history: ClaudeQuotaHistory, plan: ClaudePlanDetection)?
+    #endif
 
     // Codex (see CodexQuota.swift)
     @Published private(set) var closedProvider = ClaudeQuotaSettings.closedProvider
@@ -360,6 +410,7 @@ final class ClaudeQuotaModel: ObservableObject {
     func start() {
         guard !isStarted else { return }
         isStarted = true
+        loadHistoryIfNeeded()
         ClaudeQuotaAlertModel.shared.start()
 
         observers.append(NotificationCenter.default.addObserver(
@@ -413,6 +464,10 @@ final class ClaudeQuotaModel: ObservableObject {
 
         if window != self.window { self.window = window }
         if palette != self.palette { self.palette = palette }
+        let planChoice = ClaudeQuotaSettings.planChoice
+        if planChoice != self.planChoice { self.planChoice = planChoice }
+        let detectedPlan = ClaudeQuotaSettings.detectedPlan
+        if detectedPlan != self.detectedPlan { self.detectedPlan = detectedPlan }
         let value = ClaudeQuotaSettings.value
         if value != self.value { self.value = value }
         let showWhenIdle = ClaudeQuotaSettings.showWhenIdle
@@ -703,7 +758,10 @@ final class ClaudeQuotaModel: ObservableObject {
                 return .failure(failure)
             }
         }
-        if case .success = result { accountToken = token }
+        if case .success = result {
+            accountToken = token
+            rememberPlan(of: token)
+        }
         return result
     }
 
@@ -829,6 +887,7 @@ final class ClaudeQuotaModel: ObservableObject {
             let samples = Self.adding(five.usedPercentage, resetsAt: five.resetsAt, at: snapshot.cachedAt, to: claudeFiveHourSamples)
             if samples != claudeFiveHourSamples { claudeFiveHourSamples = samples }
         }
+        if let snapshot { recordHistory(snapshot) }
         evaluateAlerts()
         ClaudeIslandModel.logger.info("quota: read source=\(newest?.0 ?? "none", privacy: .public) 5h=\(newest?.1.fiveHour?.usedPercentage ?? -1, privacy: .public) 7d=\(newest?.1.sevenDay?.usedPercentage ?? -1, privacy: .public) changed=\(changed, privacy: .public)")
     }
@@ -899,6 +958,89 @@ final class ClaudeQuotaModel: ObservableObject {
     nonisolated static func describe(_ snapshot: CodexQuotaSnapshot) -> String {
         let windows = snapshot.windows.map { "\($0.windowMinutes)m=\(Int($0.usedPercentage.rounded()))" }
         return "plan=\(snapshot.planType ?? "?") \(windows.joined(separator: " "))"
+    }
+
+    // MARK: - History and plan advice
+
+    /// The plan the advice is for: the one picked in Settings, or the login's.
+    var effectivePlan: ClaudePlanDetection {
+        planChoice.plan.map { .plan($0) } ?? detectedPlan
+    }
+
+    /// Advice from the recorded windows (the debug demo's when one is shown).
+    func planAdvice(now: Date) -> ClaudePlanAdvice {
+        var history = quotaHistory
+        var plan = effectivePlan
+        #if DEBUG
+        if let demo = debugHistoryDemo {
+            history = demo.history
+            plan = demo.plan
+        }
+        #endif
+        let spent = extraUsage?.isEnabled == true ? extraUsage?.usedDollars : nil
+        return ClaudePlanAdvisor.advise(.init(history: history, plan: plan, extraSpent: spent, now: now))
+    }
+
+    /// Keeps the login's plan fields (not the token) so reads through the
+    /// status line or Claude Code still know the plan.
+    private func rememberPlan(of token: ClaudeQuotaAccountToken) {
+        let defaults = UserDefaults.standard
+        guard defaults.string(forKey: ClaudeQuotaSettings.detectedPlanTypeKey) != token.subscriptionType
+                || defaults.string(forKey: ClaudeQuotaSettings.detectedPlanTierKey) != token.rateLimitTier else { return }
+        defaults.set(token.subscriptionType, forKey: ClaudeQuotaSettings.detectedPlanTypeKey)
+        defaults.set(token.rateLimitTier, forKey: ClaudeQuotaSettings.detectedPlanTierKey)
+        detectedPlan = token.plan
+        ClaudeIslandModel.logger.info("quota: plan from login \(token.subscriptionType ?? "none", privacy: .public) tier=\(token.rateLimitTier ?? "none", privacy: .public)")
+    }
+
+    private func loadHistoryIfNeeded() {
+        guard !historyLoaded else { return }
+        historyLoaded = true
+        guard let url = ClaudeQuotaHistoryStore.defaultURL else { return }
+        switch ClaudeQuotaHistoryStore.load(from: url) {
+        case let .loaded(history):
+            quotaHistory = history
+            ClaudeIslandModel.logger.info("quota: history loaded weeks=\(history.weeks.count, privacy: .public) fiveHours=\(history.fiveHours.count, privacy: .public)")
+        case .missing:
+            break
+        case let .damaged(renamedTo, reason):
+            ClaudeIslandModel.logger.error("quota: history unreadable (\(reason, privacy: .public)), kept as \(renamedTo?.lastPathComponent ?? "(rename failed)", privacy: .public)")
+        }
+    }
+
+    /// Adds the newest reading to the history and saves it when something
+    /// worth keeping changed. A failed write is only logged.
+    private func recordHistory(_ snapshot: ClaudeUsageSnapshot) {
+        loadHistoryIfNeeded()
+        var history = quotaHistory
+        let reading: (ClaudeUsageWindow?) -> ClaudeQuotaHistory.Reading? = { window in
+            window.map { .init(usedPercentage: $0.usedPercentage, resetsAt: $0.resetsAt) }
+        }
+        let shouldSave = history.record(fiveHour: reading(snapshot.fiveHour), sevenDay: reading(snapshot.sevenDay),
+                                        at: snapshot.cachedAt ?? Date(), plan: effectivePlan.recordValue)
+        if history != quotaHistory { quotaHistory = history }
+        evaluatePlanNotice()
+        guard shouldSave, let url = ClaudeQuotaHistoryStore.defaultURL else { return }
+        let previous = historySave
+        historySave = Task.detached(priority: .utility) {
+            await previous?.value
+            do {
+                try ClaudeQuotaHistoryStore.save(history, to: url)
+            } catch {
+                ClaudeIslandModel.logger.error("quota: history save failed \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    /// The weekly plan suggestion line (off by default): from the real
+    /// history only, never a debug demo.
+    private func evaluatePlanNotice(now: Date = Date()) {
+        guard ClaudeQuotaAlertSettings.isPlanNoticeEnabled else { return }
+        let spent = extraUsage?.isEnabled == true ? extraUsage?.usedDollars : nil
+        let advice = ClaudePlanAdvisor.advise(.init(history: quotaHistory, plan: effectivePlan, extraSpent: spent, now: now))
+        guard let notice = ClaudePlanNotice.notice(for: advice, last: ClaudeQuotaAlertSettings.lastPlanNotice, now: now) else { return }
+        ClaudeQuotaAlertSettings.lastPlanNotice = .init(key: notice.key, shownAt: now)
+        ClaudeQuotaAlertModel.shared.showPlanNotice(notice.message, now: now)
     }
 
     // MARK: - Forecast
@@ -1068,6 +1210,29 @@ extension ClaudeQuotaModel {
     /// Debug only: replace one tool's 5-hour samples (forecast tests).
     func debugSetSamples(codex: Bool, _ samples: [ClaudeQuotaSample]) {
         if codex { codexFiveHourSamples = samples } else { claudeFiveHourSamples = samples }
+    }
+
+    /// Debug only: show a made-up history (nil goes back to the real one).
+    /// Memory only: the history file is not touched.
+    func debugSetHistoryDemo(_ demo: (history: ClaudeQuotaHistory, plan: ClaudePlanDetection)?) {
+        debugHistoryDemo = demo
+    }
+
+    /// Debug only: the history (real or demo) and the advice, in the log (`quota:history`).
+    func logHistory() {
+        let now = Date()
+        let history = debugHistoryDemo?.history ?? quotaHistory
+        let iso = ISO8601DateFormatter()
+        let log = ClaudeIslandModel.logger
+        log.notice("quotahistory demo=\(self.debugHistoryDemo != nil, privacy: .public) plan=\(String(describing: self.debugHistoryDemo?.plan ?? self.effectivePlan), privacy: .public) choice=\(self.planChoice.rawValue, privacy: .public) detected=\(String(describing: self.detectedPlan), privacy: .public) weeks=\(history.weeks.count, privacy: .public) fiveHours=\(history.fiveHours.count, privacy: .public) file=\(ClaudeQuotaHistoryStore.defaultURL?.path ?? "-", privacy: .public)")
+        for record in history.weeks {
+            log.notice("quotahistory week resetsAt=\(iso.string(from: record.resetsAt), privacy: .public) peak=\(record.peakUsed, privacy: .public) hitAt=\(record.hitAt.map { iso.string(from: $0) } ?? "-", privacy: .public) firstSeen=\(iso.string(from: record.firstSeen), privacy: .public) lastSeen=\(iso.string(from: record.lastSeen), privacy: .public) plan=\(record.plan ?? "-", privacy: .public)")
+        }
+        for record in history.fiveHours.suffix(12) {
+            log.notice("quotahistory 5h resetsAt=\(iso.string(from: record.resetsAt), privacy: .public) peak=\(record.peakUsed, privacy: .public) hitAt=\(record.hitAt.map { iso.string(from: $0) } ?? "-", privacy: .public) lastSeen=\(iso.string(from: record.lastSeen), privacy: .public) plan=\(record.plan ?? "-", privacy: .public)")
+        }
+        let advice = planAdvice(now: now)
+        log.notice("quotahistory advice verdict=\(String(describing: advice.verdict), privacy: .public) hitsThisWeek=\(advice.fiveHourHitsThisWeek, privacy: .public) peakHour=\(advice.fiveHourPeakStartHour ?? -1, privacy: .public) weeksShown=\(advice.weeks.count, privacy: .public)")
     }
 
     /// Debug only: the account state in one log line (`quota:state`).

@@ -87,6 +87,14 @@ struct ClaudeQuotaAccountUsage: Sendable {
 struct ClaudeQuotaAccountToken: Sendable {
     let accessToken: String
     let expiresAt: Date?
+    /// The login's plan fields (`subscriptionType`, `rateLimitTier`), for the
+    /// plan advisor. Not secret; the token itself is never logged or stored.
+    var subscriptionType: String? = nil
+    var rateLimitTier: String? = nil
+
+    var plan: ClaudePlanDetection {
+        ClaudePlanCatalog.detect(subscriptionType: subscriptionType, rateLimitTier: rateLimitTier)
+    }
 
     func isUsable(at now: Date) -> Bool {
         guard let expiresAt else { return true }
@@ -223,8 +231,9 @@ enum ClaudeQuotaAccountFetcher {
         return checkUsable(token)
     }
 
-    /// The item's secret is JSON: `claudeAiOauth.accessToken` and
-    /// `claudeAiOauth.expiresAt` (milliseconds). Nil when it is not.
+    /// The item's secret is JSON: `claudeAiOauth.accessToken`,
+    /// `claudeAiOauth.expiresAt` (milliseconds) and the plan fields
+    /// `subscriptionType` / `rateLimitTier`. Nil when it is not.
     private static func parseToken(_ data: Data) -> ClaudeQuotaAccountToken? {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let oauth = object["claudeAiOauth"] as? [String: Any],
@@ -234,7 +243,11 @@ enum ClaudeQuotaAccountFetcher {
         let expiresAt = (oauth["expiresAt"] as? NSNumber).map {
             Date(timeIntervalSince1970: $0.doubleValue / 1000)
         }
-        return ClaudeQuotaAccountToken(accessToken: token, expiresAt: expiresAt)
+        return ClaudeQuotaAccountToken(
+            accessToken: token, expiresAt: expiresAt,
+            subscriptionType: oauth["subscriptionType"] as? String,
+            rateLimitTier: oauth["rateLimitTier"] as? String
+        )
     }
 
     private static func checkUsable(_ token: ClaudeQuotaAccountToken) -> Result<ClaudeQuotaAccountToken, Failure> {

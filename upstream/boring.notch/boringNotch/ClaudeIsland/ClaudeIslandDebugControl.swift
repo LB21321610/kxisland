@@ -17,7 +17,12 @@
 //  "quota:refresh" (same as the "Refresh now" button) and
 //  "quota:state" (log the account status, backoff and Claude Code read times)
 //  and "quota:forecast[:<tool>:<used>:<used 30 min ago>:<reset in min>]" (log,
-//  or set, the 5-hour run-out forecast's samples).
+//  or set, the 5-hour run-out forecast's samples) and "quota:history" (log the
+//  quota record and the plan advice), "quota:history:demo:<scenario>" (show a
+//  made-up record, memory only; see ClaudeQuotaHistoryDemo) and
+//  "quota:history:reset" (back to the real record), "panefilm:<cost|record>:<dir>"
+//  (switch the Usage tab's right column and film it, 40 ms a frame), "quota:plannotice:<scenario>"
+//  (show the plan suggestion line a demo would give) and "quota:plannotice:clear".
 //  Also "settings:<pane>" / "settings:close", "settingsshot:<dir>" (Settings
 //  window page by page) and "lang:en" / "lang:zh-Hans" (switch language;
 //  relaunches). "snapshot:<dir>" also writes titled windows as titled-N.png.
@@ -188,6 +193,51 @@ enum ClaudeIslandDebugControl {
             ClaudeIslandModel.logger.notice("debug quota:forecast claude=\(String(describing: quota.claudeForecast(now: Date())), privacy: .public) samples=\(quota.claudeFiveHourSamples.count, privacy: .public) codex=\(String(describing: quota.codexForecast(now: Date())), privacy: .public) samples=\(quota.codexFiveHourSamples.count, privacy: .public)")
             return
         }
+        if command == "quota:history" {
+            ClaudeQuotaModel.shared.logHistory()
+            return
+        }
+        if command == "quota:history:reset" {
+            ClaudeQuotaModel.shared.debugSetHistoryDemo(nil)
+            ClaudeQuotaModel.shared.logHistory()
+            return
+        }
+        if command.hasPrefix("panefilm:") {
+            // panefilm:<cost|record>:<dir> switches the Usage tab's right
+            // column and captures the notch window as composited on screen
+            // (window server, not a redraw) every 40 ms for 1 s, then slower to 2.5 s.
+            let parts = command.split(separator: ":", maxSplits: 2).map(String.init)
+            guard parts.count == 3 else { return }
+            paneFilm(to: parts[1], directory: parts[2])
+            return
+        }
+        if command.hasPrefix("quota:plannotice:") {
+            // quota:plannotice:<scenario> shows the line the demo's suggestion
+            // would give (no mark kept); quota:plannotice:clear forgets the last one.
+            let argument = String(command.dropFirst("quota:plannotice:".count))
+            if argument == "clear" {
+                ClaudeQuotaAlertSettings.lastPlanNotice = nil
+            } else if let demo = ClaudeQuotaHistoryDemo.make(argument) {
+                let advice = ClaudePlanAdvisor.advise(.init(history: demo.history, plan: demo.plan, extraSpent: nil, now: Date()))
+                if let notice = ClaudePlanNotice.notice(for: advice, last: nil, now: Date()) {
+                    ClaudeQuotaAlertModel.shared.showPlanNotice(notice.message)
+                } else {
+                    ClaudeIslandModel.logger.notice("debug quota:plannotice \(argument, privacy: .public) gives no line (\(String(describing: advice.verdict), privacy: .public))")
+                }
+            }
+            ClaudeIslandModel.logger.notice("debug quota:plannotice \(ClaudeQuotaAlertModel.shared.debugState, privacy: .public)")
+            return
+        }
+        if command.hasPrefix("quota:history:demo:") {
+            let scenario = String(command.dropFirst("quota:history:demo:".count))
+            guard let demo = ClaudeQuotaHistoryDemo.make(scenario) else {
+                ClaudeIslandModel.logger.notice("debug quota:history unknown scenario \(scenario, privacy: .public); known: \(ClaudeQuotaHistoryDemo.scenarios.joined(separator: ","), privacy: .public)")
+                return
+            }
+            ClaudeQuotaModel.shared.debugSetHistoryDemo(demo)
+            ClaudeQuotaModel.shared.logHistory()
+            return
+        }
         if command.hasPrefix("quota:alert") {
             handleQuotaAlert(command)
             return
@@ -294,6 +344,26 @@ enum ClaudeIslandDebugControl {
             }
         }
         capture()
+    }
+
+    private static func paneFilm(to pane: String, directory: String) {
+        let windows = NSApp.windows.filter { $0.isVisible && $0.frame.width > 300 && !$0.styleMask.contains(.titled) }
+        UserDefaults.standard.set(pane, forKey: ClaudeUsageRightPane.key)
+        let start = Date()
+        // 40 ms apart for 1 s, then every 250 ms up to 2.5 s.
+        for frame in 0..<31 {
+            let delay = frame < 25 ? Double(frame) * 0.04 : 1 + Double(frame - 24) * 0.25
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                let elapsed = Int(Date().timeIntervalSince(start) * 1000)
+                for window in windows {
+                    guard let image = captureOwnWindow(window) else { continue }
+                    let url = URL(fileURLWithPath: directory)
+                        .appendingPathComponent(String(format: "film-%d-%02d-%04dms.png", window.windowNumber, frame, elapsed))
+                    try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url)
+                }
+            }
+        }
+        ClaudeIslandModel.logger.notice("panefilm \(pane, privacy: .public) windows=\(windows.count, privacy: .public)")
     }
 
     private static func snapshot(to directory: String) {
@@ -405,7 +475,8 @@ enum ClaudeIslandDebugControl {
                        ClaudeQuotaSettings.showWhenIdleKey, ClaudeQuotaSettings.useClaudeCodeKey,
                        ClaudeQuotaSettings.legacyAutoRenewKey,
                        ClaudeQuotaSettings.closedProviderKey, ClaudeQuotaSettings.tabProviderKey,
-                       ClaudeQuotaSettings.useCodexAccountKey,
+                       ClaudeQuotaSettings.useCodexAccountKey, ClaudeQuotaSettings.planKey,
+                       ClaudeUsageRightPane.key, ClaudeQuotaAlertSettings.planNoticeKey,
                        ClaudeQuotaAlertSettings.lowEnabledKey, ClaudeQuotaAlertSettings.exhaustedSoundKey,
                        ClaudeQuotaAlertSettings.criticalEnabledKey, ClaudeQuotaAlertSettings.resetNoticeKey,
                        ClaudeCodeUsageProbe.debugClaudePathKey, ClaudeQuotaSettings.debugTokenExpiredKey,

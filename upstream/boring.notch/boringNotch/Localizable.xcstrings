@@ -201,6 +201,22 @@
         }
       }
     },
+    "$%lld/mo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "$%lld/mo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "$%lld/月"
+          }
+        }
+      }
+    },
     "%" : {
       "localizations" : {
         "en" : {
@@ -613,6 +629,22 @@
         }
       }
     },
+    "%@ d early" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ d early"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提前%@天"
+          }
+        }
+      }
+    },
     "%@ plan" : {
       "localizations" : {
         "en" : {
@@ -625,6 +657,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 计划"
+          }
+        }
+      }
+    },
+    "%@ this month" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ this month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月 %@"
           }
         }
       }
@@ -1461,6 +1509,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "5 小时额度剩余 %lld%%。%@"
+          }
+        }
+      }
+    },
+    "5-hour quota often runs out: consider %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5-hour quota often runs out: consider %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 小时额度常用完，可以看看 %@"
+          }
+        }
+      }
+    },
+    "5-hour quota: not run out this week" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5-hour quota: not run out this week"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 小时额度：本周没有用完过"
+          }
+        }
+      }
+    },
+    "5-hour run-outs: %lld this week" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5-hour run-outs: %lld this week"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 小时用完：本周 %lld 次"
+          }
+        }
+      }
+    },
+    "5-hour run-outs: %lld this week, mostly %lld–%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5-hour run-outs: %1$lld this week, mostly %2$lld:00–%3$lld:00"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 小时用完：本周 %1$lld 次，多在 %2$lld–%3$lld 点"
           }
         }
       }
@@ -3658,6 +3770,70 @@
         }
       }
     },
+    "Automatic" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动"
+          }
+        }
+      }
+    },
+    "Automatic (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic (%@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动（%@）"
+          }
+        }
+      }
+    },
+    "Automatic (%@: no suggestion)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic (%1$@: no suggestion)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动（%1$@：不给建议）"
+          }
+        }
+      }
+    },
+    "Automatic (not found)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic (not found)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动（没读到）"
+          }
+        }
+      }
+    },
     "Automatic updates from this project's GitHub Releases" : {
       "localizations" : {
         "en" : {
@@ -4037,6 +4213,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "后退 15 秒"
+          }
+        }
+      }
+    },
+    "Based on 1 week: %@ (%@) may do · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Based on 1 week: %1$@ (%2$@) may do · %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只根据 1 周记录：%1$@（%2$@）可能就够用 · %3$@"
+          }
+        }
+      }
+    },
+    "Based on 1 week: even Ultra may not be enough · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Based on 1 week: even Ultra may not be enough · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只根据 1 周记录：Ultra 可能也不够 · %@"
+          }
+        }
+      }
+    },
+    "Based on 1 week: if every week is like this, %@ (%@) · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Based on 1 week: if every week is like this, %1$@ (%2$@) · %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只根据 1 周记录：如果每周都这样，建议 %1$@（%2$@）· %3$@"
+          }
+        }
+      }
+    },
+    "Based on 1 week: keep %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Based on 1 week: keep %1$@ · %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只根据 1 周记录：保持 %1$@ · %2$@"
           }
         }
       }
@@ -6272,6 +6512,22 @@
         }
       }
     },
+    "Choose your plan in Settings > AI to get a suggestion" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose your plan in Settings > AI to get a suggestion"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 设置 > AI 里选择你的套餐后给建议"
+          }
+        }
+      }
+    },
     "Circle" : {
       "localizations" : {
         "ar" : {
@@ -6752,6 +7008,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude 需要你处理（%lld）"
+          }
+        }
+      }
+    },
+    "Claude plan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude plan"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 套餐"
           }
         }
       }
@@ -11613,6 +11885,38 @@
         }
       }
     },
+    "Est. cost" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Est. cost"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "费用（估算）"
+          }
+        }
+      }
+    },
+    "Even Ultra may not be enough: add usage credits · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Even Ultra may not be enough: add usage credits · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultra 可能也不够，可以加用量额度 · %@"
+          }
+        }
+      }
+    },
     "Exit" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12329,6 +12633,22 @@
         }
       }
     },
+    "Firmer after %lld more days of records" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firmer after %lld more days of records"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再记录 %lld 天后建议更准"
+          }
+        }
+      }
+    },
     "Fog" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12376,6 +12696,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "放音乐时会跟着节奏跳。"
+          }
+        }
+      }
+    },
+    "For the plan suggestion in the Usage tab (Quota record). Automatic reads it from Claude Code's login. Suggestions only: nothing is bought or changed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For the plan suggestion in the Usage tab (Quota record). Automatic reads it from Claude Code's login. Suggestions only: nothing is bought or changed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于用量标签页“额度记录”里的套餐建议。自动：从 Claude Code 的登录信息读取。只给建议，不会购买或更改任何东西。"
           }
         }
       }
@@ -15349,6 +15685,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "许可"
+          }
+        }
+      }
+    },
+    "Light use lately: %@ may do" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light use lately: %@ may do"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近用得少，%@ 可能就够"
           }
         }
       }
@@ -18988,6 +19340,22 @@
         }
       }
     },
+    "No suggestion for the %@ plan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No suggestion for the %@ plan"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 套餐不给建议"
+          }
+        }
+      }
+    },
     "None" : {
       "localizations" : {
         "en" : {
@@ -19710,6 +20078,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "现在"
+          }
+        }
+      }
+    },
+    "Now %lld%%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now %lld%%"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本周 %lld%%"
           }
         }
       }
@@ -21660,6 +22044,38 @@
         }
       }
     },
+    "Quota often runs short: consider %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quota often runs short: consider %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "额度常不够用，可以看看 %@"
+          }
+        }
+      }
+    },
+    "Quota record" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quota record"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "额度记录"
+          }
+        }
+      }
+    },
     "R" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21690,6 +22106,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "雨"
+          }
+        }
+      }
+    },
+    "Ran out %@ days early last week: consider %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ran out %1$@ days early last week: consider %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上周提前 %1$@ 天用完，可以看看 %2$@"
           }
         }
       }
@@ -26695,6 +27127,102 @@
         }
       }
     },
+    "Suggest a plan change (at most once a week)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggest a plan change (at most once a week)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提示换套餐（每周最多一次）"
+          }
+        }
+      }
+    },
+    "Suggestion after %lld more days of records" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggestion after %lld more days of records"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再记录 %lld 天后给建议"
+          }
+        }
+      }
+    },
+    "Suggestion: %@ (%@) would do · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggestion: %1$@ (%2$@) would do · %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建议：%1$@（%2$@）就够用 · %3$@"
+          }
+        }
+      }
+    },
+    "Suggestion: %@ (%@) · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggestion: %1$@ (%2$@) · %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建议：%1$@（%2$@）· %3$@"
+          }
+        }
+      }
+    },
+    "Suggestion: keep %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggestion: keep %1$@ · %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建议：保持 %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "Suggestion: keep %@, turn on usage credits for the odd week · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggestion: keep %1$@, turn on usage credits for the odd week · %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建议：保持 %1$@，偶尔超出可以开用量额度 · %2$@"
+          }
+        }
+      }
+    },
     "Support Us" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -27818,6 +28346,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在刘海上双指上滑可收起；关闭**悬停时打开刘海**选项时，双指下滑可打开"
+          }
+        }
+      }
+    },
+    "Ultra has no 5-hour limit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultra has no 5-hour limit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultra 没有 5 小时限制"
           }
         }
       }
@@ -29309,6 +29853,38 @@
         }
       }
     },
+    "Weekly peak, last 4 weeks (dashed line = 100%)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly peak, last 4 weeks (dashed line = 100%)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近 4 周 周额度峰值（虚线 = 100%）"
+          }
+        }
+      }
+    },
+    "Weekly peak, last 4 weeks: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly peak, last 4 weeks: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近 4 周 周额度峰值：%@"
+          }
+        }
+      }
+    },
     "Weekly quota %lld%% left. %@" : {
       "localizations" : {
         "en" : {
@@ -29537,6 +30113,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用过的 5 小时额度到了重置时间，会滑出一行“5 小时额度已重置”。如果当时 Mac 在睡眠，就不提示。"
+          }
+        }
+      }
+    },
+    "When the Claude plan suggestion (Usage tab > Quota record, two weeks of records or more) turns into an upgrade or a downgrade, a line says so, at most once in 7 days; the same suggestion is not repeated. Suggestions only: nothing is bought or changed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the Claude plan suggestion (Usage tab > Quota record, two weeks of records or more) turns into an upgrade or a downgrade, a line says so, at most once in 7 days; the same suggestion is not repeated. Suggestions only: nothing is bought or changed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 套餐建议（用量标签页 > 额度记录，攒满两周记录后）变成升级或降级时，摄像头下面出一行提示，7 天内最多一次；同一条建议不重复提示。只给建议，不会购买或更改任何东西。"
           }
         }
       }
@@ -30521,6 +31113,22 @@
         }
       }
     },
+    "close to the limit, but never ran out" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "close to the limit, but never ran out"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接近上限，但没用完过"
+          }
+        }
+      }
+    },
     "from %@" : {
       "localizations" : {
         "en" : {
@@ -30833,6 +31441,54 @@
         }
       }
     },
+    "peaked at %lld%% of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "peaked at %1$lld%% of %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最高用到 %2$@ 的 %1$lld%%"
+          }
+        }
+      }
+    },
+    "ran out in %lld of %lld weeks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ran out in %1$lld of %2$lld weeks"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 周里有 %1$lld 周用完"
+          }
+        }
+      }
+    },
+    "recent weeks peaked at %lld%% of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "recent weeks peaked at %1$lld%% of %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近几周最高用到 %2$@ 的 %1$lld%%"
+          }
+        }
+      }
+    },
     "selected" : {
       "localizations" : {
         "ar" : {
@@ -30963,6 +31619,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "状态栏"
+          }
+        }
+      }
+    },
+    "the 5-hour quota runs out %@ times a week" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the 5-hour quota runs out %@ times a week"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 小时额度平均每周用完 %@ 次"
           }
         }
       }
@@ -31112,6 +31784,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今天"
+          }
+        }
+      }
+    },
+    "your weekly use is %@× %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "your weekly use is %1$@× %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的周用量是 %2$@ 的 %1$@ 倍"
+          }
+        }
+      }
+    },
+    "your weekly use is at least %@× %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "your weekly use is at least %1$@× %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的周用量至少是 %2$@ 的 %1$@ 倍"
           }
         }
       }

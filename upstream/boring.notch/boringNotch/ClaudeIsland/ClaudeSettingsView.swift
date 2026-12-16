@@ -15,6 +15,7 @@ struct ClaudeSettingsView: View {
     @AppStorage(ClaudeQuotaSettings.closedProviderKey) private var closedProvider: QuotaProviderChoice = .claude
     @AppStorage(ClaudeQuotaSettings.tabProviderKey) private var tabProvider: QuotaProviderChoice = .claude
     @AppStorage(ClaudeQuotaSettings.useCodexAccountKey) private var useCodexAccount = true
+    @AppStorage(ClaudeQuotaSettings.planKey) private var claudePlan: ClaudePlanChoice = .auto
     @ObservedObject private var model = ClaudeIslandModel.shared
     @State private var confirmInstall = false
     @AppStorage(ClaudeLiveActivitySettings.enabledKey) private var liveActivityEnabled = true
@@ -36,6 +37,7 @@ struct ClaudeSettingsView: View {
     @AppStorage(ClaudeQuotaAlertSettings.exhaustedSoundKey) private var usedUpSound = true
     @AppStorage(ClaudeQuotaAlertSettings.criticalEnabledKey) private var criticalUsageAlert = true
     @AppStorage(ClaudeQuotaAlertSettings.resetNoticeKey) private var resetNotice = true
+    @AppStorage(ClaudeQuotaAlertSettings.planNoticeKey) private var planNotice = false
     @State private var accessibilityTrusted = ClaudeDesktopComposer.isTrusted
     private let trustTicker = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
 
@@ -163,6 +165,14 @@ struct ClaudeSettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                Picker(selection: $claudePlan) {
+                    ForEach(ClaudePlanChoice.allCases) { choice in
+                        Text(choice == .auto ? Self.automaticPlanTitle(quota.detectedPlan) : choice.title).tag(choice)
+                    }
+                } label: {
+                    Text("Claude plan")
+                    Text("For the plan suggestion in the Usage tab (Quota record). Automatic reads it from Claude Code's login. Suggestions only: nothing is bought or changed.")
+                }
                 LabeledContent("Prices") {
                     TimelineView(.periodic(from: .now, by: 60)) { context in
                         Text(ClaudePricingStatusText.text(cost.pricingStatus, now: context.date))
@@ -197,6 +207,10 @@ struct ClaudeSettingsView: View {
                 Toggle(isOn: $resetNotice) {
                     Text("Say when the 5-hour quota resets")
                     Text("When a 5-hour window you used reaches its reset time, a line says the quota has reset. Not shown if the Mac was asleep then.")
+                }
+                Toggle(isOn: $planNotice) {
+                    Text("Suggest a plan change (at most once a week)")
+                    Text("When the Claude plan suggestion (Usage tab > Quota record, two weeks of records or more) turns into an upgrade or a downgrade, a line says so, at most once in 7 days; the same suggestion is not repeated. Suggestions only: nothing is bought or changed.")
                 }
                 Button("Play sound") {
                     ClaudeQuotaAlertModel.shared.playSound()
@@ -368,6 +382,15 @@ struct ClaudeSettingsView: View {
 
     private static func refreshTitle(_ seconds: Int) -> String {
         seconds < 60 ? String(localized: "\(seconds) s") : String(localized: "\(seconds / 60) min")
+    }
+
+    /// "Automatic (Pro)", "Automatic (not found)", "Automatic (team: no suggestion)".
+    static func automaticPlanTitle(_ detected: ClaudePlanDetection) -> String {
+        switch detected {
+        case let .plan(plan): return String(localized: "Automatic (\(plan.displayName))")
+        case let .unsupported(raw): return String(localized: "Automatic (\(raw): no suggestion)")
+        case .unknown: return String(localized: "Automatic (not found)")
+        }
     }
 
     private static func accountSummary(_ status: ClaudeQuotaAccountStatus, checkedAt: Date?, now: Date) -> String {

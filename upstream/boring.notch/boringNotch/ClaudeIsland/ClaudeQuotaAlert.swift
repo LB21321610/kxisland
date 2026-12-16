@@ -23,6 +23,10 @@
 //    until it can, so the mark never covers an alert nobody saw. It is
 //    dropped only when its window resets or usage falls back below the
 //    threshold.
+//  - Plan suggestion (off by default): when the regular plan suggestion turns
+//    into an upgrade or a downgrade not shown before, at most once in 7 days
+//    (ClaudePlanNotice), the same row says so, e.g. "Ran out 2 days early last
+//    week: consider Max". It waits while the notch is open.
 //  - Readings whose reset time has passed or that are older than the stale
 //    limit (30 min) never fire. An HTTP 429 from the usage endpoint is not
 //    "used up": only a reading at 100% is.
@@ -39,6 +43,11 @@ enum ClaudeQuotaAlertSettings {
     static let exhaustedSoundKey = "kxisland.quotaExhaustedSound"
     static let criticalEnabledKey = "kxisland.quotaCriticalAlert"
     static let resetNoticeKey = "kxisland.quotaResetNotice"
+    /// The weekly plan suggestion line (off by default).
+    static let planNoticeKey = "kxisland.quotaPlanNotice"
+    /// [String: Any]: "key" -> "upgrade.max" etc., "at" -> seconds since 1970
+    /// of the last plan suggestion line.
+    static let planNoticeLastKey = "kxisland.quotaPlanNoticeLast"
     /// [String: Double]: "<tool>.<window>" -> reset time (seconds since 1970)
     /// of a used 5-hour window, for the reset line.
     static let resetWatchKey = "kxisland.quotaResetWatch"
@@ -60,6 +69,8 @@ enum ClaudeQuotaAlertSettings {
     static let resetGrace: TimeInterval = 10 * 60
     /// A reset line still waiting (notch open) after this long is dropped.
     static let resetLineExpiry: TimeInterval = 30 * 60
+    /// A plan suggestion line still waiting after this long is dropped.
+    static let planLineExpiry: TimeInterval = 24 * 3600
 
     static let bannerSeconds: TimeInterval = 3
     /// How often a waiting alert checks whether the row is free again.
@@ -84,12 +95,31 @@ enum ClaudeQuotaAlertSettings {
         UserDefaults.standard.object(forKey: resetNoticeKey) as? Bool ?? true
     }
 
+    static var isPlanNoticeEnabled: Bool {
+        UserDefaults.standard.object(forKey: planNoticeKey) as? Bool ?? false
+    }
+
+    static var lastPlanNotice: ClaudePlanNotice.Mark? {
+        get {
+            guard let stored = UserDefaults.standard.dictionary(forKey: planNoticeLastKey),
+                  let key = stored["key"] as? String, let at = stored["at"] as? Double else { return nil }
+            return ClaudePlanNotice.Mark(key: key, shownAt: Date(timeIntervalSince1970: at))
+        }
+        set {
+            if let newValue {
+                UserDefaults.standard.set(["key": newValue.key, "at": newValue.shownAt.timeIntervalSince1970], forKey: planNoticeLastKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: planNoticeLastKey)
+            }
+        }
+    }
+
     /// Any alert is on: usage of both tools is read even when nothing shows it.
-    static var isAnyEnabled: Bool { isLowEnabled || isCriticalEnabled || isExhaustedSoundEnabled || isResetNoticeEnabled }
+    static var isAnyEnabled: Bool { isLowEnabled || isCriticalEnabled || isExhaustedSoundEnabled || isResetNoticeEnabled || isPlanNoticeEnabled }
 }
 
 struct ClaudeQuotaAlert: Identifiable, Equatable {
-    enum Level: String { case low, critical, exhausted, reset }
+    enum Level: String { case low, critical, exhausted, reset, plan }
 
     let id = UUID()
     let level: Level
@@ -99,6 +129,8 @@ struct ClaudeQuotaAlert: Identifiable, Equatable {
     let usedPercentage: Double
     let resetsAt: Date?
     let createdAt: Date
+    /// The plan suggestion line's content (level `.plan` only).
+    var planMessage: ClaudePlanNotice.Message?
 
     init(level: Level, reading: ClaudeQuotaReading, createdAt: Date = Date()) {
         self.level = level
@@ -121,14 +153,27 @@ struct ClaudeQuotaAlert: Identifiable, Equatable {
         self.createdAt = createdAt
     }
 
+    /// The plan suggestion line.
+    init(plan message: ClaudePlanNotice.Message, createdAt: Date = Date()) {
+        level = .plan
+        provider = .claude
+        kind = .sevenDay
+        label = ""
+        usedPercentage = 0
+        resetsAt = nil
+        self.createdAt = createdAt
+        planMessage = message
+    }
+
     var providerName: String { provider == .codex ? "Codex" : "Claude" }
-    var isUsedUp: Bool { level != .reset && usedPercentage >= ClaudeQuotaAlertSettings.exhaustedThreshold }
-    /// A warning about usage (not the reset line).
-    var isWarning: Bool { level != .reset }
+    var isUsedUp: Bool { isWarning && usedPercentage >= ClaudeQuotaAlertSettings.exhaustedThreshold }
+    /// A warning about usage (not the reset line or the plan suggestion).
+    var isWarning: Bool { level != .reset && level != .plan }
 
     var tint: Color {
         switch level {
         case .reset: return ClaudeQuotaAlertStyle.reset
+        case .plan: return ClaudeQuotaAlertStyle.plan
         case .low: return isUsedUp ? ClaudeQuotaAlertStyle.usedUp : ClaudeQuotaAlertStyle.low
         case .critical, .exhausted: return ClaudeQuotaAlertStyle.usedUp
         }
@@ -136,7 +181,7 @@ struct ClaudeQuotaAlert: Identifiable, Equatable {
 
     /// The gauge showing this window.
     func matches(_ reading: ClaudeQuotaReading) -> Bool {
-        !reading.isMissing && reading.provider == provider && reading.kind == kind
+        level != .plan && !reading.isMissing && reading.provider == provider && reading.kind == kind
     }
 }
 
@@ -257,7 +302,7 @@ final class ClaudeQuotaAlertModel: ObservableObject {
 
     private static func rank(_ level: ClaudeQuotaAlert.Level) -> Int {
         switch level {
-        case .reset: return 0
+        case .reset, .plan: return 0
         case .low: return 1
         case .critical: return 2
         case .exhausted: return 3
@@ -361,6 +406,16 @@ final class ClaudeQuotaAlertModel: ObservableObject {
         pump()
     }
 
+    // MARK: - Plan suggestion
+
+    /// Queues the plan suggestion line (ClaudePlanNotice decided it is due).
+    func showPlanNotice(_ message: ClaudePlanNotice.Message, now: Date = Date()) {
+        queue.removeAll { $0.level == .plan }
+        queue.append(ClaudeQuotaAlert(plan: message, createdAt: now))
+        Self.logger.notice("quota alert: plan \(String(describing: message), privacy: .public)")
+        pump()
+    }
+
     // MARK: - Showing
 
     /// Something else is using the row under the camera (HUD, song title,
@@ -385,6 +440,9 @@ final class ClaudeQuotaAlertModel: ObservableObject {
         queue.removeAll { alert in
             if alert.level == .reset {
                 return now.timeIntervalSince(alert.createdAt) > ClaudeQuotaAlertSettings.resetLineExpiry
+            }
+            if alert.level == .plan {
+                return now.timeIntervalSince(alert.createdAt) > ClaudeQuotaAlertSettings.planLineExpiry
             }
             return alert.resetsAt.map { $0 <= now } ?? false
         }
@@ -453,7 +511,7 @@ final class ClaudeQuotaAlertModel: ObservableObject {
         let text = marks.sorted { $0.key < $1.key }.map { "\($0.key)=\(Int($0.value))" }.joined(separator: " ")
         let now = Date().timeIntervalSince1970
         let watches = Self.storedWatches.sorted { $0.key < $1.key }.map { "\($0.key)=in\(Int(($0.value - now).rounded()))s" }.joined(separator: " ")
-        return "low=\(ClaudeQuotaAlertSettings.isLowEnabled) critical=\(ClaudeQuotaAlertSettings.isCriticalEnabled) sound=\(ClaudeQuotaAlertSettings.isExhaustedSoundEnabled) reset=\(ClaudeQuotaAlertSettings.isResetNoticeEnabled) current=\(current.map { "\($0.level.rawValue) \($0.providerName) \($0.label)" } ?? "-") queue=\(queue.count) marks=[\(text)] watches=[\(watches)] timer=\(resetTimer != nil)"
+        return "low=\(ClaudeQuotaAlertSettings.isLowEnabled) critical=\(ClaudeQuotaAlertSettings.isCriticalEnabled) sound=\(ClaudeQuotaAlertSettings.isExhaustedSoundEnabled) reset=\(ClaudeQuotaAlertSettings.isResetNoticeEnabled) plan=\(ClaudeQuotaAlertSettings.isPlanNoticeEnabled) planLast=\(ClaudeQuotaAlertSettings.lastPlanNotice.map { "\($0.key)@\(Int(Date().timeIntervalSince($0.shownAt)))s ago" } ?? "-") current=\(current.map { "\($0.level.rawValue) \($0.providerName) \($0.label)" } ?? "-") queue=\(queue.count) marks=[\(text)] watches=[\(watches)] timer=\(resetTimer != nil)"
     }
     #endif
 }
@@ -464,6 +522,7 @@ enum ClaudeQuotaAlertStyle {
     static let low = Color(.sRGB, red: 1, green: 0.62, blue: 0.04, opacity: 1)
     static let usedUp = Color(.sRGB, red: 1, green: 0.27, blue: 0.23, opacity: 1)
     static let reset = Color(.sRGB, red: 0.2, green: 0.84, blue: 0.45, opacity: 1)
+    static let plan = Color(.sRGB, red: 0.39, green: 0.82, blue: 1, opacity: 1)
 }
 
 /// The line under the camera for a usage alert or a reset.
@@ -477,6 +536,7 @@ struct ClaudeQuotaAlertBanner: View {
 
     private var symbol: String {
         if alert.level == .reset { return "arrow.counterclockwise.circle.fill" }
+        if alert.level == .plan { return "lightbulb.fill" }
         return alert.isUsedUp ? "xmark.octagon.fill" : "exclamationmark.triangle.fill"
     }
 
@@ -490,6 +550,12 @@ struct ClaudeQuotaAlertBanner: View {
                     .font(.system(size: 12, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+            } else if let message = alert.planMessage {
+                Text(Self.text(message))
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
             } else {
                 Text(verbatim: "\(alert.providerName) \(alert.label)")
@@ -519,6 +585,20 @@ struct ClaudeQuotaAlertBanner: View {
                 bounce += 1
                 withAnimation(.easeInOut(duration: 0.35).repeatCount(5, autoreverses: true)) { glow = true }
             }
+        }
+    }
+
+    /// "Ran out 2 days early last week: consider Max".
+    static func text(_ message: ClaudePlanNotice.Message) -> String {
+        switch message {
+        case let .ranOutEarly(days, plan):
+            return String(localized: "Ran out \(ClaudeQuotaRecordPane.oneDecimal(days)) days early last week: consider \(plan.displayName)")
+        case let .fiveHourOften(plan):
+            return String(localized: "5-hour quota often runs out: consider \(plan.displayName)")
+        case let .oftenShort(plan):
+            return String(localized: "Quota often runs short: consider \(plan.displayName)")
+        case let .lighterWouldDo(plan):
+            return String(localized: "Light use lately: \(plan.displayName) may do")
         }
     }
 
