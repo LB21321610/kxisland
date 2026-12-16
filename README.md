@@ -2,7 +2,7 @@
 
 **English** | [中文](README.zh-CN.md)
 
-> **The latest version is 2.7.3-kx.13.** 2.7.3-kx.10 was the first official release. The code went through several reviews and the bugs they found are fixed ([details](#code-review)). It has still only been checked on my own Mac and not on any other computer. Read the [disclaimer](#disclaimer) before installing.
+> **The latest version is 2.7.3-kx.16.** 2.7.3-kx.10 was the first official release. The code went through several reviews and the bugs they found are fixed ([details](#code-review)). It has still only been checked on my own Mac and not on any other computer. Read the [disclaimer](#disclaimer) before installing.
 
 kxisland is one macOS notch app made by combining [Boring Notch](https://github.com/TheBoredTeam/boring.notch) and [Open Island](https://github.com/Octane0411/open-vibe-island). The merge and the new features were written with Claude (through Claude Code).
 
@@ -10,7 +10,7 @@ It keeps everything Boring Notch does (music, calendar, shelf, HUD) and adds Cla
 
 ## Features
 
-Latest version: **2.7.3-kx.13**. Everything below is in that version.
+Latest version: **2.7.3-kx.16**. Everything below is in that version.
 
 ### Claude Code and Codex in the notch
 
@@ -36,15 +36,17 @@ Latest version: **2.7.3-kx.13**. Everything below is in that version.
   - Claude Code's status line while Claude is running;
   - Claude Code's own `/usage` panel, when the Keychain can't be used. kxisland starts Claude Code hidden for a few seconds, at most every 15 minutes and not while Claude is running. Nothing is sent to the model. This also renews an expired Claude login.
 - Usage is read again right after a quota window resets.
+- **Run-out forecast**: under each 5-hour bar in the Usage tab (Claude and Codex), a line says when it runs out at the current pace, or that it lasts until the reset.
+- **Reset line**: when a 5-hour window you have used resets, a short line under the camera says so.
 - **Refresh now** in Settings > AI > Usage bar.
 - **Codex usage**: the closed notch and the Usage tab can each show Claude, Codex or both (Settings > AI > Usage bar). Codex numbers come from Codex's session logs, or from your Codex account (on by default, at most every 5 minutes, and only while Codex usage is shown).
 
 ### Usage alerts
 
-- Every window of Claude and Codex usage is watched. When **20% or less** is left, that window's gauge flashes once and its label turns orange (no sound). When a window is **used up**, a sound plays once.
-- If that gauge is not in the closed notch, a short line appears under the camera instead.
+- Every window of Claude and Codex usage is watched. At **80% used** an orange alert fires and the window's label turns orange; at **95% used** a second, red alert fires (neither makes a sound). When a window is **used up**, a sound plays once.
+- Every alert slides out a short line under the camera; if that window's gauge is in the closed notch, it flashes too.
 - Each alert fires once per window, and waits while the notch is open.
-- Both alerts can be turned off in Settings > AI > Usage alerts.
+- Each alert, and the reset line, can be turned off in Settings > AI > Usage alerts.
 
 ### Audio bars that follow the music
 
@@ -75,7 +77,7 @@ Latest version: **2.7.3-kx.13**. Everything below is in that version.
 
 Everything Boring Notch does is kept:
 
-- **Music**: album art, controls, a visualizer and a live activity in the closed notch, for Apple Music, Spotify, YouTube Music and other apps that report what is playing.
+- **Music**: album art, controls, a visualizer and a live activity in the closed notch, for Apple Music, Spotify, YouTube Music and other apps that report what is playing. kxisland adds a tilt of the album art toward the pointer, with a highlight (Settings > Appearance > Media).
 - **Calendar and reminders** in the open notch.
 - **Shelf**: drop files onto the notch to keep them for later or share them (AirDrop and other services).
 - **System HUD replacement** for volume, brightness and keyboard backlight (needs Accessibility access).
@@ -104,6 +106,9 @@ Everything Boring Notch does is kept:
 
 ## Version history
 
+- **kx.16**: a speed pass. On my Mac the closed notch went from about 10-13% CPU to about 0.5% (its endless animations now run in Core Animation instead of redrawing the window every frame), and each hook event from about 143 ms to about 4 ms (no helper processes for the terminal lookup). The faster hooks are used after **Settings > AI > Reinstall hooks** (for Claude and for Codex); until then the old hooks keep working. Also three fixes from a code review of that pass (no constant redraw of the critical usage gauge with Reduce Motion on, its glow set the way AppKit expects, and the music bars' level reference relaxing at the right speed after a pause).
+- **kx.15**: 5-hour run-out forecast in the Usage tab, a second usage alert at 95%, a reset line when a 5-hour window resets, and every build signed with the same certificate so macOS keeps permissions across updates; fixes from two rounds of checks.
+- **kx.14**: the album art in the open notch tilts toward the pointer, with a highlight.
 - **kx.13**: Codex sessions in the Claude tab with permission and finished cards; Codex usage in the closed notch and the Usage tab; usage alerts for Claude and Codex; the "Claude Code" settings pane renamed to "AI"; kxisland's own Codex hooks are trusted automatically; four fixes from a code review (no Codex process in the background unless Codex usage is shown, no retry every minute after a failed Codex account read, no crash when Codex exits early, Codex prompts starting with "<" show in the conversation view).
 - **kx.12**: audio bars in the closed notch follow the music; Claude conversations in the Claude tab; experimental sending to Claude desktop app sessions (off by default); typing now works in the free-form answer of a question card; scrolling fast in the session list no longer closes the notch.
 - **kx.11**: Claude Code's login is read through macOS's `security` tool first, so the Keychain password prompt should no longer come back after each login renewal.
@@ -132,7 +137,7 @@ In v2.7.3-kx.4 the whole project was reviewed with Claude Code. Only bugs that c
 - Reconnecting to the Claude hooks bridge retried every 2 seconds instead of backing off up to 30 seconds.
 - Token counts near a unit boundary showed as "1000K" instead of "1M".
 
-Later releases were reviewed again (kx.5, kx.10 and kx.13); their fixes are listed under [Version history](#version-history).
+Later releases were reviewed again (kx.5, kx.10, kx.13, kx.15 and kx.16); their fixes are listed under [Version history](#version-history).
 
 How the kx.4 fixes were checked: the Debug build compiles; the changed functions were tested with small programs; the Usage tab fix was tried in the running Debug app; the Release build was installed and started on my own Mac. The fixes have **not** been tried on any other computer, and the review does not mean the app is free of bugs.
 
