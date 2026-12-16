@@ -780,7 +780,10 @@ final class MusicRhythmController: ObservableObject {
     private func tick() {
         guard let analyzer else { return }
         let now = Date()
-        let dt = Float(min(0.1, max(0.001, now.timeIntervalSince(lastTick))))
+        // Capped against a stalled timer, but above the slow silent interval, so
+        // the peaks still relax 4 dB/s between songs.
+        let maxStep = isSilent ? Self.silentTickInterval * 1.5 : 0.1
+        let dt = Float(min(maxStep, max(0.001, now.timeIntervalSince(lastTick))))
         lastTick = now
 
         let count = analyzer.blockCount.pointee

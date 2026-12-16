@@ -162,25 +162,24 @@ struct ClaudeRunningDots: View {
 enum GaugeBreath: Equatable {
     /// Not critical: full strength, no glow.
     case none
-    /// Critical with reduce motion on: held halfway.
+    /// Critical with reduce motion on: held halfway, with no animation.
     case held
     case moving
 
     fileprivate static let cycle: TimeInterval = 2.4
     private static let steps = 48
 
-    /// An endless animation of `low`...`high` (at breath 0...1).
-    fileprivate func animation(_ keyPath: String, low: Double, high: Double) -> CAAnimation {
-        let phases: [Double] = self == .moving
-            ? (0...Self.steps).map { step in
-                let angle = 2 * Double.pi * Double(step) / Double(Self.steps)
-                return (1 - cos(angle)) / 2
-            }
-            : [0.5, 0.5]
+    /// The endless breathing of `low`...`high` (at breath 0...1). `.moving` only:
+    /// an endless animation keeps the render server drawing every frame, even
+    /// when its values never change.
+    fileprivate static func animation(_ keyPath: String, low: Double, high: Double) -> CAAnimation {
         let animation = CAKeyframeAnimation(keyPath: keyPath)
-        animation.values = phases.map { low + (high - low) * $0 }
-        animation.duration = Self.cycle
-        animation.timeOffset = Date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.cycle)
+        animation.values = (0...steps).map { step in
+            let angle = 2 * Double.pi * Double(step) / Double(steps)
+            return low + (high - low) * (1 - cos(angle)) / 2
+        }
+        animation.duration = cycle
+        animation.timeOffset = Date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle)
         animation.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
         return animation.loopingForever()
     }
@@ -221,10 +220,17 @@ struct GaugeBreathing<Content: View>: NSViewRepresentable {
     }
 }
 
+/// AppKit owns this view's layer properties, so the resting look is set through
+/// `alphaValue` and `shadow` (which AppKit copies to the layer: the shadow's
+/// blur radius becomes the layer's `shadowRadius`, its colour's alpha the
+/// strength). Only the `.moving` breath adds layer animations, which play over
+/// those resting values.
 final class BreathingView<Content: View>: NSView {
     let hosting: NSHostingView<Content>
     private var breath = GaugeBreath.none
     private var effect = GaugeBreathing<Content>.Effect.fade
+
+    private static var animationKeys: [String] { ["opacity", "shadowOpacity", "shadowRadius"] }
 
     init(content: Content) {
         hosting = NSHostingView(rootView: content)
@@ -250,29 +256,41 @@ final class BreathingView<Content: View>: NSView {
         let restarts = breath != self.breath
         self.breath = breath
         self.effect = effect
-        if restarts { animate() } else { setGlowColour() }
+        setRestingLook()
+        if restarts { animate() }
     }
 
-    private func setGlowColour() {
-        guard let layer, case .glow(let colour) = effect else { return }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        layer.shadowColor = colour.cgColor
-        layer.shadowOffset = .zero
-        CATransaction.commit()
+    /// Halfway while held; full strength under the `.moving` animation.
+    private func setRestingLook() {
+        let held = breath == .held
+        switch effect {
+        case .fade:
+            alphaValue = held ? 0.75 : 1
+            shadow = nil
+        case .glow(let colour):
+            alphaValue = 1
+            if breath == .none {
+                shadow = nil
+            } else {
+                let glow = NSShadow()
+                glow.shadowOffset = .zero
+                glow.shadowBlurRadius = 4
+                glow.shadowColor = colour.withAlphaComponent(held ? 0.575 : 1)
+                shadow = glow
+            }
+        }
     }
 
     private func animate() {
         guard let layer else { return }
-        ["opacity", "shadowOpacity", "shadowRadius"].forEach(layer.removeAnimation(forKey:))
-        guard window != nil, breath != .none else { return }
-        setGlowColour()
+        Self.animationKeys.forEach(layer.removeAnimation(forKey:))
+        guard window != nil, breath == .moving else { return }
         switch effect {
         case .fade:
-            layer.add(breath.animation("opacity", low: 0.5, high: 1), forKey: "opacity")
+            layer.add(GaugeBreath.animation("opacity", low: 0.5, high: 1), forKey: "opacity")
         case .glow:
-            layer.add(breath.animation("shadowOpacity", low: 0.15, high: 1), forKey: "shadowOpacity")
-            layer.add(breath.animation("shadowRadius", low: 2, high: 6), forKey: "shadowRadius")
+            layer.add(GaugeBreath.animation("shadowOpacity", low: 0.15, high: 1), forKey: "shadowOpacity")
+            layer.add(GaugeBreath.animation("shadowRadius", low: 2, high: 6), forKey: "shadowRadius")
         }
     }
 }
