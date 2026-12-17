@@ -51,6 +51,9 @@ struct SettingsView: View {
                 NavigationLink(value: "Devices") { // kxisland
                     Label("Devices", systemImage: "headphones")
                 }
+                NavigationLink(value: "Phone") { // kxisland
+                    Label("Phone", systemImage: "iphone")
+                }
 //                NavigationLink(value: "Downloads") {
 //                    Label("Downloads", systemImage: "square.and.arrow.down")
 //                }
@@ -96,6 +99,8 @@ struct SettingsView: View {
                     Charge()
                 case "Devices":
                     DeviceBatterySettingsView() // kxisland
+                case "Phone":
+                    PhoneCompanionSettingsView() // kxisland
                 case "Shelf":
                     Shelf()
                 case "Shortcuts":

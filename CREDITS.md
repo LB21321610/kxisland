@@ -71,3 +71,62 @@ SOFTWARE.
 The Weather tab uses [Weather data by Open-Meteo.com](https://open-meteo.com/) (forecast API and geocoding API), offered under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The free API is for non-commercial use (under 10,000 calls a day). kxisland shows the data as Open-Meteo returns it, except that numbers are rounded and the first hour shows the current conditions. City search results come from the GeoNames database (CC BY 4.0) through Open-Meteo. The tab and the Weather settings pane link to Open-Meteo next to the data.
 
 天气标签页的数据来自 Open-Meteo（预报和城市搜索接口，CC BY 4.0 许可，免费版仅限非商业用途）。显示时数字做了四舍五入，第一个小时显示当前实况。城市搜索的数据来自 GeoNames（CC BY 4.0）。标签页和设置页在数据旁边放了 Open-Meteo 的链接。
+
+## noble-ciphers and noble-hashes
+
+The phone second screen's page encrypts with [@noble/ciphers](https://github.com/paulmillr/noble-ciphers) 2.5.0 (ChaCha20-Poly1305) and [@noble/hashes](https://github.com/paulmillr/noble-hashes) 2.5.0 (SHA-256, HMAC, HKDF) by Paul Miller (MIT). The needed modules are bundled unchanged into `ClaudeIsland/PhoneCompanionWeb/phone-noble.js` by `tools/dev/bundle-noble.py` (from the npm tarballs).
+
+手机副屏网页的加密用了 noble-ciphers 和 noble-hashes（原样打包进 `phone-noble.js`）。
+
+@noble/ciphers licence:
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2022 Paul Miller (https://paulmillr.com)
+Copyright (c) 2016 Thomas Pornin <pornin@bolet.org>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the “Software”), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
+@noble/hashes licence:
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2022 Paul Miller (https://paulmillr.com)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the “Software”), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```

@@ -1053,6 +1053,23 @@
         }
       }
     },
+    "%lld connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld connected"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已连接 %lld 台"
+          }
+        }
+      }
+    },
     "%lld d ago" : {
       "localizations" : {
         "en" : {
@@ -1593,6 +1610,57 @@
         }
       }
     },
+    "1. Scan the code with the iPhone camera and open the link in Safari." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. Scan the code with the iPhone camera and open the link in Safari."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 用 iPhone 相机扫码，在 Safari 里打开链接。"
+          }
+        }
+      }
+    },
+    "2. In Safari tap Share > Add to Home Screen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. In Safari tap Share > Add to Home Screen."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. 在 Safari 里点 分享 > 添加到主屏幕。"
+          }
+        }
+      }
+    },
+    "3. Open it from the Home Screen. This Mac then asks you to allow it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. Open it from the Home Screen. This Mac then asks you to allow it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. 从主屏幕打开它。这台 Mac 随后会问你是否允许。"
+          }
+        }
+      }
+    },
     "5 hours" : {
       "localizations" : {
         "en" : {
@@ -1749,6 +1817,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "7 天"
+          }
+        }
+      }
+    },
+    "A phone on the same Wi-Fi opens a web page from this Mac and shows the clock, usage, weather and music; it can also control music and refresh usage. Nothing is sent through the internet. While this is off, nothing listens for connections." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A phone on the same Wi-Fi opens a web page from this Mac and shows the clock, usage, weather and music; it can also control music and refresh usage. Nothing is sent through the internet. While this is off, nothing listens for connections."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一 Wi-Fi 下的手机打开这台 Mac 提供的网页，显示时钟、额度、天气和音乐，还能控制音乐、刷新额度。数据不经过互联网。关着时不监听任何连接。"
+          }
+        }
+      }
+    },
+    "A phone wants to connect" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A phone wants to connect"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有手机想连接"
+          }
+        }
+      }
+    },
+    "A removed phone is refused the next time it connects. Phones not used for 30 days are removed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A removed phone is refused the next time it connects. Phones not used for 30 days are removed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除的手机下次连接时会被拒绝。30 天没用过的手机会自动移除。"
           }
         }
       }
@@ -2447,6 +2566,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "添加设备…"
+          }
+        }
+      }
+    },
+    "Add Phone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Phone"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加手机"
+          }
+        }
+      }
+    },
+    "Add Phone…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Phone…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加手机…"
           }
         }
       }
@@ -3250,6 +3403,23 @@
         }
       }
     },
+    "Allow only if the phone shows the same code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow only if the phone shows the same code."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机上显示同样的校验码时才允许。"
+          }
+        }
+      }
+    },
     "Allowed" : {
       "localizations" : {
         "en" : {
@@ -3745,6 +3915,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple 设备"
+          }
+        }
+      }
+    },
+    "Apply" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用"
           }
         }
       }
@@ -5740,6 +5927,23 @@
         }
       }
     },
+    "Cannot listen on port %@: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot listen on port %@: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法监听端口 %1$@：%2$@"
+          }
+        }
+      }
+    },
     "Case" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6070,6 +6274,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "暂停充电：桌面模式"
+          }
+        }
+      }
+    },
+    "Check code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check code"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "校验码"
           }
         }
       }
@@ -7401,6 +7622,23 @@
         }
       }
     },
+    "Clock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clock"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时钟"
+          }
+        }
+      }
+    },
     "Close" : {
       "localizations" : {
         "ar" : {
@@ -7713,6 +7951,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收起的刘海显示"
+          }
+        }
+      }
+    },
+    "Code valid for %@, single use." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code valid for %@, single use."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对码 %@ 内有效，只能用一次。"
           }
         }
       }
@@ -9850,6 +10105,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "默认"
+          }
+        }
+      }
+    },
+    "Deny" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deny"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒绝"
           }
         }
       }
@@ -12073,6 +12345,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ultra 可能也不够，可以加用量额度 · %@"
+          }
+        }
+      }
+    },
+    "Every %lld s" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every %lld s"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每 %lld 秒"
+          }
+        }
+      }
+    },
+    "Every phone will have to be added again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every phone will have to be added again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每台手机都要重新添加。"
           }
         }
       }
@@ -15828,6 +16134,23 @@
         }
       }
     },
+    "Last connected %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last connected %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次连接：%@"
+          }
+        }
+      }
+    },
     "Last update" : {
       "localizations" : {
         "en" : {
@@ -16565,6 +16888,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "由 Claude 制作，把 Boring Notch 和 Open Island 合并成一个刘海应用：音乐、日历、暂存器和 HUD 来自 Boring Notch；Claude 的权限、提问和完成卡片来自 Open Island。"
+          }
+        }
+      }
+    },
+    "Main page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Main page"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主页面"
           }
         }
       }
@@ -18316,6 +18656,23 @@
         }
       }
     },
+    "Music" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Music"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音乐"
+          }
+        }
+      }
+    },
     "Music Source" : {
       "localizations" : {
         "ar" : {
@@ -18697,6 +19054,23 @@
         }
       }
     },
+    "Never connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never connected"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没连过"
+          }
+        }
+      }
+    },
     "Never hide" : {
       "localizations" : {
         "ar" : {
@@ -18793,6 +19167,23 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "永不隐藏"
+          }
+        }
+      }
+    },
+    "New Code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Code"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新配对码"
           }
         }
       }
@@ -19039,6 +19430,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有可用的摄像头"
+          }
+        }
+      }
+    },
+    "No camera? Open this address on the phone, add it to the Home Screen, open it and type the code:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No camera? Open this address on the phone, add it to the Home Screen, open it and type the code:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有相机？在手机上打开这个地址，添加到主屏幕，再从主屏幕打开并输入配对码："
           }
         }
       }
@@ -19656,6 +20064,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有已配对的蓝牙设备"
+          }
+        }
+      }
+    },
+    "No phone connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No phone connected"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有手机连着"
+          }
+        }
+      }
+    },
+    "No phones yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No phones yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有手机"
           }
         }
       }
@@ -21412,6 +21854,23 @@
         }
       }
     },
+    "Pages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pages"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "页面"
+          }
+        }
+      }
+    },
     "Partly cloudy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21425,6 +21884,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "局部多云"
+          }
+        }
+      }
+    },
+    "Phone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phone"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机副屏"
+          }
+        }
+      }
+    },
+    "Phone second screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phone second screen"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机副屏"
+          }
+        }
+      }
+    },
+    "Phones" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phones"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机"
           }
         }
       }
@@ -21756,6 +22266,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已接通电源"
+          }
+        }
+      }
+    },
+    "Port" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Port"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "端口"
           }
         }
       }
@@ -23381,6 +23908,40 @@
         }
       }
     },
+    "Remove All" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove All"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部移除"
+          }
+        }
+      }
+    },
+    "Remove All…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove All…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部移除…"
+          }
+        }
+      }
+    },
     "Remove Background" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23394,6 +23955,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除背景"
+          }
+        }
+      }
+    },
+    "Remove all phones?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove all phones?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除所有手机？"
           }
         }
       }
@@ -24244,6 +24822,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "右耳"
+          }
+        }
+      }
+    },
+    "Rotate pages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotate pages"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轮播"
           }
         }
       }
@@ -27506,6 +28101,23 @@
         }
       }
     },
+    "Starting…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starting…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在启动…"
+          }
+        }
+      }
+    },
     "Starts Codex in the background for about a second (no session, nothing sent to the model) and asks for your rate limits with Codex's own login, at most every 5 minutes while Codex usage is shown. Without it, the numbers come from Codex's session logs and only change when Codex answers." : {
       "localizations" : {
         "en" : {
@@ -28133,6 +28745,23 @@
         }
       }
     },
+    "The code expired. Add the phone again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code expired. Add the phone again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对码已过期。请重新添加手机。"
+          }
+        }
+      }
+    },
     "The file is not a valid image" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28163,6 +28792,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这台 iPhone 已经不在附近，请再试一次。"
+          }
+        }
+      }
+    },
+    "The phone is being checked. Look for the window asking to allow it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The phone is being checked. Look for the window asking to allow it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在核对手机，请留意询问是否允许的窗口。"
+          }
+        }
+      }
+    },
+    "The phone stays on the main page. It switches to the music page for 5 s when the song changes and to the usage page for 10 s on a usage alert, unless the screen was touched in the last 30 s." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The phone stays on the main page. It switches to the music page for 5 s when the song changes and to the usage page for 10 s on a usage alert, unless the screen was touched in the last 30 s."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机平时停在主页面。换歌时跳到音乐页 5 秒，有额度提醒时跳到额度页 10 秒；30 秒内碰过屏幕就不跳。"
           }
         }
       }
@@ -28822,6 +29485,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示快速预览："
+          }
+        }
+      }
+    },
+    "Too many wrong attempts. The code was cancelled; add the phone again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many wrong attempts. The code was cancelled; add the phone again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "错误次数太多，配对码已作废。请重新添加手机。"
           }
         }
       }
@@ -29614,6 +30294,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "额度条"
+          }
+        }
+      }
+    },
+    "Usage shows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usage shows"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "额度显示"
           }
         }
       }
@@ -30505,6 +31202,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "天气标签页：当前、未来 8 小时和未来 5 天"
+          }
+        }
+      }
+    },
+    "Web pages cannot keep an iPhone screen on. To keep it on, set Settings > Display & Brightness > Auto-Lock to Never, or use Guided Access with its Display Auto-Lock set to Never. The connection is encrypted, but the page itself is plain HTTP: someone on the same Wi-Fi who can change your traffic could change the page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web pages cannot keep an iPhone screen on. To keep it on, set Settings > Display & Brightness > Auto-Lock to Never, or use Guided Access with its Display Auto-Lock set to Never. The connection is encrypted, but the page itself is plain HTTP: someone on the same Wi-Fi who can change your traffic could change the page."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网页没法让 iPhone 屏幕常亮。要常亮的话，把 设置 > 显示与亮度 > 自动锁定 设为“永不”，或者用“引导式访问”并把它的“显示自动锁定”设为“永不”。连接是加密的，但网页本身走 HTTP：同一 Wi-Fi 下能篡改流量的人可以改动网页。"
           }
         }
       }

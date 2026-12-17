@@ -305,6 +305,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         WeatherModel.shared.start() // kxisland
         WeatherAlertModel.shared.start() // kxisland
         DeviceBatteryModel.shared.start() // kxisland
+        PhoneCompanionModel.shared.start() // kxisland
         ClaudePopoutController.shared.start()
         AppLanguage.reopenSettingsIfNeeded()
 

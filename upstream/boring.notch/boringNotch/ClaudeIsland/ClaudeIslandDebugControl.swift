@@ -43,6 +43,7 @@
 //  "chat:dry:<uuid>|<text>" runs every send step but does not press Send,
 //  "chat:send:<uuid>|<text>" sends for real (test sessions only),
 //  "chat:select:<uuid>" opens the notch on that conversation.
+//  "phone:dump|pair|allow|deny|remove|age:<days>" exercise the phone second screen.
 //
 
 #if DEBUG
@@ -252,6 +253,10 @@ enum ClaudeIslandDebugControl {
         }
         if command.hasPrefix("weather:") {
             handleWeather(String(command.dropFirst("weather:".count)))
+            return
+        }
+        if command.hasPrefix("phone:") {
+            handlePhone(String(command.dropFirst("phone:".count)))
             return
         }
         if command == "sessions" {
@@ -488,7 +493,7 @@ enum ClaudeIslandDebugControl {
                        ClaudeQuotaAlertSettings.criticalEnabledKey, ClaudeQuotaAlertSettings.resetNoticeKey,
                        ClaudeCodeUsageProbe.debugClaudePathKey, ClaudeQuotaSettings.debugTokenExpiredKey,
                        ClaudeQuotaSettings.debugRateLimitedKey, ClaudeQuotaSettings.debugSecurityToolFailsKey]
-            + WeatherAlertSettings.allKeys
+            + WeatherAlertSettings.allKeys + PhoneCompanionSettings.allKeys + [PhoneCompanionModel.debugDryRunKey]
         let parts = assignment.split(separator: "=", maxSplits: 1).map(String.init)
         guard let key = parts.first, allowed.contains(key) else {
             ClaudeIslandModel.logger.notice("debug quota:set refused \(assignment, privacy: .public)")
@@ -604,6 +609,27 @@ enum ClaudeIslandDebugControl {
             model.debugSetAge(minutes: minutes)
         } else {
             ClaudeIslandModel.logger.notice("debug weather: unknown \(command, privacy: .public)")
+        }
+    }
+
+    /// `phone:dump` (state and the last snapshot sent), `phone:pair` (open a
+    /// pairing code, log the link), `phone:allow` / `phone:deny` (answer the
+    /// allow window), `phone:remove` (first device), `phone:age:<days>` (move devices' last-seen time back).
+    /// Settings: `quota:set:kxisland.phone.<key>=<value>`.
+    private static func handlePhone(_ command: String) {
+        let model = PhoneCompanionModel.shared
+        if command == "dump" {
+            model.debugDump()
+        } else if command == "pair" {
+            model.debugPair()
+        } else if command == "allow" || command == "deny" {
+            model.debugDecide(command == "allow")
+        } else if command == "remove" {
+            model.debugRemoveFirst()
+        } else if command.hasPrefix("age:"), let days = Int(command.dropFirst("age:".count)) {
+            model.debugAge(days: days)
+        } else {
+            ClaudeIslandModel.logger.notice("debug phone: unknown \(command, privacy: .public)")
         }
     }
 
