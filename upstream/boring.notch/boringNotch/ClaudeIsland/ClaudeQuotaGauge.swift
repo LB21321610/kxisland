@@ -20,8 +20,17 @@ enum ClaudeQuotaGaugeMetrics {
     static let rowSpacing: CGFloat = 4
     /// Default spacing of the music HStack the gauge is inserted into.
     static let stackSpacing: CGFloat = 8
+    /// kxisland: width of one gauge in the closed notch: the ring is as wide
+    /// as the album art (`side`), the bar is `width`.
+    static func closedWidth(side: CGFloat) -> CGFloat {
+        ClaudeQuotaSettings.style == .ring ? side : width
+    }
     /// Width the notch grows by on each side when the gauge is shown.
-    static var slotWidth: CGFloat { width + stackSpacing }
+    static func slotWidth(side: CGFloat) -> CGFloat { closedWidth(side: side) + stackSpacing }
+    /// The `ringSide` a closed-notch gauge gets: the art side for rings, nil for bars.
+    static func ringSide(_ side: CGFloat) -> CGFloat? {
+        ClaudeQuotaSettings.style == .ring ? side : nil
+    }
 }
 
 // MARK: - Tiers
@@ -133,6 +142,8 @@ struct ClaudeQuotaGauge: View {
     let palette: ClaudeQuotaPaletteChoice
     /// Show what is left (100 - used) instead of what is used, number and bar.
     let showsRemaining: Bool
+    /// kxisland: draw a ring this wide instead of the bar (nil: the bar).
+    let ringSide: CGFloat?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var alerts = ClaudeQuotaAlertModel.shared
@@ -148,11 +159,12 @@ struct ClaudeQuotaGauge: View {
     @State private var alertFlash = 0
     @State private var alertTint = ClaudeQuotaAlertStyle.low
 
-    init(reading: ClaudeQuotaReading, cachedAt: Date?, palette: ClaudeQuotaPaletteChoice, showsRemaining: Bool = false) {
+    init(reading: ClaudeQuotaReading, cachedAt: Date?, palette: ClaudeQuotaPaletteChoice, showsRemaining: Bool = false, ringSide: CGFloat? = nil) {
         self.reading = reading
         self.cachedAt = cachedAt
         self.palette = palette
         self.showsRemaining = showsRemaining
+        self.ringSide = ringSide
         _heat = State(initialValue: ClaudeQuotaTier(percentage: reading.usedPercentage).heat)
         _paletteA = State(initialValue: palette)
         _paletteB = State(initialValue: palette)
@@ -167,6 +179,23 @@ struct ClaudeQuotaGauge: View {
             let stale = pastReset || (reading.cachedAt ?? cachedAt).map { now.timeIntervalSince($0) > ClaudeQuotaSettings.staleAfter } ?? false
             let breath: GaugeBreath = !tier.breathes || pastReset ? .none : reduceMotion ? .held : .moving
 
+            Group {
+            if let ringSide {
+                ClaudeQuotaRingFace(
+                    side: ringSide,
+                    heat: heat,
+                    paletteMix: paletteMix,
+                    paletteA: ClaudeQuotaPalette.of(paletteA),
+                    paletteB: ClaudeQuotaPalette.of(paletteB),
+                    valueText: pastReset ? nil : ringValueText(now: now),
+                    percentValue: shownPercentage,
+                    fraction: pastReset ? 0 : min(max(shownPercentage / 100, 0), 1),
+                    numberTint: isLowAlerting(pastReset: pastReset) ? ClaudeQuotaAlertStyle.low : nil,
+                    breath: breath,
+                    reduceMotion: reduceMotion,
+                    greyness: stale ? 1 : 0
+                )
+            } else {
             ClaudeQuotaGaugeFace(
                 heat: heat,
                 paletteMix: paletteMix,
@@ -187,12 +216,14 @@ struct ClaudeQuotaGauge: View {
                 reduceMotion: reduceMotion,
                 greyness: stale ? 1 : 0
             )
+            }
+            }
             .opacity(stale ? 0.4 : 1)
             .animation(.easeInOut(duration: 0.5), value: stale)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityText(now: now, pastReset: pastReset))
         }
-        .frame(width: ClaudeQuotaGaugeMetrics.width)
+        .frame(width: ringSide ?? ClaudeQuotaGaugeMetrics.width, height: ringSide)
         .modifier(ClaudeQuotaAlertFlash(trigger: alertFlash, tint: alertTint))
         .onAppear { flashIfAlerting() }
         .onChange(of: alerts.current?.id) { _, _ in flashIfAlerting() }
@@ -243,6 +274,23 @@ struct ClaudeQuotaGauge: View {
         }
         guard let resetsAt = reading.resetsAt else { return "100" }
         return Self.countdown(until: resetsAt, now: now)
+    }
+
+    /// The ring's number: the percentage, or when used up the time to the
+    /// reset in one unit ("42m", "3h", "2d"), which fits inside the ring.
+    private func ringValueText(now: Date) -> String {
+        guard tier == .exhausted else {
+            return "\(showsRemaining ? 100 - roundedUsed : roundedUsed)"
+        }
+        guard let resetsAt = reading.resetsAt else { return "100" }
+        return Self.shortCountdown(until: resetsAt, now: now)
+    }
+
+    static func shortCountdown(until resetsAt: Date, now: Date) -> String {
+        let minutes = (max(0, Int(resetsAt.timeIntervalSince(now))) + 59) / 60
+        if minutes >= 24 * 60 { return "\(minutes / (24 * 60))d" }
+        if minutes >= 60 { return "\((minutes + 30) / 60)h" }
+        return "\(minutes)m"
     }
 
     static func countdown(until resetsAt: Date, now: Date) -> String {

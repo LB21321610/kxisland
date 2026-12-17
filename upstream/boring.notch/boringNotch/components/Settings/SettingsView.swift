@@ -15,7 +15,7 @@ import SwiftUI
 import SwiftUIIntrospect
 
 struct SettingsView: View {
-    @State private var selectedTab = "General"
+    @State private var selectedTab = KxislandGetStarted.initialTab // kxisland: was "General"
     @State private var accentColorUpdateTrigger = UUID()
 
     let updaterController: SPUStandardUpdaterController?
@@ -27,6 +27,9 @@ struct SettingsView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $selectedTab) {
+                NavigationLink(value: KxislandGetStarted.tab) { // kxisland
+                    Label("Get started", systemImage: "checklist")
+                }
                 NavigationLink(value: "General") {
                     Label("General", systemImage: "gear")
                 }
@@ -83,6 +86,8 @@ struct SettingsView: View {
         } detail: {
             Group {
                 switch selectedTab {
+                case KxislandGetStarted.tab:
+                    KxislandGetStartedView() // kxisland
                 case "General":
                     GeneralSettings()
                 case "Appearance":

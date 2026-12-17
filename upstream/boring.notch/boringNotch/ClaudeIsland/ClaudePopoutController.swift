@@ -141,7 +141,8 @@ final class ClaudePopoutController: ObservableObject {
     private func completionChanged(_ notice: ClaudeCompletionNotice?) {
         guard let notice, notice.id != lastSeenCompletionID else { return }
         lastSeenCompletionID = notice.id
-        guard ClaudePopoutSettings.completionEnabled else { return }
+        let style = ClaudeCompletionSettings.style
+        guard style != .off else { return }
         if case .request = presentation { return }
         let hasPendingRequest = Self.pendingSessions(in: model.state)
             .contains { !snoozedRequestKeys.contains(Self.requestKey(for: $0)) }
@@ -151,7 +152,17 @@ final class ClaudePopoutController: ObservableObject {
             ClaudeIslandModel.logger.notice("popout completion skipped: conversation open")
             return
         }
+        // kxisland: you are looking at the session's terminal or app already.
+        let terminalApp = model.state.sessions.first { $0.id == notice.sessionID }?.jumpTarget?.terminalApp
+        if ClaudeSessionFocus.isFrontmost(terminalApp: terminalApp) {
+            ClaudeIslandModel.logger.notice("popout completion skipped: \(terminalApp ?? "-", privacy: .public) in front")
+            return
+        }
 
+        if style == .line {
+            ClaudeCompletionLineModel.shared.show(notice)
+            return
+        }
         ClaudeIslandModel.logger.notice("popout completion session=\(notice.sessionID, privacy: .public)")
         present(.completion(notice))
         scheduleCompletionDismiss()

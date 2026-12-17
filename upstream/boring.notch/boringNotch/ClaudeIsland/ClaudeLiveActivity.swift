@@ -99,6 +99,41 @@ struct ClaudeLiveActivity: View {
     }
 }
 
+/// kxisland: Claude's state on the corner of the album art while music plays
+/// (the music row keeps its width and its audio bars): an orange spark while
+/// Claude runs, a yellow raised hand while it waits for you.
+struct ClaudeAlbumBadge: View {
+    @ObservedObject private var model = ClaudeIslandModel.shared
+    /// Album art side; the badge scales with it.
+    let artSide: CGFloat
+
+    private var diameter: CGFloat { max(9, min(14, artSide * 0.58)) }
+
+    var body: some View {
+        if let mode = model.closedActivityMode {
+            let attention: Bool = { if case .attention = mode { return true }; return false }()
+            ZStack {
+                Circle().fill(.black)
+                ClaudeSparkIcon(isAttention: attention)
+                    .frame(width: diameter * 0.68, height: diameter * 0.68)
+            }
+            .frame(width: diameter, height: diameter)
+            .offset(x: diameter * 0.35, y: diameter * 0.35)
+            .transition(.scale(scale: 0.5).combined(with: .opacity))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Self.accessibilityText(mode))
+            .allowsHitTesting(false)
+        }
+    }
+
+    static func accessibilityText(_ mode: ClaudeLiveActivityMode) -> String {
+        switch mode {
+        case let .attention(count): return String(localized: "Claude needs you (\(count))")
+        case let .running(count): return String(localized: "Claude running (\(count))")
+        }
+    }
+}
+
 /// kxisland: the closed notch with nothing else to show (no music, no Claude
 /// indicator): just the usage gauges either side of the camera. Keeps the
 /// "not human face" if that is turned on.
@@ -135,7 +170,7 @@ struct ClaudeQuotaIdleActivity: View {
 /// Width the idle usage view adds to the closed notch, for the hover chin.
 enum ClaudeQuotaIdleMetrics {
     static func extraWidth(side: CGFloat, showsFace: Bool) -> CGFloat {
-        2 * ClaudeQuotaGaugeMetrics.slotWidth + (showsFace ? 2 * side + 20 : 0)
+        2 * ClaudeQuotaGaugeMetrics.slotWidth(side: side) + (showsFace ? 2 * side + 20 : 0)
     }
 }
 
@@ -144,6 +179,7 @@ struct ClaudeQuotaGaugeSlot: View {
     enum Position { case left, right }
 
     @ObservedObject private var quota = ClaudeQuotaModel.shared
+    @EnvironmentObject var vm: BoringViewModel
     let position: Position
 
     var body: some View {
@@ -153,7 +189,8 @@ struct ClaudeQuotaGaugeSlot: View {
                 reading: reading,
                 cachedAt: quota.snapshot?.cachedAt,
                 palette: quota.palette,
-                showsRemaining: quota.value == .remaining
+                showsRemaining: quota.value == .remaining,
+                ringSide: quota.style == .ring ? max(0, vm.effectiveClosedNotchHeight - 12) : nil
             )
             .transition(
                 .opacity.combined(with: .scale(scale: 0.9, anchor: position == .left ? .trailing : .leading))
@@ -167,11 +204,12 @@ struct ClaudeQuotaGaugeSlot: View {
 /// left so the camera gap stays centred under the notch.
 struct ClaudeQuotaMirrorSpacer: View {
     @ObservedObject private var quota = ClaudeQuotaModel.shared
+    @EnvironmentObject var vm: BoringViewModel
 
     var body: some View {
         if quota.isGaugeVisible && quota.readings.left == nil {
             Color.clear
-                .frame(width: ClaudeQuotaGaugeMetrics.width, height: 1)
+                .frame(width: ClaudeQuotaGaugeMetrics.closedWidth(side: max(0, vm.effectiveClosedNotchHeight - 12)), height: 1)
         }
     }
 }

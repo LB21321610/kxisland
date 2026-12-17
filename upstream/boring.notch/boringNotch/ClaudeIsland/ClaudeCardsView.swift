@@ -216,6 +216,18 @@ struct ClaudePermissionCard: View {
                         ClaudeIslandModel.shared.deny(sessionID: session.id)
                     }
                     .buttonStyle(ClaudeCardButtonStyle(fill: Color.white.opacity(0.15)))
+                    // kxisland: Claude Code's own "don't ask again" suggestion.
+                    if session.tool != .codex, let always = ClaudePermissionAlways.buttonTitle(request.suggestedUpdates) {
+                        Button {
+                            ClaudeIslandModel.shared.approveAlways(sessionID: session.id)
+                        } label: {
+                            Text(verbatim: always)
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+                        .buttonStyle(ClaudeCardButtonStyle(fill: ClaudeIslandStyle.accent.opacity(0.35)))
+                        .help(ClaudePermissionAlways.detail(request.suggestedUpdates))
+                    }
                     Button(ClaudeCoreText.localized(request.primaryActionTitle.isEmpty ? "Allow" : request.primaryActionTitle)) {
                         ClaudeIslandModel.shared.approve(sessionID: session.id)
                     }

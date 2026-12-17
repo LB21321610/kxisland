@@ -85,6 +85,22 @@ enum QuotaProviderChoice: String, CaseIterable, Identifiable {
     var showsCodex: Bool { self != .claude }
 }
 
+/// kxisland: how each window is drawn in the closed notch. The ring is as
+/// wide as the album art, so the notch grows far less than with the bar.
+enum ClaudeQuotaGaugeStyle: String, CaseIterable, Identifiable {
+    case ring
+    case bar
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .ring: return String(localized: "Rings")
+        case .bar: return String(localized: "Bars")
+        }
+    }
+}
+
 /// Which Claude plan the plan advice is for (Settings > AI > Usage bar).
 enum ClaudePlanChoice: String, CaseIterable, Identifiable {
     /// From Claude Code's login in the Keychain.
@@ -151,6 +167,13 @@ enum ClaudeQuotaSettings {
     static let minManualCodexInterval: TimeInterval = 5
     /// A shown Codex window's reset time passed: ask the account again after this long.
     static let codexResetInterval: TimeInterval = 60
+
+    /// Closed-notch gauge style (ClaudeQuotaGaugeStyle), rings by default.
+    static let styleKey = "kxisland.quotaBarStyle"
+
+    static var style: ClaudeQuotaGaugeStyle {
+        UserDefaults.standard.string(forKey: styleKey).flatMap(ClaudeQuotaGaugeStyle.init(rawValue:)) ?? .ring
+    }
 
     static var closedProvider: QuotaProviderChoice {
         UserDefaults.standard.string(forKey: closedProviderKey).flatMap(QuotaProviderChoice.init(rawValue:)) ?? .claude
@@ -344,6 +367,7 @@ final class ClaudeQuotaModel: ObservableObject {
 
     // Codex (see CodexQuota.swift)
     @Published private(set) var closedProvider = ClaudeQuotaSettings.closedProvider
+    @Published private(set) var style = ClaudeQuotaSettings.style
     @Published private(set) var tabProvider = ClaudeQuotaSettings.tabProvider
     @Published private(set) var useCodexAccount = ClaudeQuotaSettings.useCodexAccount
     @Published private(set) var codexSnapshot: CodexQuotaSnapshot?
@@ -470,6 +494,8 @@ final class ClaudeQuotaModel: ObservableObject {
         if detectedPlan != self.detectedPlan { self.detectedPlan = detectedPlan }
         let value = ClaudeQuotaSettings.value
         if value != self.value { self.value = value }
+        let style = ClaudeQuotaSettings.style
+        if style != self.style { self.style = style }
         let showWhenIdle = ClaudeQuotaSettings.showWhenIdle
         if showWhenIdle != self.showWhenIdle { self.showWhenIdle = showWhenIdle }
         let closedProvider = ClaudeQuotaSettings.closedProvider

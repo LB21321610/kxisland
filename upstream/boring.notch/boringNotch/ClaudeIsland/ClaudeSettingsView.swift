@@ -20,13 +20,14 @@ struct ClaudeSettingsView: View {
     @State private var confirmInstall = false
     @AppStorage(ClaudeLiveActivitySettings.enabledKey) private var liveActivityEnabled = true
     @AppStorage(ClaudePopoutSettings.requestsEnabledKey) private var popoutRequests = true
-    @AppStorage(ClaudePopoutSettings.completionEnabledKey) private var popoutCompletion = true
+    @AppStorage(ClaudeCompletionSettings.styleKey) private var completionStyle: ClaudeCompletionStyle = ClaudeCompletionSettings.style
     @AppStorage(ClaudePopoutSettings.completionSecondsKey) private var completionSeconds = 5
     @ObservedObject private var quota = ClaudeQuotaModel.shared
     @ObservedObject private var cost = ClaudeCostModel.shared
     @AppStorage(ClaudeQuotaSettings.enabledKey) private var quotaEnabled = true
     @AppStorage(ClaudeQuotaSettings.windowKey) private var quotaWindow: ClaudeQuotaWindowChoice = .both
     @AppStorage(ClaudeQuotaSettings.paletteKey) private var quotaPalette: ClaudeQuotaPaletteChoice = .neon
+    @AppStorage(ClaudeQuotaSettings.styleKey) private var quotaStyle: ClaudeQuotaGaugeStyle = .ring
     @AppStorage(ClaudeQuotaSettings.valueKey) private var quotaValue: ClaudeQuotaValueChoice = .used
     @AppStorage(ClaudeQuotaSettings.refreshSecondsKey) private var quotaRefreshSeconds = ClaudeQuotaSettings.defaultRefreshSeconds
     @AppStorage(ClaudeQuotaSettings.useAccountKey) private var quotaUseAccount = true
@@ -90,9 +91,16 @@ struct ClaudeSettingsView: View {
                         model.objectWillChange.send()
                     }
                 Toggle("Open the notch when Claude asks for permission or a reply", isOn: $popoutRequests)
-                Toggle("Show a card when Claude finishes", isOn: $popoutCompletion)
-                Stepper("Hide the finished card after \(completionSeconds) s", value: $completionSeconds, in: 2...30)
-                    .disabled(!popoutCompletion)
+                Picker(selection: $completionStyle) {
+                    ForEach(ClaudeCompletionStyle.allCases) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                } label: {
+                    Text("When Claude finishes")
+                    Text("Nothing shows while the session's own terminal or app is in front. Click the line to open the Claude tab.")
+                }
+                Stepper("Hide it after \(completionSeconds) s", value: $completionSeconds, in: 2...30)
+                    .disabled(completionStyle == .off)
             } header: {
                 Text("Notch")
             }
@@ -112,6 +120,16 @@ struct ClaudeSettingsView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                Picker(selection: $quotaStyle) {
+                    ForEach(ClaudeQuotaGaugeStyle.allCases) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                } label: {
+                    Text("Style")
+                    Text("Rings are as wide as the album art, so the closed notch covers less of the menu bar. Bars also show the window (5H / 7D).")
+                }
+                .pickerStyle(.segmented)
+                .disabled(!quotaEnabled)
                 Toggle("Also show usage when the notch is idle", isOn: $quotaShowWhenIdle)
                     .disabled(!quotaEnabled)
                 Picker("Window", selection: $quotaWindow) {

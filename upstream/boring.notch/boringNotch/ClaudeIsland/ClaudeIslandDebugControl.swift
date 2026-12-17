@@ -243,6 +243,16 @@ enum ClaudeIslandDebugControl {
             handleQuotaAlert(command)
             return
         }
+        // kxisland: "completion:demo[:<title>]" queues a made-up "finished" line
+        // (the frontmost-app check is skipped).
+        if command.hasPrefix("completion:demo") {
+            let title = command.split(separator: ":", maxSplits: 2).dropFirst(2).first.map(String.init) ?? "kxisland"
+            ClaudeCompletionLineModel.shared.show(ClaudeCompletionNotice(
+                sessionID: "debug-completion", title: title, summary: "", lastAssistantMessage: nil,
+                workingDirectory: nil, timestamp: Date()
+            ))
+            return
+        }
         if command.hasPrefix("quota:set:") {
             setQuotaPreference(String(command.dropFirst("quota:set:".count)))
             return
@@ -295,6 +305,8 @@ enum ClaudeIslandDebugControl {
         ClaudeIslandModel.logger.notice("debug \(command, privacy: .public) session=\(session.id, privacy: .public)")
         if command == "approve" {
             model.approve(sessionID: session.id)
+        } else if command == "approvealways" { // kxisland: the card's "don't ask again" button
+            model.approveAlways(sessionID: session.id)
         } else if command == "deny" {
             model.deny(sessionID: session.id)
         } else if command.hasPrefix("answer:") {
@@ -492,7 +504,9 @@ enum ClaudeIslandDebugControl {
                        ClaudeQuotaAlertSettings.lowEnabledKey, ClaudeQuotaAlertSettings.exhaustedSoundKey,
                        ClaudeQuotaAlertSettings.criticalEnabledKey, ClaudeQuotaAlertSettings.resetNoticeKey,
                        ClaudeCodeUsageProbe.debugClaudePathKey, ClaudeQuotaSettings.debugTokenExpiredKey,
-                       ClaudeQuotaSettings.debugRateLimitedKey, ClaudeQuotaSettings.debugSecurityToolFailsKey]
+                       ClaudeQuotaSettings.debugRateLimitedKey, ClaudeQuotaSettings.debugSecurityToolFailsKey,
+                       ClaudeQuotaSettings.styleKey, ClaudeCompletionSettings.styleKey,
+                       ClaudePopoutSettings.completionEnabledKey]
             + WeatherAlertSettings.allKeys + PhoneCompanionSettings.allKeys + [PhoneCompanionModel.debugDryRunKey]
         let parts = assignment.split(separator: "=", maxSplits: 1).map(String.init)
         guard let key = parts.first, allowed.contains(key) else {

@@ -138,6 +138,16 @@ final class ClaudeIslandModel: ObservableObject {
         resolvePermission(sessionID: sessionID, resolution: .allowOnce())
     }
 
+    /// kxisland: allow, and apply Claude Code's own suggested rule / mode so
+    /// it stops asking (the "don't ask again" option of its terminal prompt).
+    func approveAlways(sessionID: String) {
+        guard let updates = state.session(id: sessionID)?.permissionRequest?.suggestedUpdates, !updates.isEmpty else {
+            approve(sessionID: sessionID)
+            return
+        }
+        resolvePermission(sessionID: sessionID, resolution: .allowOnce(updatedPermissions: updates))
+    }
+
     func deny(sessionID: String) {
         resolvePermission(
             sessionID: sessionID,

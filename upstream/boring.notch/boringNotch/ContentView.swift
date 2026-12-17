@@ -25,6 +25,7 @@ struct ContentView: View {
     @ObservedObject var deviceModel = DeviceBatteryModel.shared // kxisland
     @ObservedObject var quotaAlerts = ClaudeQuotaAlertModel.shared // kxisland
     @ObservedObject var weatherAlerts = WeatherAlertModel.shared // kxisland
+    @ObservedObject var completionLine = ClaudeCompletionLineModel.shared // kxisland
     @State private var hoverTask: Task<Void, Never>?
     @State private var isHovering: Bool = false
     @State private var anyDropDebounceTask: Task<Void, Never>?
@@ -70,7 +71,7 @@ struct ContentView: View {
         } else if showsClaudeActivity(attention: true) {
             chinWidth += (2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20)
             if quotaModel.isGaugeVisible {
-                chinWidth += 2 * ClaudeQuotaGaugeMetrics.slotWidth
+                chinWidth += 2 * ClaudeQuotaGaugeMetrics.slotWidth(side: max(0, vm.effectiveClosedNotchHeight - 12))
             }
         } else if (!coordinator.expandingView.show || coordinator.expandingView.type == .music)
             && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle)
@@ -78,12 +79,12 @@ struct ContentView: View {
         {
             chinWidth += (2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20)
             if quotaModel.isGaugeVisible {
-                chinWidth += 2 * ClaudeQuotaGaugeMetrics.slotWidth
+                chinWidth += 2 * ClaudeQuotaGaugeMetrics.slotWidth(side: max(0, vm.effectiveClosedNotchHeight - 12))
             }
         } else if showsClaudeActivity(attention: false) {
             chinWidth += (2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20)
             if quotaModel.isGaugeVisible {
-                chinWidth += 2 * ClaudeQuotaGaugeMetrics.slotWidth
+                chinWidth += 2 * ClaudeQuotaGaugeMetrics.slotWidth(side: max(0, vm.effectiveClosedNotchHeight - 12))
             }
         } else if showsIdleQuota {
             chinWidth += ClaudeQuotaIdleMetrics.extraWidth(
@@ -101,15 +102,23 @@ struct ContentView: View {
     }
 
     /// kxisland: whether the closed notch shows the Claude indicator.
-    /// `attention: true` checks the "needs you" state (above music),
-    /// `attention: false` the running state (below music).
+    /// `attention: true` checks the "needs you" state (above the idle states),
+    /// `attention: false` the running state (below music). While music shows,
+    /// neither does: the album art carries a Claude badge instead.
     private func showsClaudeActivity(attention: Bool) -> Bool {
         guard vm.notchState == .closed, !vm.hideOnClosed, !coordinator.expandingView.show,
               let mode = claudeModel.closedActivityMode else { return false }
         switch mode {
-        case .attention: return attention
+        case .attention: return attention && !showsMusicActivity
         case .running: return !attention
         }
+    }
+
+    /// kxisland: the music row is shown in the closed notch (same test as its branch).
+    private var showsMusicActivity: Bool {
+        (!coordinator.expandingView.show || coordinator.expandingView.type == .music)
+            && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle)
+            && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed
     }
 
     /// kxisland: nothing else in the closed notch (no music, no Claude
@@ -139,6 +148,15 @@ struct ContentView: View {
     private var showsWeatherAlertBanner: Bool {
         guard weatherAlerts.current != nil else { return false }
         return vm.notchState == .closed && !vm.hideOnClosed && deviceModel.banner == nil && quotaAlerts.current == nil
+            && !coordinator.sneakPeek.show && !coordinator.helloAnimationRunning
+    }
+
+    /// kxisland: "Claude finished" line, same row, last in line (shown only
+    /// when no other line is).
+    private var showsCompletionBanner: Bool {
+        guard completionLine.current != nil else { return false }
+        return vm.notchState == .closed && !vm.hideOnClosed && deviceModel.banner == nil
+            && quotaAlerts.current == nil && weatherAlerts.current == nil
             && !coordinator.sneakPeek.show && !coordinator.helloAnimationRunning
     }
 
@@ -193,6 +211,7 @@ struct ContentView: View {
                             .animation(DeviceBannerMotion.resize, value: deviceModel.banner?.id) // kxisland: grow / shrink with the device row
                             .animation(DeviceBannerMotion.resize, value: quotaAlerts.current?.id) // kxisland: and with the usage alert row
                             .animation(DeviceBannerMotion.resize, value: weatherAlerts.current?.id) // kxisland: and with the weather alert row
+                            .animation(DeviceBannerMotion.resize, value: completionLine.current?.id) // kxisland: and with the Claude finished row
                     }
                     .contentShape(Rectangle())
                     .onHover { hovering in
@@ -430,9 +449,15 @@ struct ContentView: View {
                           WeatherAlertBanner(item: item)
                               .transition(DeviceBannerMotion.transition)
                       }
+
+                      // kxisland: Claude finished a turn, same row.
+                      if showsCompletionBanner, let notice = completionLine.current {
+                          ClaudeCompletionBanner(notice: notice)
+                              .transition(DeviceBannerMotion.transition)
+                      }
                   }
               }
-              .conditionalModifier(showsDeviceBanner || showsQuotaAlertBanner || showsWeatherAlertBanner || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard) || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed))) { view in
+              .conditionalModifier(showsDeviceBanner || showsQuotaAlertBanner || showsWeatherAlertBanner || showsCompletionBanner || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard) || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed))) { view in
                   view
                       .fixedSize()
               }
@@ -495,7 +520,7 @@ struct ContentView: View {
             // empty space so the camera gap stays centred under the notch.
             if quotaModel.isGaugeVisible && quotaModel.readings.left == nil {
                 Color.clear
-                    .frame(width: ClaudeQuotaGaugeMetrics.width, height: 1)
+                    .frame(width: ClaudeQuotaGaugeMetrics.closedWidth(side: max(0, vm.effectiveClosedNotchHeight - 12)), height: 1)
             }
 
             Image(nsImage: musicManager.albumArt)
@@ -510,6 +535,11 @@ struct ContentView: View {
                     width: max(0, vm.effectiveClosedNotchHeight - 12),
                     height: max(0, vm.effectiveClosedNotchHeight - 12)
                 )
+                // kxisland: Claude running / waiting, on the art's corner.
+                .overlay(alignment: .bottomTrailing) {
+                    ClaudeAlbumBadge(artSide: max(0, vm.effectiveClosedNotchHeight - 12))
+                }
+                .animation(.easeInOut(duration: 0.3), value: claudeModel.closedActivityMode)
 
             // kxisland: "both" mode, 5-hour gauge left of the camera.
             if let left = quotaModel.readings.left {
@@ -517,7 +547,8 @@ struct ContentView: View {
                     reading: left,
                     cachedAt: quotaModel.snapshot?.cachedAt,
                     palette: quotaModel.palette,
-                    showsRemaining: quotaModel.value == .remaining
+                    showsRemaining: quotaModel.value == .remaining,
+                    ringSide: quotaModel.style == .ring ? max(0, vm.effectiveClosedNotchHeight - 12) : nil
                 )
                 .transition(
                     .opacity.combined(with: .scale(scale: 0.9, anchor: .trailing))
@@ -577,7 +608,8 @@ struct ContentView: View {
                     reading: reading,
                     cachedAt: quotaModel.snapshot?.cachedAt,
                     palette: quotaModel.palette,
-                    showsRemaining: quotaModel.value == .remaining
+                    showsRemaining: quotaModel.value == .remaining,
+                    ringSide: quotaModel.style == .ring ? max(0, vm.effectiveClosedNotchHeight - 12) : nil
                 )
                 .transition(
                     .opacity.combined(with: .scale(scale: 0.9, anchor: .leading))

@@ -1053,6 +1053,22 @@
         }
       }
     },
+    "%lld added" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld added"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加 %lld 个"
+          }
+        }
+      }
+    },
     "%lld connected" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2137,6 +2153,22 @@
         }
       }
     },
+    "Accept edits from now on" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accept edits from now on"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后自动接受编辑"
+          }
+        }
+      }
+    },
     "Access Denied" : {
       "localizations" : {
         "ar" : {
@@ -2856,6 +2888,22 @@
         }
       }
     },
+    "Add your iPhone or AirPods to see their battery in the notch." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add your iPhone or AirPods to see their battery in the notch."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加 iPhone 或 AirPods，在刘海里看它们的电量。"
+          }
+        }
+      }
+    },
     "Added" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3303,6 +3351,22 @@
         }
       }
     },
+    "Allow %@ without asking (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow %@ without asking (%@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后直接允许 %@，不再询问（%@）"
+          }
+        }
+      }
+    },
     "Allow Access" : {
       "localizations" : {
         "ar" : {
@@ -3403,6 +3467,22 @@
         }
       }
     },
+    "Allow access to %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow access to %@ (%@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许访问 %@（%@）"
+          }
+        }
+      }
+    },
     "Allow only if the phone shows the same code." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3465,6 +3545,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "始终以此方式打开"
+          }
+        }
+      }
+    },
+    "Always allow %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Always allow %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总是允许 %@"
+          }
+        }
+      }
+    },
+    "Always allow in %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Always allow in %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总是允许访问 %@"
           }
         }
       }
@@ -3997,6 +4109,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "音频条"
+          }
+        }
+      }
+    },
+    "Audio bars follow the music" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio bars follow the music"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频条跟着音乐跳"
           }
         }
       }
@@ -4560,6 +4688,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "后退 15 秒"
+          }
+        }
+      }
+    },
+    "Bars" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bars"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "条形"
           }
         }
       }
@@ -7457,6 +7601,22 @@
         }
       }
     },
+    "Claude usage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude usage"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 用量"
+          }
+        }
+      }
+    },
     "Claude's Send button wasn't available." : {
       "localizations" : {
         "en" : {
@@ -7618,6 +7778,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清空位置"
+          }
+        }
+      }
+    },
+    "Click Refresh now and choose Always Allow when macOS asks for Keychain access. Without it, the usage is read through Claude Code instead." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click Refresh now and choose Always Allow when macOS asks for Keychain access. Without it, the usage is read through Claude Code instead."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点“立即刷新”，macOS 询问钥匙串权限时选“始终允许”。不授权的话，会改为通过 Claude Code 读取用量。"
           }
         }
       }
@@ -8004,6 +8180,22 @@
         }
       }
     },
+    "Codex hooks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex hooks"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex hooks"
+          }
+        }
+      }
+    },
     "Codex hooks installed and trusted in Codex. New Codex sessions use them. Changed files were backed up next to them." : {
       "localizations" : {
         "en" : {
@@ -8064,6 +8256,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "安装 Codex hooks 后，Codex 会话（命令行和桌面版）会显示在 Claude 标签页里，也有权限卡片和完成卡片。安装会在 ~/.codex/hooks.json 里加入 kxisland 的条目，其他 hook 原样保留；改动的每个文件会先复制为 <文件>.backup.<时间>。"
+          }
+        }
+      }
+    },
+    "Codex is not used on this Mac. Skip this." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex is not used on this Mac. Skip this."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 上没用过 Codex，可以跳过。"
           }
         }
       }
@@ -13905,7 +14113,7 @@
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "开始使用"
           }
         }
@@ -15027,18 +15235,18 @@
         }
       }
     },
-    "Hide the finished card after %lld s" : {
+    "Hide it after %lld s" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hide the finished card after %lld s"
+            "value" : "Hide it after %lld s"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "完成卡片 %lld 秒后隐藏"
+            "value" : "%lld 秒后隐藏"
           }
         }
       }
@@ -16019,6 +16227,38 @@
         }
       }
     },
+    "Installed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安装。"
+          }
+        }
+      }
+    },
+    "Installed. Permission and question cards, the Claude indicator and the Claude tab work." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installed. Permission and question cards, the Claude indicator and the Claude tab work."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安装。权限卡片、问题卡片、Claude 指示和 Claude 标签页都能用。"
+          }
+        }
+      }
+    },
     "Installing edits ~/.claude/settings.json so Claude Code reports to the notch. A backup named settings.json.kxisland-backup-<time> is saved first. Quit Open Island while this app runs; both use the same bridge socket." : {
       "localizations" : {
         "en" : {
@@ -16360,6 +16600,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最近用得少，%@ 可能就够"
+          }
+        }
+      }
+    },
+    "Line under the camera" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Line under the camera"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摄像头下面一行字"
           }
         }
       }
@@ -18989,6 +19245,22 @@
         }
       }
     },
+    "Needed for everything Claude in the notch. Installing edits ~/.claude/settings.json (a backup is saved first)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needed for everything Claude in the notch. Installing edits ~/.claude/settings.json (a backup is saved first)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刘海里所有 Claude 功能都需要它。安装会修改 ~/.claude/settings.json（会先存一份备份）。"
+          }
+        }
+      }
+    },
     "Needs Keychain access: click Refresh now and allow" : {
       "localizations" : {
         "en" : {
@@ -20860,6 +21132,22 @@
         }
       }
     },
+    "Nothing shows while the session's own terminal or app is in front. Click the line to open the Claude tab." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing shows while the session's own terminal or app is in front. Click the line to open the Claude tab."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那个会话所在的终端或 App 在前台时不提示。点这一行字会打开 Claude 标签页。"
+          }
+        }
+      }
+    },
     "Now" : {
       "localizations" : {
         "en" : {
@@ -21139,6 +21427,22 @@
         }
       }
     },
+    "Open Devices" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Devices"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开设备设置"
+          }
+        }
+      }
+    },
     "Open Notch" : {
       "localizations" : {
         "ar" : {
@@ -21386,6 +21690,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开系统设置"
+          }
+        }
+      }
+    },
+    "Open Weather" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Weather"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开天气设置"
           }
         }
       }
@@ -21639,6 +21959,22 @@
         }
       }
     },
+    "Open the notch" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the notch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展开刘海"
+          }
+        }
+      }
+    },
     "Open the notch when Claude asks for permission or a reply" : {
       "localizations" : {
         "en" : {
@@ -21767,6 +22103,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Option 键行为"
+          }
+        }
+      }
+    },
+    "Optional" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可选"
           }
         }
       }
@@ -22051,6 +22403,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "先在上面选城市或打开定位。"
+          }
+        }
+      }
+    },
+    "Pick a city, or use your current location, for the Weather tab." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a city, or use your current location, for the Weather tab."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选一个城市，或者使用当前位置，天气标签页才有内容。"
           }
         }
       }
@@ -23341,6 +23709,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "钥匙串不可用时通过 Claude Code 读取用量"
+          }
+        }
+      }
+    },
+    "Read. The closed notch and the Usage tab show your quota." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read. The closed notch and the Usage tab show your quota."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已读到。收起的刘海和用量标签页会显示你的额度。"
           }
         }
       }
@@ -24826,6 +25210,38 @@
         }
       }
     },
+    "Rings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圆环"
+          }
+        }
+      }
+    },
+    "Rings are as wide as the album art, so the closed notch covers less of the menu bar. Bars also show the window (5H / 7D)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rings are as wide as the album art, so the closed notch covers less of the menu bar. Bars also show the window (5H / 7D)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圆环和专辑封面一样宽，收起的刘海挡住的菜单栏更少。条形还会标出是哪个窗口（5H / 7D）。"
+          }
+        }
+      }
+    },
     "Rotate pages" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25354,6 +25770,22 @@
         }
       }
     },
+    "Set up in AI" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up in AI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去 AI 设置"
+          }
+        }
+      }
+    },
     "Settings" : {
       "localizations" : {
         "ar" : {
@@ -25848,22 +26280,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在打开的刘海中显示 HUD"
-          }
-        }
-      }
-    },
-    "Show a card when Claude finishes" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show a card when Claude finishes"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude 完成时显示卡片"
           }
         }
       }
@@ -27352,6 +27768,22 @@
         }
       }
     },
+    "Shows Codex sessions and cards in the notch too." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows Codex sessions and cards in the notch too."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让刘海里也显示 Codex 会话和卡片。"
+          }
+        }
+      }
+    },
     "Shuffle" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28283,6 +28715,22 @@
         }
       }
     },
+    "Style" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Style"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "样式"
+          }
+        }
+      }
+    },
     "Submit" : {
       "localizations" : {
         "en" : {
@@ -28492,6 +28940,22 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "支持我们"
+          }
+        }
+      }
+    },
+    "Switch to %@ mode (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch to %@ mode (%@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换到 %@ 模式（%@）"
           }
         }
       }
@@ -28923,6 +29387,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "本月"
+          }
+        }
+      }
+    },
+    "This page only shows what is set up. Each button goes to the place that changes it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This page only shows what is set up. Each button goes to the place that changes it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一页只显示各项有没有设置好，每个按钮会带你去能修改它的地方。"
           }
         }
       }
@@ -31471,6 +31951,22 @@
         }
       }
     },
+    "When Claude finishes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When Claude finishes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 做完时"
+          }
+        }
+      }
+    },
     "When a 5-hour window you used reaches its reset time, a line says the quota has reset. Not shown if the Mac was asleep then." : {
       "localizations" : {
         "en" : {
@@ -32875,6 +33371,54 @@
         }
       }
     },
+    "saved for all your projects" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "saved for all your projects"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存到你的所有项目"
+          }
+        }
+      }
+    },
+    "saved for this project, on this Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "saved for this project, on this Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存到这个项目，只在这台 Mac 上"
+          }
+        }
+      }
+    },
+    "saved in the project's settings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "saved in the project's settings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存到项目设置"
+          }
+        }
+      }
+    },
     "selected" : {
       "localizations" : {
         "ar" : {
@@ -33038,6 +33582,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个播放器"
+          }
+        }
+      }
+    },
+    "this session only" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "this session only"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只在本次会话"
           }
         }
       }
