@@ -21,11 +21,12 @@ struct OnboardingFinishView: View {
                 .foregroundColor(.effectiveAccent)
                 .padding()
 
-            Text("You're All Set!")
+            Text("Almost There!") // kxisland: was "You're All Set!"
                 .font(.largeTitle)
                 .fontWeight(.bold)
 
-            Text("You can now enjoy the app. If you want to tweak things further, you can always visit the settings.")
+            // kxisland: permissions are asked in Settings > Get started, not in this window.
+            Text("One more step: Settings > Get started asks macOS for what the notch needs (Claude, music, calendar and more). You can go back to it at any time.")
                 .font(.body)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
@@ -36,15 +37,14 @@ struct OnboardingFinishView: View {
 
             VStack(spacing: 12) {
                 Button(action: onOpenSettings) {
-                    Label("Customize in Settings", systemImage: "gear")
-                        .controlSize(.large)
+                    Label("Open Get started", systemImage: "checklist")
                 }
+                .buttonStyle(.borderedProminent)
                 .controlSize(.large)
+                .keyboardShortcut(.defaultAction)
 
-                Button("Finish", action: onFinish)
-                    .buttonStyle(.borderedProminent)
+                Button("Later", action: onFinish)
                     .controlSize(.large)
-                    .keyboardShortcut(.defaultAction)
             }
             .padding(24)
         }

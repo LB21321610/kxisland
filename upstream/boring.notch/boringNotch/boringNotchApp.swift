@@ -609,7 +609,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     },
                     onOpenSettings: {
                         window.close()
-                        SettingsWindowController.shared.showWindow()
+                        KxislandGetStarted.showWindow() // kxisland: was SettingsWindowController.shared.showWindow()
                     }
                 ))
             window.isRestorable = false

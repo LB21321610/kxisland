@@ -2888,22 +2888,6 @@
         }
       }
     },
-    "Add your iPhone or AirPods to see their battery in the notch." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add your iPhone or AirPods to see their battery in the notch."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加 iPhone 或 AirPods，在刘海里看它们的电量。"
-          }
-        }
-      }
-    },
     "Added" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3516,6 +3500,38 @@
         }
       }
     },
+    "Allow…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许…"
+          }
+        }
+      }
+    },
+    "Almost There!" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Almost There!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快好了！"
+          }
+        }
+      }
+    },
     "Also show usage when the notch is idle" : {
       "localizations" : {
         "en" : {
@@ -4109,22 +4125,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "音频条"
-          }
-        }
-      }
-    },
-    "Audio bars follow the music" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Audio bars follow the music"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "音频条跟着音乐跳"
           }
         }
       }
@@ -5206,6 +5206,22 @@
         }
       }
     },
+    "Bluetooth" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙"
+          }
+        }
+      }
+    },
     "Bluetooth access is off for this app. Turn it on in System Settings > Privacy & Security > Bluetooth." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5917,6 +5933,22 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "日历"
+          }
+        }
+      }
+    },
+    "Camera" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摄像头"
           }
         }
       }
@@ -7617,6 +7649,22 @@
         }
       }
     },
+    "Claude usage (Keychain)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude usage (Keychain)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 用量（钥匙串）"
+          }
+        }
+      }
+    },
     "Claude's Send button wasn't available." : {
       "localizations" : {
         "en" : {
@@ -8260,22 +8308,6 @@
         }
       }
     },
-    "Codex is not used on this Mac. Skip this." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Codex is not used on this Mac. Skip this."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这台 Mac 上没用过 Codex，可以跳过。"
-          }
-        }
-      }
-    },
     "Codex log · %@" : {
       "localizations" : {
         "en" : {
@@ -8853,6 +8885,22 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "继续"
+          }
+        }
+      }
+    },
+    "Control %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Control %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "控制 %@"
           }
         }
       }
@@ -12591,6 +12639,22 @@
         }
       }
     },
+    "Everything kxisland asks macOS for is on this page. Each button shows the macOS dialog; if you turned it down before, it opens the right page in System Settings instead. Nothing is asked until you click." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything kxisland asks macOS for is on this page. Each button shows the macOS dialog; if you turned it down before, it opens the right page in System Settings instead. Nothing is asked until you click."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kxisland 向 macOS 申请的权限都在这一页。点按钮会弹出 macOS 的授权窗口；如果之前拒绝过，会改为打开系统设置里对应的页面。不点就什么都不会申请。"
+          }
+        }
+      }
+    },
     "Exit" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13418,6 +13482,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "放音乐时会跟着节奏跳。"
+          }
+        }
+      }
+    },
+    "For the mirror in the notch. Nothing is recorded." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For the mirror in the notch. Nothing is recorded."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于刘海里的镜子功能。不录制任何内容。"
           }
         }
       }
@@ -16556,6 +16636,38 @@
         }
       }
     },
+    "Lets the audio bars follow the music. Only the music app's sound is read; nothing is recorded or saved." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lets the audio bars follow the music. Only the music app's sound is read; nothing is recorded or saved."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让音频条跟着音乐跳动。只读取音乐 App 的声音，不录制也不保存。"
+          }
+        }
+      }
+    },
+    "Lets the volume and brightness HUD replace the system one, and lets the notch send messages to the Claude app." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lets the volume and brightness HUD replace the system one, and lets the notch send messages to the Claude app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让刘海代替系统显示音量和亮度提示，并让刘海能把消息发到 Claude 桌面版。"
+          }
+        }
+      }
+    },
     "Licence" : {
       "localizations" : {
         "en" : {
@@ -16696,6 +16808,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "定位服务已关闭"
+          }
+        }
+      }
+    },
+    "Location Services is off in System Settings." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location Services is off in System Settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系统设置里的定位服务是关着的。"
           }
         }
       }
@@ -19245,6 +19373,22 @@
         }
       }
     },
+    "Needed for Claude" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needed for Claude"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 必需"
+          }
+        }
+      }
+    },
     "Needed for everything Claude in the notch. Installing edits ~/.claude/settings.json (a backup is saved first)." : {
       "localizations" : {
         "en" : {
@@ -20554,6 +20698,22 @@
         }
       }
     },
+    "Not allowed: turn on Boring Notch in System Settings." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not allowed: turn on Boring Notch in System Settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未允许：请在系统设置里打开 Boring Notch。"
+          }
+        }
+      }
+    },
     "Not charging" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21278,6 +21438,38 @@
         }
       }
     },
+    "On." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已打开。"
+          }
+        }
+      }
+    },
+    "One more step: Settings > Get started asks macOS for what the notch needs (Claude, music, calendar and more). You can go back to it at any time." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One more step: Settings > Get started asks macOS for what the notch needs (Claude, music, calendar and more). You can go back to it at any time."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还差一步：设置 > 开始使用 会向 macOS 申请刘海需要的权限（Claude、音乐、日历等）。之后随时可以回到这一页。"
+          }
+        }
+      }
+    },
     "Only Claude desktop app sessions can be sent to from here." : {
       "localizations" : {
         "en" : {
@@ -21323,6 +21515,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开"
+          }
+        }
+      }
+    },
+    "Open AI" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open AI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 AI 设置"
           }
         }
       }
@@ -21443,6 +21651,22 @@
         }
       }
     },
+    "Open Get started" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Get started"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开开始使用"
+          }
+        }
+      }
+    },
     "Open Notch" : {
       "localizations" : {
         "ar" : {
@@ -21539,6 +21763,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开的刘海"
+          }
+        }
+      }
+    },
+    "Open Phone" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Phone"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开手机副屏设置"
           }
         }
       }
@@ -22407,22 +22647,6 @@
         }
       }
     },
-    "Pick a city, or use your current location, for the Weather tab." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick a city, or use your current location, for the Weather tab."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选一个城市，或者使用当前位置，天气标签页才有内容。"
-          }
-        }
-      }
-    },
     "Play a sound when usage runs out" : {
       "localizations" : {
         "en" : {
@@ -22451,6 +22675,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "试听"
+          }
+        }
+      }
+    },
+    "Play, pause, volume and lyrics for %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play, pause, volume and lyrics for %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 的播放、暂停、音量和歌词。"
+          }
+        }
+      }
+    },
+    "Play, pause, volume and lyrics for %@. It opens in the background first so macOS can ask." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play, pause, volume and lyrics for %@. It opens in the background first so macOS can ask."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 的播放、暂停、音量和歌词。会先在后台打开它，好让 macOS 弹出询问。"
           }
         }
       }
@@ -23758,6 +24016,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在通过 Claude Code 读取用量…"
+          }
+        }
+      }
+    },
+    "Reads the battery of the iPhone or AirPods you add in Devices." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reads the battery of the iPhone or AirPods you add in Devices."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读取你在设备设置里添加的 iPhone 或 AirPods 的电量。"
+          }
+        }
+      }
+    },
+    "Recommended" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommended"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推荐"
           }
         }
       }
@@ -25770,22 +26060,6 @@
         }
       }
     },
-    "Set up in AI" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Set up in AI"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "去 AI 设置"
-          }
-        }
-      }
-    },
     "Settings" : {
       "localizations" : {
         "ar" : {
@@ -27784,6 +28058,38 @@
         }
       }
     },
+    "Shows your reminders next to the events." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows your reminders next to the events."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在日程旁边显示提醒事项。"
+          }
+        }
+      }
+    },
+    "Shows your upcoming events in the notch." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows your upcoming events in the notch."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在刘海里显示即将到来的日程。"
+          }
+        }
+      }
+    },
     "Shuffle" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -29077,6 +29383,22 @@
         }
       }
     },
+    "System audio recording" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System audio recording"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系统录音"
+          }
+        }
+      }
+    },
     "System features" : {
       "localizations" : {
         "ar" : {
@@ -29387,22 +29709,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "本月"
-          }
-        }
-      }
-    },
-    "This page only shows what is set up. Each button goes to the place that changes it." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This page only shows what is set up. Each button goes to the place that changes it."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这一页只显示各项有没有设置好，每个按钮会带你去能修改它的地方。"
           }
         }
       }
@@ -30014,6 +30320,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重试"
+          }
+        }
+      }
+    },
+    "Turn it on in Phone. The first time, macOS may ask whether to accept incoming connections: allow it, or the phone can't connect." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn it on in Phone. The first time, macOS may ask whether to accept incoming connections: allow it, or the phone can't connect."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在手机副屏设置里打开。第一次打开时 macOS 可能会问是否接受传入连接：请选允许，否则手机连不上。"
           }
         }
       }
@@ -31666,6 +31988,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "天气数据已过期"
+          }
+        }
+      }
+    },
+    "Weather for where you are. Only coordinates rounded to about 1 km leave this Mac. You can pick a city in Weather instead." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weather for where you are. Only coordinates rounded to about 1 km leave this Mac. You can pick a city in Weather instead."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示你所在地的天气。只有精确到约 1 公里的坐标会离开这台 Mac。也可以在天气设置里改选城市。"
           }
         }
       }
