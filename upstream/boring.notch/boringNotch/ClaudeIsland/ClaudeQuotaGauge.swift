@@ -272,7 +272,7 @@ struct ClaudeQuotaGauge: View {
         guard tier == .exhausted else {
             return "\(showsRemaining ? 100 - roundedUsed : roundedUsed)"
         }
-        guard let resetsAt = reading.resetsAt else { return "100" }
+        guard let resetsAt = reading.resetsAt else { return showsRemaining ? "0" : "100" }
         return Self.countdown(until: resetsAt, now: now)
     }
 
@@ -282,7 +282,7 @@ struct ClaudeQuotaGauge: View {
         guard tier == .exhausted else {
             return "\(showsRemaining ? 100 - roundedUsed : roundedUsed)"
         }
-        guard let resetsAt = reading.resetsAt else { return "100" }
+        guard let resetsAt = reading.resetsAt else { return showsRemaining ? "0" : "100" }
         return Self.shortCountdown(until: resetsAt, now: now)
     }
 

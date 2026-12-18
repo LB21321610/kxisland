@@ -32978,6 +32978,22 @@
         }
       }
     },
+    "Your draft in Claude was copied." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your draft in Claude was copied."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你在 Claude 里的草稿已复制。"
+          }
+        }
+      }
+    },
     "YouTube Music" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -37,7 +37,10 @@ struct ClaudeNotchView: View {
         .padding(.horizontal, 4)
         .transition(.opacity)
         // Closing the notch or leaving the tab goes back to the list (drafts are kept).
-        .onDisappear { chat.deselect() }
+        .onDisappear {
+            chat.deselect()
+            popout.claudeViewDisappeared()
+        }
     }
 }
 
@@ -261,7 +264,7 @@ struct ClaudePermissionCard: View {
                     .foregroundStyle(.gray)
                     .help(Text("Codex shows its own approval prompt instead"))
             } else {
-                Button("Later") { popout.snoozeCurrentRequest() }
+                Button("Later") { popout.snoozeRequest(of: session) }
                     .buttonStyle(.plain)
                     .font(.callout)
                     .foregroundStyle(.gray)
@@ -336,7 +339,7 @@ struct ClaudeQuestionCard: View {
             .scrollIndicators(.never)
 
             HStack(spacing: 8) {
-                Button("Later") { popout.snoozeCurrentRequest() }
+                Button("Later") { popout.snoozeRequest(of: session) }
                     .buttonStyle(.plain)
                     .font(.callout)
                     .foregroundStyle(.gray)
@@ -538,13 +541,15 @@ struct ClaudeSessionList: View {
     }
 }
 
-/// A session in the list; tap to open the conversation.
+/// A session in the list; tap to open the conversation (or its waiting request).
 private struct ClaudeSessionRow: View {
     let session: AgentSession
     @State private var hovering = false
 
     var body: some View {
         Button {
+            // A request put away with "Later" comes back instead of the conversation.
+            if ClaudePopoutController.shared.showHiddenRequest(of: session) { return }
             ClaudeChatController.shared.select(session)
         } label: {
             content

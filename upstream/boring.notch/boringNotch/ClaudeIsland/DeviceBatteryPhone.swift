@@ -117,6 +117,12 @@ final class PhoneBatteryReader: NSObject, ObservableObject {
         candidates = []
         discovered = [:]
         matchState = .waitingForBluetooth
+        // With an iPhone already added the central exists, and it only reports
+        // changes: Bluetooth being off already has to be read here.
+        if let unavailable = Self.unavailableText(ensureCentral().state) {
+            matchState = .bluetoothUnavailable(unavailable)
+            return
+        }
         whenPoweredOn { [weak self] in
             guard let self, self.matchState == .waitingForBluetooth else { return }
             self.matchState = .scanning
@@ -129,6 +135,19 @@ final class PhoneBatteryReader: NSObject, ObservableObject {
                 self.stopScan(reason: "time limit")
                 self.matchState = .scanEnded
             }
+        }
+    }
+
+    /// Why matching cannot start in this state; nil when it can, or when a
+    /// state update is still to come.
+    private static func unavailableText(_ state: CBManagerState) -> String? {
+        switch state {
+        case .unauthorized:
+            return String(localized: "Bluetooth access is off for this app. Turn it on in System Settings > Privacy & Security > Bluetooth.")
+        case .poweredOff, .unsupported:
+            return String(localized: "Bluetooth is off.")
+        default:
+            return nil
         }
     }
 
@@ -316,15 +335,12 @@ extension PhoneBatteryReader: CBCentralManagerDelegate {
                 let actions = pendingAfterPowerOn
                 pendingAfterPowerOn.removeAll()
                 actions.forEach { $0() }
-            case .unauthorized:
+                // Turned on while the "Add iPhone" window says it is off: search now.
+                if case .bluetoothUnavailable = matchState { startMatching() }
+            case .unauthorized, .poweredOff, .unsupported:
                 pendingAfterPowerOn.removeAll()
-                if matchState == .waitingForBluetooth {
-                    matchState = .bluetoothUnavailable(String(localized: "Bluetooth access is off for this app. Turn it on in System Settings > Privacy & Security > Bluetooth."))
-                }
-            case .poweredOff, .unsupported:
-                pendingAfterPowerOn.removeAll()
-                if matchState == .waitingForBluetooth || matchState == .scanning {
-                    matchState = .bluetoothUnavailable(String(localized: "Bluetooth is off."))
+                if matchState == .waitingForBluetooth || matchState == .scanning, let text = Self.unavailableText(central.state) {
+                    matchState = .bluetoothUnavailable(text)
                 }
             default:
                 break

@@ -9,7 +9,7 @@
 //
 //  Trigger (Swift / ObjC): post the distributed notification
 //  "kxisland.debug.resolve" with object = "approve" | "deny" | "answer:<text>",
-//  plus "later" (snooze the popout card), "popstate" (log popout state) and
+//  plus "later" (snooze the request card), "popstate" (log popout state) and
 //  "quota:reload" (read the Claude usage cache file now) and
 //  "quota:set:<key>=<value>" (write a usage-bar setting in-process) and
 //  "quota:probe" (read the usage through Claude Code's /usage now; skips the
@@ -127,7 +127,10 @@ enum ClaudeIslandDebugControl {
             return
         }
         if command == "later" {
-            ClaudePopoutController.shared.snoozeCurrentRequest()
+            let popout = ClaudePopoutController.shared
+            if let session = popout.displayedRequest(in: ClaudeIslandModel.shared.state) {
+                popout.snoozeRequest(of: session)
+            }
             return
         }
         if command == "popstate" {
@@ -707,8 +710,8 @@ enum ClaudeIslandDebugControl {
                     ClaudeIslandModel.logger.notice("chat:\(verb, privacy: .public) no desktop session or no text")
                     return
                 }
-                let result = await ClaudeDesktopComposer.shared.send(text, to: desktop, allowDeepLink: false, dryRun: verb == "dry")
-                ClaudeIslandModel.logger.notice("chat:\(verb, privacy: .public) result \(String(describing: result), privacy: .public)")
+                let outcome = await ClaudeDesktopComposer.shared.send(text, to: desktop, allowDeepLink: false, dryRun: verb == "dry")
+                ClaudeIslandModel.logger.notice("chat:\(verb, privacy: .public) result \(String(describing: outcome.result), privacy: .public) draftLost=\(outcome.lostDraft != nil, privacy: .public)")
             case "select":
                 guard let session = ClaudeIslandModel.shared.sessions.first(where: { $0.id == id }) else {
                     ClaudeIslandModel.logger.notice("chat:select no such session")

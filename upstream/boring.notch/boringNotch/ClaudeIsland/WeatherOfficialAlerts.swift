@@ -257,10 +257,41 @@ enum WeatherOfficialAlerts {
                 var headline: String?
                 var description: String?
                 var areaDesc: String?
+                var id: String?
+                var references: [Reference]?
+                var parameters: Parameters?
+            }
+            struct Reference: Decodable {
+                var identifier: String?
+                var sent: String?
+            }
+            struct Parameters: Decodable {
+                var VTEC: [String]?
             }
             var properties: Properties
         }
         var features: [Feature]?
+    }
+
+    /// The same for every update of one event, whose onset moves to the time of
+    /// the update once it has begun (checked 2026-12-18): the VTEC event
+    /// ("KBOX.WS.W.0012": office, kind, level, number), which nearly every alert
+    /// has. Without one, the first message it updates, or its own id.
+    private static func eventKey(_ p: USResponse.Feature.Properties, event: String, start: Date?) -> String {
+        // "/O.CON.KBOX.WS.W.0012.000000T0000Z-261220T0600Z/"; an upgrade also
+        // lists the event it replaces (UPG).
+        let events = (p.parameters?.VTEC ?? []).compactMap { code -> (action: String, key: String)? in
+            let parts = code.trimmingCharacters(in: CharacterSet(charactersIn: "/")).split(separator: ".", omittingEmptySubsequences: false)
+            guard parts.count >= 6 else { return nil }
+            return (String(parts[1]), parts[2...5].joined(separator: "."))
+        }
+        if let current = events.first(where: { !["UPG", "CAN", "EXP"].contains($0.action) }) ?? events.first {
+            return current.key
+        }
+        let first = (p.references ?? [])
+            .compactMap { reference in reference.identifier.map { (id: $0, sent: date(reference.sent) ?? .distantFuture) } }
+            .min { $0.sent < $1.sent }
+        return first?.id ?? p.id ?? "\(event)|\(hourKey(start))"
     }
 
     /// Actual alerts that are not cancellations, Moderate and up, not expired.
@@ -288,7 +319,7 @@ enum WeatherOfficialAlerts {
                 title: p.headline ?? event, area: p.areaDesc ?? "",
                 start: start, end: date(p.ends) ?? expires, expires: expires,
                 text: p.description, province: nil,
-                dedupKey: "nws|\(event)|\(hourKey(start))"
+                dedupKey: "nws|\(eventKey(p, event: event, start: start))"
             )
             if alert.isOver(now) { continue }
             alerts.append(alert)

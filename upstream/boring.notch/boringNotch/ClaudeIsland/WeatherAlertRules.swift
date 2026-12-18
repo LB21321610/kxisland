@@ -300,13 +300,21 @@ enum WeatherAlertText {
         return (rounded < 0 ? "\u{2212}\(-rounded)" : "\(rounded)") + "°"
     }
 
-    /// "15:00", or "tomorrow 06:00" when it is not today at the place.
+    /// "15:00" today at the place, "tomorrow 06:00", "Mon 06:00" within a week,
+    /// otherwise "Dec 28 06:00".
     static func when(_ date: Date, now: Date, _ timeZone: TimeZone) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let clock = time(date, timeZone)
         if calendar.isDate(date, inSameDayAs: now) { return clock }
-        return String(localized: "tomorrow \(clock)")
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
+        if days == 1 { return String(localized: "tomorrow \(clock)") }
+        let formatter = DateFormatter()
+        // The app's language (AppLanguage sets AppleLanguages at launch).
+        formatter.locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+        formatter.timeZone = timeZone
+        formatter.setLocalizedDateFormatFromTemplate((2...6).contains(days) ? "EEE" : "MMMd")
+        return "\(formatter.string(from: date)) \(clock)"
     }
 
     static func banner(_ event: WeatherForecastEvent, now: Date, timeZone: TimeZone) -> String {

@@ -41,6 +41,9 @@ final class ClaudePopoutController: ObservableObject {
 
     /// What the popout is currently showing, nil when it is not active.
     @Published private(set) var presentation: Presentation?
+    /// Requests put away with "Later" while the Claude tab is on screen. They
+    /// come back when the tab is opened again or their session is clicked.
+    @Published private(set) var hiddenRequestKeys: Set<String> = []
 
     private let model = ClaudeIslandModel.shared
     private let coordinator = BoringViewCoordinator.shared
@@ -86,24 +89,38 @@ final class ClaudePopoutController: ObservableObject {
 
     /// The request card to show in the Claude view: the presented one, otherwise
     /// the oldest pending request (also snoozed ones, for manual viewing).
+    /// None while a finished card is presented.
     func displayedRequest(in state: SessionState) -> AgentSession? {
+        if case .completion = presentation { return nil }
         let pending = Self.pendingSessions(in: state)
         if case let .request(sessionID, key) = presentation,
            let session = pending.first(where: { $0.id == sessionID && Self.requestKey(for: $0) == key }) {
             return session
         }
-        return pending.first
+        return pending.first { !hiddenRequestKeys.contains(Self.requestKey(for: $0)) }
     }
 
     // MARK: - Actions from the cards
 
-    /// Hide the request card for now; the closed notch keeps the attention indicator.
-    func snoozeCurrentRequest() {
-        guard case let .request(_, key) = presentation else { return }
+    /// Hide the card of this session's request for now, whether it popped out or
+    /// was opened by hand; the closed notch keeps the attention indicator.
+    func snoozeRequest(of session: AgentSession) {
+        let key = Self.requestKey(for: session)
         snoozedRequestKeys.insert(key)
+        hiddenRequestKeys.insert(key)
         ClaudeIslandModel.logger.notice("popout snoozed \(key, privacy: .public)")
-        finish(closeNotch: true)
+        if case let .request(_, shownKey) = presentation, shownKey == key { finish(closeNotch: true) }
         evaluate(model.state)
+    }
+
+    /// Brings back a request put away with "Later"; false when there is none.
+    func showHiddenRequest(of session: AgentSession) -> Bool {
+        hiddenRequestKeys.remove(Self.requestKey(for: session)) != nil
+    }
+
+    /// The Claude view went away: the next visit shows every waiting request again.
+    func claudeViewDisappeared() {
+        if !hiddenRequestKeys.isEmpty { hiddenRequestKeys = [] }
     }
 
     func dismissCompletion() {
@@ -118,6 +135,7 @@ final class ClaudePopoutController: ObservableObject {
         let pending = Self.pendingSessions(in: state)
         let pendingKeys = Set(pending.map(Self.requestKey(for:)))
         snoozedRequestKeys.formIntersection(pendingKeys)
+        if !hiddenRequestKeys.isSubset(of: pendingKeys) { hiddenRequestKeys.formIntersection(pendingKeys) }
         let candidates = pending.filter { !snoozedRequestKeys.contains(Self.requestKey(for: $0)) }
 
         if case let .request(_, key) = presentation {
@@ -163,6 +181,12 @@ final class ClaudePopoutController: ObservableObject {
             ClaudeCompletionLineModel.shared.show(notice)
             return
         }
+        // A request card opened by hand is on screen: it stays, an answer may be half typed.
+        let notch = targetViewModel ?? ClaudeNotchRegistry.shared.selectedViewModel
+        if notch?.notchState == .open, coordinator.currentView == .claude, displayedRequest(in: model.state) != nil {
+            ClaudeIslandModel.logger.notice("popout completion skipped: request card open")
+            return
+        }
         ClaudeIslandModel.logger.notice("popout completion session=\(notice.sessionID, privacy: .public)")
         present(.completion(notice))
         scheduleCompletionDismiss()
@@ -179,7 +203,7 @@ final class ClaudePopoutController: ObservableObject {
 
         if presentation == nil {
             targetViewModel = viewModel
-            savedView = coordinator.currentView == .claude ? nil : coordinator.currentView
+            savedView = coordinator.currentView
             didAutoOpen = viewModel.notchState == .closed
             observeNotchState(of: viewModel)
         }

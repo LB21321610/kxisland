@@ -46,6 +46,9 @@ final class ClaudeChatController: ObservableObject {
     @Published private(set) var lookedUp = false
     @Published private(set) var isTrusted = ClaudeDesktopComposer.isTrusted
     @Published private(set) var statuses: [String: ClaudeChatStatus] = [:]
+    /// Sessions whose last send could not put back what was typed in Claude's
+    /// own message box; it was copied.
+    @Published private(set) var draftCopied: Set<String> = []
     @Published var drafts: [String: String] = [:]
 
     private var watcher: DispatchSourceFileSystemObject?
@@ -66,7 +69,10 @@ final class ClaudeChatController: ObservableObject {
         messages = []
         desktop = nil
         lookedUp = false
-        if statuses[session.id] != .sending { statuses[session.id] = .idle }
+        if statuses[session.id] != .sending {
+            statuses[session.id] = .idle
+            draftCopied.remove(session.id)
+        }
         let id = session.id
         if session.tool == .codex {
             lookedUp = true
@@ -201,21 +207,25 @@ final class ClaudeChatController: ObservableObject {
         guard ClaudeChatSettings.sendEnabled, !text.isEmpty, !isSending,
               let target = desktop, target.cliSessionID == sessionID else { return }
         statuses[sessionID] = .sending
+        draftCopied.remove(sessionID)
         Task {
             // Never the deep link: it always brings Claude to the front.
-            let result = await ClaudeDesktopComposer.shared.send(text, to: target, allowDeepLink: false)
-            switch result {
+            let outcome = await ClaudeDesktopComposer.shared.send(text, to: target, allowDeepLink: false)
+            let lostDraft = outcome.lostDraft
+            if lostDraft != nil { draftCopied.insert(sessionID) }
+            switch outcome.result {
             case .sent, .dryRun:
+                if let lostDraft { copy(lostDraft) }
                 drafts[sessionID] = ""
                 statuses[sessionID] = .sent
                 reloadSoon()
             case .uncertain:
-                copy(text)
+                copy([text, lostDraft].compactMap { $0 }.joined(separator: "\n\n"))
                 drafts[sessionID] = ""
                 statuses[sessionID] = .uncertain
                 reloadSoon()
             case let .failed(reason):
-                copy(text)
+                copy([text, lostDraft].compactMap { $0 }.joined(separator: "\n\n"))
                 statuses[sessionID] = .failed(reason)
                 if reason == .notTrusted { refreshTrust() }
             }
@@ -414,6 +424,10 @@ struct ClaudeSessionChatView: View {
                     .foregroundStyle(ClaudeIslandStyle.attention)
                     .lineLimit(2)
                 openButton(desktop)
+            }
+            if status != .sending, chat.draftCopied.contains(session.id) {
+                Text("Your draft in Claude was copied.")
+                    .foregroundStyle(ClaudeIslandStyle.attention)
             }
             Spacer(minLength: 0)
         }

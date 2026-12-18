@@ -28,6 +28,12 @@ enum ClaudeSendFailure: String, Error, Sendable {
     case sessionRunning, draftStuck, textDidNotLand, sendUnavailable, pressFailed
 }
 
+struct ClaudeSendOutcome: Sendable, Equatable {
+    let result: ClaudeSendResult
+    /// What the user had typed in Claude's message box, when it could not be put back.
+    let lostDraft: String?
+}
+
 enum ClaudeSendResult: Sendable, Equatable {
     case sent(ClaudeSendRoute)
     /// Send was pressed but the field did not empty: it may or may not have gone.
@@ -63,13 +69,13 @@ final class ClaudeDesktopComposer: @unchecked Sendable {
         NSWorkspace.shared.open(url)
     }
 
-    func send(_ text: String, to target: ClaudeDesktopSession, allowDeepLink: Bool, dryRun: Bool = false) async -> ClaudeSendResult {
+    func send(_ text: String, to target: ClaudeDesktopSession, allowDeepLink: Bool, dryRun: Bool = false) async -> ClaudeSendOutcome {
         await withCheckedContinuation { continuation in
             queue.async {
                 let run = Run(text: text, target: target, allowDeepLink: allowDeepLink)
                 run.dryRun = dryRun
                 let result = run.perform()
-                continuation.resume(returning: result)
+                continuation.resume(returning: ClaudeSendOutcome(result: result, lostDraft: run.lostDraft))
             }
         }
     }
@@ -83,6 +89,8 @@ final class ClaudeDesktopComposer: @unchecked Sendable {
         var expandedSidebar = false
         var unfoldedGroups: [String] = []
         var dryRun = false
+        /// The box's draft, taken out and not seen back in it.
+        private(set) var lostDraft: String?
 
         init(text: String, target: ClaudeDesktopSession, allowDeepLink: Bool) {
             self.text = text
@@ -217,16 +225,41 @@ final class ClaudeDesktopComposer: @unchecked Sendable {
             }
             let cleared = wait(3, { Self.trimmed(Self.value(field)).isEmpty ? true : nil }) != nil
             log("pressed Send; field emptied=\(cleared)")
-            if !Self.trimmed(draft).isEmpty, cleared, let again = wait(1, { Self.composer(in: page) }) {
-                AXUIElementSetAttributeValue(again, kAXValueAttribute as CFString, draft as CFString)
-            }
+            if !Self.trimmed(draft).isEmpty { returnDraft(draft, in: page, settled: cleared) }
             return cleared ? .sent(route) : .uncertain
         }
 
         private func putBack(_ draft: String, into field: AXUIElement) {
             AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, draft as CFString)
-            let back = wait(1, { Self.trimmed(Self.value(field)) == Self.trimmed(draft) ? true : nil }) != nil
+            let back = wait(1, { Self.comparable(Self.value(field)) == Self.comparable(draft) ? true : nil }) != nil
+            lostDraft = back || Self.trimmed(draft).isEmpty ? nil : draft
             log("draft put back=\(back)")
+        }
+
+        /// The draft back after Send was pressed. Only over an empty box or our
+        /// own text (the chat copies that when it is unclear whether it went),
+        /// never over something typed meanwhile, and only in the target session.
+        private func returnDraft(_ draft: String, in page: AXUIElement, settled: Bool) {
+            // Not settled: the box may still be emptied by the late send, taking
+            // the draft with it, so keep watching for a moment.
+            let end = Date().addingTimeInterval(settled ? 0 : 3)
+            repeat {
+                guard let field = wait(1, { Self.composer(in: page) }), Self.showing(page) == target.localID else {
+                    lostDraft = draft
+                    break
+                }
+                let now = Self.comparable(Self.value(field))
+                if now == Self.comparable(draft) {
+                    lostDraft = nil
+                } else if now.isEmpty || now == Self.comparable(text) {
+                    putBack(draft, into: field)
+                } else {
+                    lostDraft = draft
+                    break
+                }
+                if Date() < end { pause(0.2) }
+            } while Date() < end
+            log("draft returned=\(lostDraft == nil)")
         }
 
         // MARK: Switching

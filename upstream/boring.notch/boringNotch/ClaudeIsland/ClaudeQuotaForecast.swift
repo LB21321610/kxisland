@@ -47,14 +47,12 @@ enum ClaudeQuotaForecast: Equatable {
     /// Adds a sample, dropping samples of an earlier window and old ones.
     static func record(_ sample: ClaudeQuotaSample, into samples: inout [ClaudeQuotaSample]) {
         if let last = samples.last {
+            // Sources alternate: one whose numbers are older than the newest
+            // sample says nothing new (nor that a new window began).
+            if sample.time < last.time { return }
             if isNewWindow(last, sample) { samples.removeAll() }
             // Same reading again (the source was not rewritten): nothing new.
             else if last.time == sample.time && last.used == sample.used { return }
-            // A source with an older time than the newest sample (sources
-            // alternate): keep the order by time.
-            else if sample.time < last.time {
-                samples.removeAll { $0.time >= sample.time }
-            }
         }
         samples.append(sample)
         let oldest = sample.time.addingTimeInterval(-windowLength)
