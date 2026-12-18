@@ -8,7 +8,9 @@
 //  (WeatherOfficialAlerts) with the same coordinates. Each new event slides a
 //  short line out under the camera, the row the device and usage lines use;
 //  the three wait for each other. Marks in UserDefaults keep anything from
-//  showing twice (also across relaunches).
+//  showing twice (also across relaunches); a line's mark is written when it
+//  shows, so one still waiting (quiet hours, notch open) when kxisland quits
+//  or the alerts are turned off is queued again later.
 //
 //  Everything is off until the master switch in Settings > Weather is turned
 //  on: no evaluation, no official requests. Logs never contain coordinates.
@@ -175,6 +177,11 @@ final class WeatherAlertModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _, _, _, _ in self?.pump() }
             .store(in: &cancellables)
+        // The banner row is not drawn during the first-launch animation.
+        coordinator.$helloAnimationRunning
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.pump() }
+            .store(in: &cancellables)
         NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.settingsDidChange() }
@@ -281,12 +288,18 @@ final class WeatherAlertModel: ObservableObject {
         if fetchOfficial, WeatherAlertSettings.isOfficialEnabled { fetchOfficialAlerts(now: now) }
     }
 
-    /// Queues what has no mark yet (official first), and marks it.
+    /// Queues what was not shown yet and is not already waiting (official
+    /// first). The mark is written when the line shows (`recordShown`).
     private func enqueueNew(now: Date) {
         let defaults = UserDefaults.standard
         let stored = defaults.dictionary(forKey: WeatherAlertSettings.marksKey) as? [String: Double] ?? [:]
         var marks = WeatherAlertMarks(stored)
         marks.prune(now)
+        if marks.entries != stored { defaults.set(marks.entries, forKey: WeatherAlertSettings.marksKey) }
+        // Lines waiting or on screen count as marked here.
+        for item in queue + [current].compactMap({ $0 }) where !item.isDemo {
+            Self.mark(item, in: &marks, at: item.createdAt)
+        }
         let zone = WeatherModel.shared.forecast?.timeZone ?? .current
         var added: [WeatherAlertItem] = []
         for alert in officialAlerts where marks.isNew(alert) {
@@ -297,13 +310,28 @@ final class WeatherAlertModel: ObservableObject {
             marks.mark(event, at: now)
             added.append(WeatherAlertItem(content: .forecast(event), timeZone: zone, createdAt: now))
         }
-        if marks.entries != stored { defaults.set(marks.entries, forKey: WeatherAlertSettings.marksKey) }
         guard !added.isEmpty else { return }
         for item in added {
             ClaudeIslandModel.logger.notice("weather alerts: queued \(item.text(now: now), privacy: .public)")
         }
         queue.append(contentsOf: added)
         pump()
+    }
+
+    private static func mark(_ item: WeatherAlertItem, in marks: inout WeatherAlertMarks, at time: Date) {
+        switch item.content {
+        case let .forecast(event): marks.mark(event, at: time)
+        case let .official(alert): marks.mark(alert, at: time)
+        }
+    }
+
+    /// The line is on screen now: it does not come again.
+    private func recordShown(_ item: WeatherAlertItem, now: Date) {
+        guard !item.isDemo else { return }
+        let defaults = UserDefaults.standard
+        var marks = WeatherAlertMarks(defaults.dictionary(forKey: WeatherAlertSettings.marksKey) as? [String: Double] ?? [:])
+        Self.mark(item, in: &marks, at: now)
+        defaults.set(marks.entries, forKey: WeatherAlertSettings.marksKey)
     }
 
     // MARK: - Official alerts
@@ -326,27 +354,41 @@ final class WeatherAlertModel: ObservableObject {
         }
         officialFetching = true
         let started = Date()
+        // Each source counts on its own: one failing (or, for a place with no
+        // country code, NWS answering that the place is outside the US) no
+        // longer throws away what the other found.
+        let guessing = sources.count > 1
         Task { @MainActor [weak self] in
             var found: [WeatherOfficialAlert] = []
-            var failure: String?
+            var failures: [String] = []
+            var answered = 0
             for source in sources {
                 switch await Self.request(source, place: place, debugFile: self?.debugFile) {
-                case let .success(alerts): found += alerts
-                case let .failure(error): failure = "\(source.rawValue): \(error.reason)"
+                case let .success(alerts):
+                    found += alerts
+                    answered += 1
+                case let .failure(error) where guessing && source == .us && error.status == 400:
+                    // "Point outside the US": nothing to show from NWS.
+                    ClaudeIslandModel.logger.info("weather alerts: official us says the place is outside the US")
+                    answered += 1
+                case let .failure(error):
+                    failures.append("\(source.rawValue): \(error.reason)")
                 }
             }
             guard let self else { return }
             self.officialFetching = false
             let milliseconds = Int(Date().timeIntervalSince(started) * 1000)
             guard self.isEnabled, self.currentPlace?.id == id else { return }
-            if let failure {
+            if !failures.isEmpty {
                 self.officialBackoff = min(max(self.officialBackoff * 2, 60), 30 * 60)
                 self.officialBackoffUntil = Date().addingTimeInterval(self.officialBackoff)
-                ClaudeIslandModel.logger.info("weather alerts: official failed \(failure, privacy: .public) in \(milliseconds, privacy: .public) ms, retry after \(Int(self.officialBackoff), privacy: .public)s")
-                return
+                ClaudeIslandModel.logger.info("weather alerts: official failed \(failures.joined(separator: ", "), privacy: .public) in \(milliseconds, privacy: .public) ms, retry after \(Int(self.officialBackoff), privacy: .public)s")
+                // Nothing answered: keep what was there.
+                guard answered > 0 else { return }
+            } else {
+                self.officialBackoff = 0
+                self.officialBackoffUntil = nil
             }
-            self.officialBackoff = 0
-            self.officialBackoffUntil = nil
             self.officialFetchedAt = Date()
             self.officialPlaceID = id
             self.officialAlerts = WeatherOfficialAlerts.deduplicated(found)
@@ -384,7 +426,7 @@ final class WeatherAlertModel: ObservableObject {
             do {
                 let (body, response) = try await session.data(for: request)
                 let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-                guard code == 200 else { return .failure(.init("HTTP \(code)")) }
+                guard code == 200 else { return .failure(.init("HTTP \(code)", status: code)) }
                 data = body
             } catch {
                 return .failure(.init(error.localizedDescription))
@@ -408,7 +450,12 @@ final class WeatherAlertModel: ObservableObject {
 
     struct RequestFailure: Error {
         let reason: String
-        init(_ reason: String) { self.reason = reason }
+        /// The HTTP status when the service answered with one other than 200.
+        var status: Int?
+        init(_ reason: String, status: Int? = nil) {
+            self.reason = reason
+            self.status = status
+        }
     }
 
     /// The official page for an alert (the tab's "View original").
@@ -424,6 +471,7 @@ final class WeatherAlertModel: ObservableObject {
     private var blockReason: String? {
         let coordinator = BoringViewCoordinator.shared
         if coordinator.sneakPeek.show || (coordinator.expandingView.show && coordinator.expandingView.type == .battery) { return "hud" }
+        if coordinator.helloAnimationRunning { return "hello" }
         // A waiting device line goes first: it is dropped after 10 s, a weather line never is.
         if DeviceBatteryModel.shared.banner != nil || DeviceBatteryModel.shared.hasWaitingBanner { return "device" }
         if ClaudeQuotaAlertModel.shared.current != nil { return "quota" }
@@ -451,6 +499,7 @@ final class WeatherAlertModel: ObservableObject {
         }
         let next = queue.removeFirst()
         current = next
+        recordShown(next, now: now)
         ClaudeIslandModel.logger.notice("weather alerts: show \(next.text(now: now), privacy: .public)\(next.isDemo ? " (demo)" : "", privacy: .public)")
         if next.wantsSound { playSound() }
         hideTask?.cancel()

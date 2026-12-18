@@ -38,6 +38,13 @@ struct PhoneCompanionSettingsView: View {
 
             if model.isEnabled {
                 Section {
+                    if model.keysUnavailable {
+                        HStack(alignment: .top) {
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            Text("kxisland cannot read its phone keys in the Keychain, so these phones cannot connect for now. They are kept; nothing was removed.")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     if model.devices.isEmpty {
                         Text("No phones yet")
                             .foregroundStyle(.secondary)

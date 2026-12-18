@@ -43,6 +43,8 @@ public final class BridgeServer: @unchecked Sendable {
 
         let clientID: UUID
         let kind: Kind
+        /// kxisland: the id of the PermissionRequest / QuestionPrompt shown for it.
+        var requestID: UUID?
     }
 
     private struct PendingOpenCodeInteraction {
@@ -199,6 +201,39 @@ public final class BridgeServer: @unchecked Sendable {
             )
             send(.response(.acknowledged), to: pending.clientID)
         }
+    }
+
+    /// kxisland: answers a permission request in process (the notch card),
+    /// so a down observer socket cannot lose the answer. `requestID` is the id
+    /// of the PermissionRequest the card showed: when a Claude request of the
+    /// same session has replaced it since, nothing is answered.
+    public func resolvePermission(sessionID: String, requestID: UUID?, resolution: PermissionResolution) {
+        queue.async { [self] in
+            if let pending = pendingClaudeInteractions[sessionID], let requestID, let shown = pending.requestID, shown != requestID {
+                return
+            }
+            // A client id that is not connected: the acknowledgement goes nowhere.
+            handle(.resolvePermission(sessionID: sessionID, resolution: resolution), from: UUID())
+        }
+    }
+
+    /// kxisland: same for a question (`requestID` = the QuestionPrompt's id).
+    public func answerQuestion(sessionID: String, requestID: UUID?, response: QuestionPromptResponse) {
+        queue.async { [self] in
+            if let pending = pendingClaudeInteractions[sessionID], let requestID, let shown = pending.requestID, shown != requestID {
+                return
+            }
+            handle(.answerQuestion(sessionID: sessionID, response: response), from: UUID())
+        }
+    }
+
+    /// kxisland: a second Claude request of a session arrived while the first
+    /// still waits. The first hook is answered with no decision (Claude Code
+    /// then asks in its own terminal) instead of being dropped, where it would
+    /// hang until its 24-hour timeout.
+    private func releaseSupersededClaudeInteraction(sessionID: String) {
+        guard let old = pendingClaudeInteractions.removeValue(forKey: sessionID) else { return }
+        send(.response(.acknowledged), to: old.clientID)
     }
 
     /// Pushes the authoritative session state from AppModel so BridgeServer
@@ -766,6 +801,7 @@ public final class BridgeServer: @unchecked Sendable {
             synchronizeClaudeJumpTarget(for: payload)
             synchronizeClaudeMetadata(for: payload)
 
+            releaseSupersededClaudeInteraction(sessionID: payload.sessionID)
             if let prompt = payload.questionPrompt {
                 emit(
                     .questionAsked(
@@ -779,16 +815,19 @@ public final class BridgeServer: @unchecked Sendable {
 
                 pendingClaudeInteractions[payload.sessionID] = PendingClaudeInteraction(
                     clientID: clientID,
-                    kind: .question(payload, prompt)
+                    kind: .question(payload, prompt),
+                    requestID: prompt.id
                 )
             } else {
                 let suggestions = payload.permissionSuggestions ?? []
+                let requestID = UUID()
 
                 emit(
                     .permissionRequested(
                         PermissionRequested(
                             sessionID: payload.sessionID,
                             request: PermissionRequest(
+                                id: requestID,
                                 title: payload.permissionRequestTitle,
                                 summary: payload.permissionRequestSummary,
                                 affectedPath: payload.permissionAffectedPath,
@@ -805,7 +844,8 @@ public final class BridgeServer: @unchecked Sendable {
 
                 pendingClaudeInteractions[payload.sessionID] = PendingClaudeInteraction(
                     clientID: clientID,
-                    kind: .permission(payload)
+                    kind: .permission(payload),
+                    requestID: requestID
                 )
             }
 

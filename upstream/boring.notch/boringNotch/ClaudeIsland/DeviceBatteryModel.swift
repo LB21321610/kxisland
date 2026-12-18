@@ -109,9 +109,9 @@ final class DeviceBatteryModel: ObservableObject {
         devices = Self.loadMatched()
         let coordinator = BoringViewCoordinator.shared
         coordinator.$sneakPeek
-            .combineLatest(coordinator.$expandingView)
+            .combineLatest(coordinator.$expandingView, coordinator.$helloAnimationRunning)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _, _ in self?.pumpBanner() }
+            .sink { [weak self] _, _, _ in self?.pumpBanner() }
             .store(in: &cancellables)
         updateActivation(reason: "launch")
         if devices.contains(where: { $0.source == .ble }) { PhoneBatteryReader.shared.updateSchedule() }
@@ -406,10 +406,14 @@ final class DeviceBatteryModel: ObservableObject {
     var hasWaitingBanner: Bool { !queue.isEmpty }
 
     /// Something else is using the row under the camera (HUD, song title) or
-    /// the whole first row (the Mac's charging notice).
+    /// the whole first row (the Mac's charging notice), or the line would not
+    /// be drawn (notch open or hidden, first-launch animation: ContentView's
+    /// conditions). A low line shown then would be marked with nobody seeing it.
     private var bannerBlocked: Bool {
         let coordinator = BoringViewCoordinator.shared
+        if let vm = ClaudeNotchRegistry.shared.selectedViewModel, vm.hideOnClosed || vm.notchState == .open { return true }
         return coordinator.sneakPeek.show || (coordinator.expandingView.show && coordinator.expandingView.type == .battery)
+            || coordinator.helloAnimationRunning
             || ClaudeQuotaAlertModel.shared.current != nil // usage alert line (or flash) showing
             || WeatherAlertModel.shared.current != nil // weather alert line showing
     }

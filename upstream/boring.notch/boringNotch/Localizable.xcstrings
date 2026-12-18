@@ -3467,6 +3467,22 @@
         }
       }
     },
+    "Allow and Remember" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow and Remember"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许并记住"
+          }
+        }
+      }
+    },
     "Allow only if the phone shows the same code." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3593,6 +3609,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "总是允许访问 %@"
+          }
+        }
+      }
+    },
+    "Always ask before %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Always ask before %@ (%@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后执行 %@ 前总是询问（%@）"
           }
         }
       }
@@ -7457,6 +7489,22 @@
         }
       }
     },
+    "Claude Code will remember all of these:" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code will remember all of these:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 会记住以下全部设置："
+          }
+        }
+      }
+    },
     "Claude Code · %@" : {
       "localizations" : {
         "en" : {
@@ -10378,6 +10426,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拒绝"
+          }
+        }
+      }
+    },
+    "Deny %@ without asking (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deny %@ without asking (%@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后直接拒绝 %@，不再询问（%@）"
           }
         }
       }
@@ -24633,6 +24697,22 @@
         }
       }
     },
+    "Remove access to %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove access to %@ (%@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消对 %@ 的访问权限（%@）"
+          }
+        }
+      }
+    },
     "Remove all phones?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24746,6 +24826,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拖出后从暂存器移除"
+          }
+        }
+      }
+    },
+    "Remove the rules %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the rules %@ (%@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除规则 %@（%@）"
           }
         }
       }
@@ -24897,6 +24993,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "替换系统 HUD"
+          }
+        }
+      }
+    },
+    "Replace the allow rules with %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace the allow rules with %@ (%@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把允许规则替换为 %@（%@）"
+          }
+        }
+      }
+    },
+    "Replace the ask rules with %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace the ask rules with %@ (%@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把询问规则替换为 %@（%@）"
+          }
+        }
+      }
+    },
+    "Replace the deny rules with %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace the deny rules with %@ (%@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把拒绝规则替换为 %@（%@）"
           }
         }
       }
@@ -29582,6 +29726,22 @@
         }
       }
     },
+    "The phone disconnected before it was allowed. Add the phone again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The phone disconnected before it was allowed. Add the phone again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机在你允许之前断开了。请重新添加手机。"
+          }
+        }
+      }
+    },
     "The phone is being checked. Look for the window asking to allow it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -33493,6 +33653,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刚刚"
+          }
+        }
+      }
+    },
+    "kxisland cannot read its phone keys in the Keychain, so these phones cannot connect for now. They are kept; nothing was removed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kxisland cannot read its phone keys in the Keychain, so these phones cannot connect for now. They are kept; nothing was removed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kxisland 读不到钥匙串里的手机密钥，这些手机暂时连不上。它们都还在，没有删除。"
+          }
+        }
+      }
+    },
+    "kxisland cannot read its phone keys in the Keychain. Allow it when macOS asks, then add the phone again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kxisland cannot read its phone keys in the Keychain. Allow it when macOS asks, then add the phone again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kxisland 读不到钥匙串里的手机密钥。macOS 询问时请允许，然后重新添加手机。"
           }
         }
       }

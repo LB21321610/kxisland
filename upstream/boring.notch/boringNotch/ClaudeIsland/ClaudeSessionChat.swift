@@ -70,24 +70,38 @@ final class ClaudeChatController: ObservableObject {
         let id = session.id
         if session.tool == .codex {
             lookedUp = true
-            let knownPath = session.codexMetadata?.transcriptPath
-            Task.detached(priority: .userInitiated) {
-                let url = ClaudeTranscriptTail.codexTranscriptURL(sessionID: id, knownPath: knownPath)
-                await MainActor.run { self.watch(url, for: id) }
-            }
+            resolveTranscript(for: id, tool: .codex, knownPath: Self.transcriptPath(session))
             return
         }
         refreshTrust()
-        let knownPath = session.claudeMetadata?.transcriptPath
         Task {
             let found = await ClaudeDesktopSessionIndex.shared.lookup(cliSessionID: id)
             guard selectedID == id else { return }
             desktop = found
             lookedUp = true
         }
+        resolveTranscript(for: id, tool: session.tool, knownPath: Self.transcriptPath(session))
+    }
+
+    static func transcriptPath(_ session: AgentSession) -> String? {
+        session.tool == .codex ? session.codexMetadata?.transcriptPath : session.claudeMetadata?.transcriptPath
+    }
+
+    /// Finds the transcript off the main thread and watches it. A new session
+    /// (just started, or after /clear) may not have written it yet: then
+    /// `reloadSoon` looks again on the next hook event.
+    private func resolveTranscript(for id: String, tool: AgentTool, knownPath: String?) {
+        guard resolvingID != id else { return }
+        resolvingID = id
         Task.detached(priority: .userInitiated) {
-            let url = ClaudeTranscriptTail.transcriptURL(sessionID: id, knownPath: knownPath)
-            await MainActor.run { self.watch(url, for: id) }
+            let url = tool == .codex
+                ? ClaudeTranscriptTail.codexTranscriptURL(sessionID: id, knownPath: knownPath)
+                : ClaudeTranscriptTail.transcriptURL(sessionID: id, knownPath: knownPath)
+            await MainActor.run {
+                if self.resolvingID == id { self.resolvingID = nil }
+                guard self.selectedID == id, self.watchedURL == nil else { return }
+                self.watch(url, for: id)
+            }
         }
     }
 
@@ -98,9 +112,15 @@ final class ClaudeChatController: ObservableObject {
         trustTimer = nil
     }
 
-    /// Re-read the transcript soon (hooks said something happened).
-    func reloadSoon() {
-        guard let id = selectedID, let url = watchedURL else { return }
+    /// Re-read the transcript soon (hooks said something happened). With no
+    /// transcript found yet, look for it again (`knownPath`: the hooks' path,
+    /// which can arrive after the session was selected).
+    func reloadSoon(knownPath: String? = nil) {
+        guard let id = selectedID else { return }
+        guard let url = watchedURL else {
+            resolveTranscript(for: id, tool: selectedTool, knownPath: knownPath)
+            return
+        }
         reloadWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.load(url, for: id) }
         reloadWork = work
@@ -108,6 +128,8 @@ final class ClaudeChatController: ObservableObject {
     }
 
     private var watchedURL: URL?
+    /// The session whose transcript is being looked for (one lookup at a time).
+    private var resolvingID: String?
 
     private func watch(_ url: URL?, for id: String) {
         guard selectedID == id else { return }
@@ -223,7 +245,7 @@ struct ClaudeSessionChatView: View {
         }
         .onAppear { setTall(true) }
         .onDisappear { setTall(false) }
-        .onChange(of: session.updatedAt) { _, _ in chat.reloadSoon() }
+        .onChange(of: session.updatedAt) { _, _ in chat.reloadSoon(knownPath: ClaudeChatController.transcriptPath(session)) }
         // vm.open() resets the size even while already open (e.g. a card pops up).
         .onChange(of: vm.notchSize) { _, _ in setTall(true) }
     }

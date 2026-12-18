@@ -19,14 +19,18 @@
 //    stores the window's reset time (UserDefaults, so a relaunch does not
 //    repeat it). A new reset time, or usage dropping 5 points below the
 //    threshold, lets it fire again.
-//  - An alert that cannot show yet (notch open, full-screen app, HUD) waits
-//    until it can, so the mark never covers an alert nobody saw. It is
-//    dropped only when its window resets or usage falls back below the
+//  - An alert that cannot show yet (notch open, full-screen app, HUD, the
+//    first-launch animation) waits until it can. Its marks are written only
+//    when it shows, so a relaunch while it waits (quit, update) asks again;
+//    until then the queued alert itself stops it from being queued twice.
+//    The used-up mark is the exception: its sound plays at once. An alert
+//    is dropped only when its window resets or usage falls back below the
 //    threshold.
 //  - Plan suggestion (off by default): when the regular plan suggestion turns
 //    into an upgrade or a downgrade not shown before, at most once in 7 days
 //    (ClaudePlanNotice), the same row says so, e.g. "Ran out 2 days early last
-//    week: consider Max". It waits while the notch is open.
+//    week: consider Max". It waits while the notch is open, and counts as
+//    shown (ClaudeQuotaAlertSettings.lastPlanNotice) only once it shows.
 //  - Readings whose reset time has passed or that are older than the stale
 //    limit (30 min) never fire. An HTTP 429 from the usage endpoint is not
 //    "used up": only a reading at 100% is.
@@ -131,6 +135,10 @@ struct ClaudeQuotaAlert: Identifiable, Equatable {
     let createdAt: Date
     /// The plan suggestion line's content (level `.plan` only).
     var planMessage: ClaudePlanNotice.Message?
+    /// Its ClaudePlanNotice key, stored as shown when the line shows.
+    var planKey: String?
+    /// Alert marks (ClaudeQuotaAlertSettings.marksKey) written when it shows.
+    var marks: [String: Double] = [:]
 
     init(level: Level, reading: ClaudeQuotaReading, createdAt: Date = Date()) {
         self.level = level
@@ -154,7 +162,7 @@ struct ClaudeQuotaAlert: Identifiable, Equatable {
     }
 
     /// The plan suggestion line.
-    init(plan message: ClaudePlanNotice.Message, createdAt: Date = Date()) {
+    init(plan message: ClaudePlanNotice.Message, key: String? = nil, createdAt: Date = Date()) {
         level = .plan
         provider = .claude
         kind = .sevenDay
@@ -163,6 +171,7 @@ struct ClaudeQuotaAlert: Identifiable, Equatable {
         resetsAt = nil
         self.createdAt = createdAt
         planMessage = message
+        planKey = key
     }
 
     var providerName: String { provider == .codex ? "Codex" : "Claude" }
@@ -214,6 +223,11 @@ final class ClaudeQuotaAlertModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _, _, _, _ in self?.pump() }
             .store(in: &cancellables)
+        // The banner row is not drawn during the first-launch animation.
+        coordinator.$helloAnimationRunning
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.pump() }
+            .store(in: &cancellables)
         NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
@@ -239,6 +253,10 @@ final class ClaudeQuotaAlertModel: ObservableObject {
         let stored = defaults.dictionary(forKey: ClaudeQuotaAlertSettings.marksKey) as? [String: Double] ?? [:]
         var marks = stored
         var fired: [ClaudeQuotaAlert] = []
+        // A level is new unless it was shown (stored mark) or waits in the queue.
+        func mark(_ key: String) -> Double? {
+            marks[key] ?? queue.lazy.compactMap { $0.marks[key] }.first
+        }
         var playsSound = false
 
         trackResets(readings, now: now)
@@ -265,26 +283,32 @@ final class ClaudeQuotaAlertModel: ObservableObject {
             }
             let stamp = reading.resetsAt.map(\.timeIntervalSince1970) ?? -1
 
-            // Every level crossed is marked; the line shows the highest one.
+            // Every level crossed is marked (when the line shows); the line
+            // shows the highest one.
             var level: ClaudeQuotaAlert.Level?
+            var newMarks: [String: Double] = [:]
             if soundEnabled, used >= ClaudeQuotaAlertSettings.exhaustedThreshold,
-               Self.isNew(mark: marks[exhaustedKey], resetsAt: reading.resetsAt) {
+               Self.isNew(mark: mark(exhaustedKey), resetsAt: reading.resetsAt) {
+                // Stored now: the sound plays now, whether or not the line can show.
                 marks[exhaustedKey] = stamp
+                newMarks[exhaustedKey] = stamp
                 playsSound = true
                 level = .exhausted
             }
             if criticalEnabled, used >= ClaudeQuotaAlertSettings.criticalThreshold,
-               Self.isNew(mark: marks[criticalKey], resetsAt: reading.resetsAt) {
-                marks[criticalKey] = stamp
+               Self.isNew(mark: mark(criticalKey), resetsAt: reading.resetsAt) {
+                newMarks[criticalKey] = stamp
                 if level == nil { level = .critical }
             }
             if lowEnabled, used >= ClaudeQuotaAlertSettings.lowThreshold,
-               Self.isNew(mark: marks[lowKey], resetsAt: reading.resetsAt) {
-                marks[lowKey] = stamp
+               Self.isNew(mark: mark(lowKey), resetsAt: reading.resetsAt) {
+                newMarks[lowKey] = stamp
                 if level == nil { level = .low }
             }
             if let level {
-                fired.append(ClaudeQuotaAlert(level: level, reading: reading, createdAt: now))
+                var alert = ClaudeQuotaAlert(level: level, reading: reading, createdAt: now)
+                alert.marks = newMarks
+                fired.append(alert)
                 Self.logger.notice("quota alert: \(level.rawValue, privacy: .public) \(reading.providerName, privacy: .public) \(reading.label, privacy: .public) used=\(Int(used.rounded()), privacy: .public)")
             }
         }
@@ -292,12 +316,29 @@ final class ClaudeQuotaAlertModel: ObservableObject {
         if marks != stored { defaults.set(marks, forKey: ClaudeQuotaAlertSettings.marksKey) }
         if playsSound { playSound() }
         guard !fired.isEmpty else { return }
-        // Highest level first; one warning line per window.
-        for alert in fired.sorted(by: { Self.rank($0.level) > Self.rank($1.level) }) {
+        // Highest level first; one warning line per window. A line it replaces
+        // hands over its marks: showing this one covers both.
+        for var alert in fired.sorted(by: { Self.rank($0.level) > Self.rank($1.level) }) {
+            for old in queue where old.provider == alert.provider && old.kind == alert.kind && old.isWarning {
+                alert.marks.merge(old.marks) { new, _ in new }
+            }
             queue.removeAll { $0.provider == alert.provider && $0.kind == alert.kind && $0.isWarning }
             queue.append(alert)
         }
         pump()
+    }
+
+    /// The alert is on screen now: what it covers counts as shown.
+    private func recordShown(_ alert: ClaudeQuotaAlert, now: Date) {
+        if !alert.marks.isEmpty {
+            let defaults = UserDefaults.standard
+            var marks = defaults.dictionary(forKey: ClaudeQuotaAlertSettings.marksKey) as? [String: Double] ?? [:]
+            marks.merge(alert.marks) { _, new in new }
+            defaults.set(marks, forKey: ClaudeQuotaAlertSettings.marksKey)
+        }
+        if let key = alert.planKey {
+            ClaudeQuotaAlertSettings.lastPlanNotice = .init(key: key, shownAt: now)
+        }
     }
 
     private static func rank(_ level: ClaudeQuotaAlert.Level) -> Int {
@@ -409,9 +450,14 @@ final class ClaudeQuotaAlertModel: ObservableObject {
     // MARK: - Plan suggestion
 
     /// Queues the plan suggestion line (ClaudePlanNotice decided it is due).
-    func showPlanNotice(_ message: ClaudePlanNotice.Message, now: Date = Date()) {
+    /// `key` is stored as shown when the line shows (nil: debug, not stored).
+    /// The same suggestion asked again while it waits keeps its place.
+    func showPlanNotice(_ message: ClaudePlanNotice.Message, key: String? = nil, now: Date = Date()) {
+        if let key, let waiting = queue.first(where: { $0.level == .plan }), waiting.planKey == key, waiting.planMessage == message {
+            return
+        }
         queue.removeAll { $0.level == .plan }
-        queue.append(ClaudeQuotaAlert(plan: message, createdAt: now))
+        queue.append(ClaudeQuotaAlert(plan: message, key: key, createdAt: now))
         Self.logger.notice("quota alert: plan \(String(describing: message), privacy: .public)")
         pump()
     }
@@ -420,12 +466,14 @@ final class ClaudeQuotaAlertModel: ObservableObject {
 
     /// Something else is using the row under the camera (HUD, song title,
     /// device line) or the whole first row (the Mac's charging notice), or
-    /// the notch is open / hidden.
+    /// the notch is open / hidden, or the first-launch animation runs (the
+    /// conditions ContentView draws the line under).
     private var isBlocked: Bool {
         let coordinator = BoringViewCoordinator.shared
         if coordinator.sneakPeek.show || (coordinator.expandingView.show && coordinator.expandingView.type == .battery) {
             return true
         }
+        if coordinator.helloAnimationRunning { return true }
         if DeviceBatteryModel.shared.banner != nil { return true }
         if WeatherAlertModel.shared.current != nil { return true } // weather alert line showing
         if let vm = ClaudeNotchRegistry.shared.selectedViewModel, vm.hideOnClosed || vm.notchState == .open {
@@ -461,6 +509,7 @@ final class ClaudeQuotaAlertModel: ObservableObject {
         }
         let next = queue.removeFirst()
         current = next
+        recordShown(next, now: now)
         Self.logger.notice("quota alert: show \(next.level.rawValue, privacy: .public) \(next.providerName, privacy: .public) \(next.label, privacy: .public)")
         hideTask?.cancel()
         hideTask = Task { [weak self] in

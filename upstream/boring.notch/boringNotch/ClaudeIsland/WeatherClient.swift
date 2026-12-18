@@ -278,7 +278,11 @@ enum WeatherClient {
     }
 
     /// Open-Meteo times are local to the place, without an offset
-    /// ("2026-12-05T22:30", days "2026-12-05"): read them in its time zone.
+    /// ("2026-12-05T22:30", days "2026-12-05"). With timezone=auto every time
+    /// in the answer uses the one offset in effect when it was asked
+    /// (utc_offset_seconds), also past a daylight-saving change inside the
+    /// forecast, so times are read with that fixed offset. Days are calendar
+    /// days of the place's named zone, which is also what the views show.
     static func parseForecast(_ data: Data) throws -> WeatherForecast {
         let raw: RawForecast
         do {
@@ -288,7 +292,8 @@ enum WeatherClient {
         }
         let offset = raw.utc_offset_seconds ?? 0
         let zone = raw.timezone.flatMap(TimeZone.init(identifier:)) ?? TimeZone(secondsFromGMT: offset) ?? .current
-        let timeFormatter = Self.formatter("yyyy-MM-dd'T'HH:mm", zone)
+        let fixedZone = raw.utc_offset_seconds.flatMap(TimeZone.init(secondsFromGMT:)) ?? zone
+        let timeFormatter = Self.formatter("yyyy-MM-dd'T'HH:mm", fixedZone)
         let dayFormatter = Self.formatter("yyyy-MM-dd", zone)
 
         guard let current = raw.current, let currentTime = timeFormatter.date(from: current.time),

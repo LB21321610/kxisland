@@ -10,8 +10,11 @@
 //  Checks, in order: the peer address must be private / link-local / on one
 //  of the Mac's own networks; the Host header must name this Mac (else 421,
 //  against DNS rebinding); the WebSocket's Origin must be our own page; a
-//  peer address with 5 handshake failures in a row is locked for 5 minutes;
-//  10 failures in all while a pairing code is open cancel the code.
+//  peer address with 5 handshake failures in a row is locked for 5 minutes
+//  (its new connections are refused at once); 10 failures in all while a
+//  pairing code is open cancel the code. At most `maxConnections` sockets
+//  are open at a time, `maxConnectionsPerPeer` from one address, so a
+//  device on the Wi-Fi cannot use up the app's file descriptors.
 //
 //  All state lives on `queue`; the model talks to it through the methods
 //  below and hears back through `events` (called on the main queue).
@@ -28,7 +31,6 @@ final class PhoneCompanionServer: @unchecked Sendable {
         let deviceID: String
         let name: String
         let code: String
-        let deviceKey: Data
         let peer: String
     }
 
@@ -37,6 +39,12 @@ final class PhoneCompanionServer: @unchecked Sendable {
         var listening: (_ port: UInt16?, _ error: String?) -> Void = { _, _ in }
         /// A phone proved the pairing code; ask the user. Call `decide` once.
         var pairingRequest: (_ request: PairingRequest, _ decide: @escaping (Bool) -> Void) -> Void = { _, _ in }
+        /// The phone was allowed and its 'paired' message (with its new key)
+        /// went out: store the device now, not before.
+        var paired: (_ request: PairingRequest, _ deviceKey: Data) -> Void = { _, _ in }
+        /// The phone waiting to be allowed went away (or the allowed phone was
+        /// gone before 'paired' could go out): nothing was stored.
+        var pairingAbandoned: () -> Void = {}
         /// The pairing code was used (true) or cancelled after too many failures (false).
         var pairingEnded: (_ used: Bool) -> Void = { _ in }
         var deviceConnected: (_ deviceID: String) -> Void = { _ in }
@@ -59,6 +67,10 @@ final class PhoneCompanionServer: @unchecked Sendable {
     static let pingInterval: TimeInterval = 30
     /// No frame at all (pongs included) for this long: the phone is gone.
     static let idleTimeout: TimeInterval = 75
+    /// Open sockets in all, and from one address (a page load opens up to 6
+    /// at once in Safari, plus the WebSocket).
+    static let maxConnections = 32
+    static let maxConnectionsPerPeer = 8
 
     let queue = DispatchQueue(label: "kxisland.phone-companion", qos: .userInitiated)
     private var events: Events
@@ -69,6 +81,9 @@ final class PhoneCompanionServer: @unchecked Sendable {
     private var deviceKeys: [String: Data] = [:]
     /// Refused from this time on (last seen + 30 days).
     private var deviceExpiry: [String: Date] = [:]
+    /// The Keychain could not be read: phones resuming are asked to try
+    /// later instead of being told they are unknown (which unpairs them).
+    private var keysUnavailable = false
     private var pairing: (secret: Data, expiresAt: Date)?
     private var limiter = PhoneCompanionFailureLimiter()
     private var lastQuotaRefresh: Date?
@@ -105,10 +120,11 @@ final class PhoneCompanionServer: @unchecked Sendable {
         }
     }
 
-    func setDevices(keys: [String: Data], expiry: [String: Date]) {
+    func setDevices(keys: [String: Data], expiry: [String: Date], keysUnavailable: Bool = false) {
         queue.async {
             self.deviceKeys = keys
             self.deviceExpiry = expiry
+            self.keysUnavailable = keysUnavailable
         }
     }
 
@@ -123,10 +139,12 @@ final class PhoneCompanionServer: @unchecked Sendable {
         }
     }
 
-    /// Closes the connections of a removed device.
+    /// Closes the connections of a removed device, including one still in
+    /// its handshake (proof() also checks the key again).
     func disconnect(deviceID: String?) {
         queue.async {
-            for (key, connection) in self.connections where deviceID == nil || connection.deviceID == deviceID {
+            for (key, connection) in self.connections
+            where deviceID == nil || connection.deviceID == deviceID || connection.handshake?.deviceID == deviceID {
                 connection.close(reason: "device removed")
                 self.connections[key] = nil
             }
@@ -222,6 +240,16 @@ final class PhoneCompanionServer: @unchecked Sendable {
             nw.cancel()
             return
         }
+        guard !limiter.isLocked(peer, now: Date()) else {
+            nw.cancel()
+            return
+        }
+        guard connections.count < Self.maxConnections,
+              connections.values.count(where: { $0.peer == peer }) < Self.maxConnectionsPerPeer else {
+            Self.logger.notice("phone: refused \(peer, privacy: .public), too many connections (\(self.connections.count, privacy: .public) open)")
+            nw.cancel()
+            return
+        }
         let connection = Connection(nw: nw, peer: peer, server: self)
         connections[ObjectIdentifier(connection)] = connection
         connection.start()
@@ -304,6 +332,9 @@ final class PhoneCompanionServer: @unchecked Sendable {
             }
             key = pairing.secret
         } else {
+            if keysUnavailable, deviceKeys[deviceID] == nil {
+                return .fail(["t": "error", "e": "unavailable"], log: "device keys not readable yet")
+            }
             guard let deviceKey = deviceKeys[deviceID] else {
                 _ = limiter.recordFailure(connection.peer, pairing: false, now: now)
                 return .fail(["t": "error", "e": "unknown-device"], log: "unknown device")
@@ -332,6 +363,14 @@ final class PhoneCompanionServer: @unchecked Sendable {
         if handshake.pairing, pairing?.secret != handshake.key {
             return .fail(["t": "error", "e": "no-pairing"], log: "pairing code gone")
         }
+        // The device may have been removed (or expired) since the hello.
+        if !handshake.pairing {
+            let current = deviceKeys[handshake.deviceID]
+            let expired = deviceExpiry[handshake.deviceID].map { $0 <= now } ?? false
+            guard let current, PhoneCompanionCrypto.equal(current, handshake.key), !expired else {
+                return .fail(["t": "error", "e": "unknown-device"], log: "device removed during the handshake")
+            }
+        }
         let expected = PhoneCompanionCrypto.clientProof(key: handshake.key, nonceC: handshake.nonceC, nonceS: handshake.nonceS)
         guard PhoneCompanionCrypto.equal(mac, expected) else {
             if limiter.recordFailure(connection.peer, pairing: handshake.pairing, now: now) {
@@ -356,9 +395,14 @@ final class PhoneCompanionServer: @unchecked Sendable {
             let request = PairingRequest(
                 deviceID: handshake.deviceID, name: handshake.name,
                 code: PhoneCompanionCrypto.checkCode(key: handshake.key, nonceC: handshake.nonceC, nonceS: handshake.nonceS),
-                deviceKey: PhoneCompanionCrypto.deviceKey(pairingSecret: handshake.key, deviceID: handshake.deviceID),
                 peer: connection.peer)
-            connection.awaitConfirmation()
+            connection.awaitConfirmation { [weak self] in
+                // Closed while the Mac still asks: take the question away.
+                guard let self else { return }
+                Self.logger.info("phone: phone left before it was allowed")
+                let events = self.events
+                DispatchQueue.main.async { events.pairingAbandoned() }
+            }
             Self.logger.info("phone: pairing proof ok from \(connection.peer, privacy: .public), asking the user")
             let events = self.events
             DispatchQueue.main.async {
@@ -379,11 +423,24 @@ final class PhoneCompanionServer: @unchecked Sendable {
 
     private func confirmed(_ allowed: Bool, request: PairingRequest, connection: Connection) {
         guard connection.isAwaitingConfirmation else { return }
+        connection.onAbandon = nil
         if allowed {
-            deviceKeys[request.deviceID] = request.deviceKey
-            connection.sendEncryptedJSON(["t": "paired"])
-            Self.logger.info("phone: paired \(request.name, privacy: .public)")
-            open(connection)
+            let deviceKey = PhoneCompanionCrypto.newDeviceKey()
+            let events = self.events
+            // The device is stored only once 'paired' (with its key) went out:
+            // a phone gone meanwhile leaves nothing behind.
+            connection.sendEncryptedJSON(["t": "paired", "k": PhoneCompanionEncoding.base64url(deviceKey)]) { [weak self, weak connection] sent in
+                guard let self, let connection, sent, connection.isAwaitingConfirmation else {
+                    Self.logger.info("phone: phone gone before 'paired' went out, nothing stored")
+                    DispatchQueue.main.async { events.pairingAbandoned() }
+                    return
+                }
+                self.deviceKeys[request.deviceID] = deviceKey
+                Self.logger.info("phone: paired \(request.name, privacy: .public)")
+                // Before open(): its deviceConnected must find the device.
+                DispatchQueue.main.async { events.paired(request, deviceKey) }
+                self.open(connection)
+            }
         } else {
             Self.logger.info("phone: pairing denied")
             connection.sendEncryptedJSON(["t": "denied"])
@@ -523,6 +580,8 @@ private final class Connection {
     var tx: PhoneCompanionCipher?
     var deviceID: String?
     var limiter = PhoneCompanionCommandLimiter()
+    /// Called once if the connection ends while the Mac asks to allow it.
+    var onAbandon: (() -> Void)?
     private var timeout: DispatchWorkItem?
     private var pingTimer: DispatchSourceTimer?
     private var lastHeard = Date()
@@ -540,7 +599,11 @@ private final class Connection {
         nw.stateUpdateHandler = { [weak self] state in
             guard let self else { return }
             switch state {
-            case .failed, .cancelled:
+            case .failed:
+                // A failed connection is not cancelled by the system: its socket stays open until it is.
+                self.nw.cancel()
+                self.finish()
+            case .cancelled:
                 self.finish()
             default:
                 break
@@ -656,8 +719,9 @@ private final class Connection {
         setTimeout(PhoneCompanionServer.handshakeTimeout)
     }
 
-    func awaitConfirmation() {
+    func awaitConfirmation(onAbandon: @escaping () -> Void) {
         stage = .confirm
+        self.onAbandon = onAbandon
         setTimeout(PhoneCompanionServer.confirmTimeout + 5)
     }
 
@@ -680,9 +744,12 @@ private final class Connection {
 
     // MARK: Sending
 
-    func send(_ data: Data) {
-        guard stage != .closed else { return }
-        nw.send(content: data, completion: .contentProcessed { _ in })
+    func send(_ data: Data, sent: ((Bool) -> Void)? = nil) {
+        guard stage != .closed else {
+            sent?(false)
+            return
+        }
+        nw.send(content: data, completion: .contentProcessed { error in sent?(error == nil) })
     }
 
     func sendText(_ object: [String: String]) {
@@ -690,18 +757,27 @@ private final class Connection {
         send(PhoneCompanionWebSocket.encode(.text, data))
     }
 
-    func sendEncrypted(kind: PhoneCompanionMessageKind, _ payload: Data) {
-        guard var tx else { return }
+    func sendEncrypted(kind: PhoneCompanionMessageKind, _ payload: Data, sent: ((Bool) -> Void)? = nil) {
+        guard var tx else {
+            sent?(false)
+            return
+        }
         var plaintext = Data([kind.rawValue])
         plaintext.append(payload)
-        guard let sealed = try? tx.seal(plaintext) else { return }
+        guard let sealed = try? tx.seal(plaintext) else {
+            sent?(false)
+            return
+        }
         self.tx = tx
-        send(PhoneCompanionWebSocket.encode(.binary, sealed))
+        send(PhoneCompanionWebSocket.encode(.binary, sealed), sent: sent)
     }
 
-    func sendEncryptedJSON(_ object: [String: String]) {
-        guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { return }
-        sendEncrypted(kind: .json, data)
+    func sendEncryptedJSON(_ object: [String: String], sent: ((Bool) -> Void)? = nil) {
+        guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else {
+            sent?(false)
+            return
+        }
+        sendEncrypted(kind: .json, data, sent: sent)
     }
 
     func sendCover(id: String, jpeg: Data) {
@@ -748,6 +824,9 @@ private final class Connection {
         timeout?.cancel()
         pingTimer?.cancel()
         pingTimer = nil
+        let abandoned = onAbandon
+        onAbandon = nil
+        abandoned?()
         server.remove(self)
     }
 

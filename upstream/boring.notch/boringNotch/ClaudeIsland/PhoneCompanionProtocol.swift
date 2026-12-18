@@ -10,7 +10,12 @@
 //  - Pairing secret S: 15 random bytes (120 bits). In the QR code as
 //    base64url after `#p=` (the fragment never reaches the server); as a
 //    24-letter base32 code for typing.
-//  - Device key K = HKDF-SHA256(S, salt "", info "kxisland-phone-device-v1|" + deviceID).
+//  - Device key K: 32 random bytes made by the Mac when the user allows the
+//    phone, sent once inside the encrypted 'paired' message. It is not
+//    derived from S, so S (left in the Home Screen bookmark, Safari history
+//    or a photo of the QR code) plus a recorded later hello does not give K.
+//    Phones paired before 2026-12-18 keep K = HKDF-SHA256(S, salt "", info
+//    "kxisland-phone-device-v1|" + deviceID) until they are added again.
 //  - Every connection: hello {nonceC} → challenge {nonceS} → proof
 //    HMAC(key, "c" + nonceC + nonceS) → server proof HMAC(key, "s" + ...).
 //    key = S while pairing, K afterwards.
@@ -29,7 +34,6 @@ enum PhoneCompanionCrypto {
     static let nonceLength = 32
     static let deviceIDLength = 16
 
-    static let deviceInfo = "kxisland-phone-device-v1|"
     static let c2sInfo = "kxisland-phone-c2s-v1"
     static let s2cInfo = "kxisland-phone-s2c-v1"
     static let checkInfo = "kxisland-phone-check-v1"
@@ -41,8 +45,11 @@ enum PhoneCompanionCrypto {
         return Data(bytes)
     }
 
-    static func deviceKey(pairingSecret: Data, deviceID: String) -> Data {
-        hkdf(pairingSecret, salt: Data(), info: Data((deviceInfo + deviceID).utf8), count: 32)
+    static let deviceKeyLength = 32
+
+    /// A new phone's long-term key (see the top of the file).
+    static func newDeviceKey() -> Data {
+        randomBytes(deviceKeyLength)
     }
 
     static func clientProof(key: Data, nonceC: Data, nonceS: Data) -> Data {

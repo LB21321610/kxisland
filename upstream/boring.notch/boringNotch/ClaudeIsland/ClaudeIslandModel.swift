@@ -133,38 +133,50 @@ final class ClaudeIslandModel: ObservableObject {
     }
 
     // MARK: - User actions
+    //
+    // `requestID` is the id of the request the card showed (nil: whatever is
+    // waiting, for the debug control). A request replaced since the card was
+    // drawn is not answered: the card then shows the new one. Answers go to
+    // the in-process bridge server, not through the observer socket, so an
+    // observer that is reconnecting cannot lose them.
 
-    func approve(sessionID: String) {
-        resolvePermission(sessionID: sessionID, resolution: .allowOnce())
+    func approve(sessionID: String, requestID: UUID? = nil) {
+        resolvePermission(sessionID: sessionID, requestID: requestID, resolution: .allowOnce())
     }
 
-    /// kxisland: allow, and apply Claude Code's own suggested rule / mode so
+    /// kxisland: allow, and apply Claude Code's own suggested rules / mode so
     /// it stops asking (the "don't ask again" option of its terminal prompt).
-    func approveAlways(sessionID: String) {
+    /// The card lists every one of them before this is called.
+    func approveAlways(sessionID: String, requestID: UUID? = nil) {
         guard let updates = state.session(id: sessionID)?.permissionRequest?.suggestedUpdates, !updates.isEmpty else {
-            approve(sessionID: sessionID)
+            approve(sessionID: sessionID, requestID: requestID)
             return
         }
-        resolvePermission(sessionID: sessionID, resolution: .allowOnce(updatedPermissions: updates))
+        resolvePermission(sessionID: sessionID, requestID: requestID, resolution: .allowOnce(updatedPermissions: updates))
     }
 
-    func deny(sessionID: String) {
+    func deny(sessionID: String, requestID: UUID? = nil) {
         resolvePermission(
             sessionID: sessionID,
+            requestID: requestID,
             resolution: .deny(message: "Permission denied in the notch.", interrupt: false)
         )
     }
 
-    func answer(sessionID: String, response: QuestionPromptResponse) {
-        guard state.session(id: sessionID)?.questionPrompt != nil else {
+    func answer(sessionID: String, requestID: UUID? = nil, response: QuestionPromptResponse) {
+        guard let prompt = state.session(id: sessionID)?.questionPrompt else {
             Self.logger.notice("answer ignored: session \(sessionID, privacy: .public) has no question")
+            return
+        }
+        if let requestID, prompt.id != requestID {
+            Self.logger.notice("answer ignored: session \(sessionID, privacy: .public) asks another question now")
             return
         }
         Self.logger.notice("answer session=\(sessionID, privacy: .public)")
         var newState = state
         newState.answerQuestion(sessionID: sessionID, response: response)
         commit(newState)
-        send(.answerQuestion(sessionID: sessionID, response: response))
+        bridgeServer.answerQuestion(sessionID: sessionID, requestID: prompt.id, response: response)
     }
 
     /// Codex shows no approval prompt of its own while its PermissionRequest
@@ -181,27 +193,20 @@ final class ClaudeIslandModel: ObservableObject {
         lastCompletion = nil
     }
 
-    private func resolvePermission(sessionID: String, resolution: PermissionResolution) {
-        guard state.session(id: sessionID)?.permissionRequest != nil else {
+    private func resolvePermission(sessionID: String, requestID: UUID?, resolution: PermissionResolution) {
+        guard let request = state.session(id: sessionID)?.permissionRequest else {
             Self.logger.notice("permission resolution ignored: session \(sessionID, privacy: .public) has no request")
+            return
+        }
+        if let requestID, request.id != requestID {
+            Self.logger.notice("permission resolution ignored: session \(sessionID, privacy: .public) waits on another request now")
             return
         }
         Self.logger.notice("resolvePermission session=\(sessionID, privacy: .public) approved=\(resolution.isApproved, privacy: .public)")
         var newState = state
         newState.resolvePermission(sessionID: sessionID, resolution: resolution)
         commit(newState)
-        send(.resolvePermission(sessionID: sessionID, resolution: resolution))
-    }
-
-    private func send(_ command: BridgeCommand) {
-        let client = bridgeClient
-        Task {
-            do {
-                try await client.send(command)
-            } catch {
-                Self.logger.error("Failed to send bridge command: \(error.localizedDescription, privacy: .public)")
-            }
-        }
+        bridgeServer.resolvePermission(sessionID: sessionID, requestID: request.id, resolution: resolution)
     }
 
     // MARK: - Bridge observer

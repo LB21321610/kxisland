@@ -109,6 +109,8 @@ final class WeatherModel: ObservableObject {
     private var lastLocationName: String?
     /// ISO country code of the last fix (memory only; picks the official alert source).
     private var lastLocationCountry: String?
+    /// Saved cities whose missing country code was looked up this run.
+    private var countryLookupTried: Set<String> = []
     static let locationPlaceID = "location"
     static let sameLocationDistance: CLLocationDistance = 5_000
 
@@ -315,8 +317,26 @@ final class WeatherModel: ObservableObject {
                 ClaudeIslandModel.logger.info("weather: location failed \(String(describing: failure), privacy: .public), city=\(self.city != nil, privacy: .public)")
             }
         }
-        guard let city else { return nil }
+        guard var city else { return nil }
+        if city.countryCode == nil, let filled = await fillCountryCode(city) { city = filled }
         return (city, .manual, city.cacheID)
+    }
+
+    /// A city saved before weather alerts has no country code, so official
+    /// alerts had to guess the service. Looked up once per run and saved;
+    /// the cache ID does not change.
+    private func fillCountryCode(_ city: WeatherPlace) async -> WeatherPlace? {
+        guard !countryLookupTried.contains(city.cacheID) else { return nil }
+        countryLookupTried.insert(city.cacheID)
+        let found = await WeatherLocationProvider.placeName(for: CLLocation(latitude: city.latitude, longitude: city.longitude))
+        guard let code = found.countryCode, !code.isEmpty, self.city == city else { return nil }
+        var filled = city
+        filled.countryCode = code
+        // Set first: settingsDidChange then sees no change and does not refetch.
+        self.city = filled
+        WeatherSettings.setCity(filled)
+        ClaudeIslandModel.logger.info("weather: saved city now has country \(code, privacy: .public)")
+        return filled
     }
 
     private func fetch(_ place: WeatherPlace) async -> Result<WeatherForecast, WeatherClientError> {

@@ -390,6 +390,10 @@ final class ClaudeQuotaModel: ObservableObject {
     /// Last usage read through Claude Code, and when.
     private var claudeCodeSnapshot: ClaudeUsageSnapshot?
     private var lastClaudeCodeRead: Date?
+    /// Last time Claude Code was started for /usage, whatever came of it: the
+    /// background throttle counts from here, so a probe that keeps failing
+    /// does not start a new Claude Code every 10 minutes.
+    private var lastClaudeCodeAttempt: Date?
     private var accountToken: ClaudeQuotaAccountToken?
     private var lastAccountAttempt: Date?
     private var accountBackoffUntil: Date?
@@ -529,6 +533,7 @@ final class ClaudeQuotaModel: ObservableObject {
             if !useAccount || !useClaudeCode {
                 claudeCodeSnapshot = nil
                 lastClaudeCodeRead = nil
+                lastClaudeCodeAttempt = nil
             }
             let accountTurnedOn = useAccount && !self.useAccount
             self.useAccount = useAccount
@@ -655,7 +660,7 @@ final class ClaudeQuotaModel: ObservableObject {
         }.value
         switch result {
         case let .success(snapshot):
-            fileSnapshot = snapshot
+            fileSnapshot = Self.keepingContentTime(snapshot, previous: fileSnapshot)
         case let .failure(error):
             // Keep the last good value (the file may be mid-write).
             ClaudeIslandModel.logger.info("quota: file read failed \(error.localizedDescription, privacy: .public)")
@@ -811,6 +816,7 @@ final class ClaudeQuotaModel: ObservableObject {
 
         let previous = accountStatus
         accountStatus = .readingViaClaudeCode
+        lastClaudeCodeAttempt = Date()
         let outcome = await probe.read(userInitiated: userInitiated)
         // Turned off meanwhile: settingsDidChange already cleaned up.
         guard useAccount, useClaudeCode else {
@@ -855,17 +861,23 @@ final class ClaudeQuotaModel: ObservableObject {
 
     /// Why a background read through Claude Code is not needed now, or nil.
     private func claudeCodeSkipReason(now: Date) -> String? {
-        // Claude Code is running: its status line keeps the gauge current.
-        if let cachedAt = fileSnapshot?.cachedAt,
-           now.timeIntervalSince(cachedAt) < ClaudeQuotaSettings.claudeCodeInterval {
+        // Claude Code is running: its status line keeps the gauge current
+        // (its numbers changed lately, and no other source is ahead of them).
+        if let file = fileSnapshot, let cachedAt = file.cachedAt,
+           now.timeIntervalSince(cachedAt) < ClaudeQuotaSettings.claudeCodeInterval,
+           ![accountSnapshot, claudeCodeSnapshot].compactMap({ $0 }).contains(where: { Self.isBehind(file, $0) }) {
             return "fresh status line"
         }
-        guard let last = lastClaudeCodeRead else { return nil }
+        // Counted from the last attempt, successful or not: at most one
+        // background start of Claude Code every `claudeCodeInterval`.
+        guard let last = lastClaudeCodeAttempt else { return nil }
         let elapsed = now.timeIntervalSince(last)
         if elapsed >= ClaudeQuotaSettings.claudeCodeInterval { return nil }
-        // A window shown from Claude Code has reset since: read early.
+        // A window shown from Claude Code has reset since: read early, but only
+        // when the last attempt worked (a failing one waits the full interval).
+        let lastWorked = lastClaudeCodeRead.map { $0 >= last } ?? false
         let resets = [claudeCodeSnapshot?.fiveHour?.resetsAt, claudeCodeSnapshot?.sevenDay?.resetsAt].compactMap { $0 }
-        if resets.contains(where: { $0 <= now }), elapsed >= ClaudeQuotaSettings.claudeCodeResetInterval {
+        if lastWorked, resets.contains(where: { $0 <= now }), elapsed >= ClaudeQuotaSettings.claudeCodeResetInterval {
             return nil
         }
         return "throttle"
@@ -896,13 +908,39 @@ final class ClaudeQuotaModel: ObservableObject {
         }
     }
 
-    /// Shows whichever source is newer: the account or the status line file.
+    /// The status line script writes Claude Code's last known numbers on
+    /// every redraw, an idle session's old ones too, so the file's time says
+    /// nothing about how new they are. Its time is kept from when the numbers
+    /// last changed (the first read after launch has only the file's time;
+    /// `isBehind` covers that one).
+    nonisolated static func keepingContentTime(_ new: ClaudeUsageSnapshot?, previous: ClaudeUsageSnapshot?) -> ClaudeUsageSnapshot? {
+        guard var new, let previous, new.fiveHour == previous.fiveHour, new.sevenDay == previous.sevenDay else { return new }
+        new.cachedAt = previous.cachedAt
+        return new
+    }
+
+    /// Usage only grows inside a window: `a` shows less than `b` for the same
+    /// window (same reset time, give or take the tolerance), so it is older,
+    /// whatever its time says.
+    nonisolated static func isBehind(_ a: ClaudeUsageSnapshot, _ b: ClaudeUsageSnapshot) -> Bool {
+        func behind(_ x: ClaudeUsageWindow?, _ y: ClaudeUsageWindow?) -> Bool {
+            guard let x, let y, let xr = x.resetsAt, let yr = y.resetsAt,
+                  abs(xr.timeIntervalSince(yr)) <= ClaudeQuotaForecast.sameWindowTolerance else { return false }
+            return x.usedPercentage < y.usedPercentage - 1
+        }
+        return behind(a.fiveHour, b.fiveHour) || behind(a.sevenDay, b.sevenDay)
+    }
+
+    /// Shows whichever source is newer: the account, the status line file or
+    /// Claude Code; one that is behind another in the same window never wins.
     private func publishNewest() {
-        let candidates: [(String, ClaudeUsageSnapshot)] = [
+        let all: [(String, ClaudeUsageSnapshot)] = [
             accountSnapshot.map { ("account", $0) },
             fileSnapshot.map { ("status line", $0) },
             claudeCodeSnapshot.map { ("Claude Code", $0) },
         ].compactMap { $0 }
+        let current = all.filter { candidate in !all.contains { Self.isBehind(candidate.1, $0.1) } }
+        let candidates = current.isEmpty ? all : current
         let newest = candidates.max {
             ($0.1.cachedAt ?? .distantPast) < ($1.1.cachedAt ?? .distantPast)
         }
@@ -1065,8 +1103,8 @@ final class ClaudeQuotaModel: ObservableObject {
         let spent = extraUsage?.isEnabled == true ? extraUsage?.usedDollars : nil
         let advice = ClaudePlanAdvisor.advise(.init(history: quotaHistory, plan: effectivePlan, extraSpent: spent, now: now))
         guard let notice = ClaudePlanNotice.notice(for: advice, last: ClaudeQuotaAlertSettings.lastPlanNotice, now: now) else { return }
-        ClaudeQuotaAlertSettings.lastPlanNotice = .init(key: notice.key, shownAt: now)
-        ClaudeQuotaAlertModel.shared.showPlanNotice(notice.message, now: now)
+        // Stored as shown when the line actually shows (ClaudeQuotaAlertModel).
+        ClaudeQuotaAlertModel.shared.showPlanNotice(notice.message, key: notice.key, now: now)
     }
 
     // MARK: - Forecast

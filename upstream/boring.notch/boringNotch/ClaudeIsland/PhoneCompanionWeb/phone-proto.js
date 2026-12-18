@@ -49,9 +49,6 @@
   const hkdf = (ikm, salt, info, len) => N.hkdf(N.sha256, ikm, salt, enc.encode(info), len);
   const hmac = (key, msg) => N.hmac(N.sha256, key, msg);
 
-  function deviceKey(pairingSecret, deviceID) {
-    return hkdf(pairingSecret, new Uint8Array(0), 'kxisland-phone-device-v1|' + deviceID, 32);
-  }
   function clientProof(key, nc, ns) { return hmac(key, concat(enc.encode('c'), nc, ns)); }
   function serverProof(key, nc, ns) { return hmac(key, concat(enc.encode('s'), nc, ns)); }
   function sessionKeys(key, nc, ns) {
@@ -86,7 +83,7 @@
   }
 
   window.KXProto = {
-    concat, b64urlEncode, b64urlDecode, base32Decode, deviceKey, clientProof, serverProof,
+    concat, b64urlEncode, b64urlDecode, base32Decode, clientProof, serverProof,
     sessionKeys, checkCode, equal, nonce, Cipher, randomBytes: N.randomBytes, enc, dec,
   };
 })();

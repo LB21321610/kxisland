@@ -155,6 +155,8 @@ struct ClaudePermissionCard: View {
     let request: PermissionRequest
     let pendingCount: Int
     @ObservedObject private var popout = ClaudePopoutController.shared
+    /// The "always allow" changes are listed, waiting for the confirm button.
+    @State private var confirmingAlways: UUID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -168,72 +170,130 @@ struct ClaudePermissionCard: View {
                 trailing: pendingCount > 1 ? String(localized: "\(pendingCount) waiting") : nil
             )
 
-            if !request.summary.isEmpty {
-                Text(ClaudeCoreText.localized(request.summary))
-                    .font(.callout)
-                    .foregroundStyle(.gray)
-                    .lineLimit(2)
-            }
-
-            if !request.affectedPath.isEmpty {
-                ScrollView {
-                    Text(request.affectedPath)
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                }
-                .scrollIndicators(.never)
-                .frame(maxHeight: 44)
-                .padding(6)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.08)))
+            if confirmingAlways == request.id {
+                alwaysList
+            } else {
+                requestDetails
             }
 
             Spacer(minLength: 0)
 
-            HStack(spacing: 8) {
-                if session.tool == .codex {
-                    // Codex waits for the notch and shows no prompt of its own:
-                    // "Later" would leave it stuck, so hand the request back.
-                    Button("Answer in Codex") { ClaudeIslandModel.shared.handBackToCodex(sessionID: session.id) }
-                        .buttonStyle(.plain)
-                        .font(.callout)
-                        .foregroundStyle(.gray)
-                        .help(Text("Codex shows its own approval prompt instead"))
-                } else {
-                    Button("Later") { popout.snoozeCurrentRequest() }
-                        .buttonStyle(.plain)
-                        .font(.callout)
-                        .foregroundStyle(.gray)
+            if confirmingAlways == request.id {
+                alwaysButtons
+            } else {
+                buttons
+            }
+        }
+        // A new request replaced the one the list was for.
+        .onChange(of: request.id) { _, _ in confirmingAlways = nil }
+    }
+
+    /// Every change "always allow" makes and where it is saved.
+    private var alwaysList: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Claude Code will remember all of these:")
+                .font(.callout)
+                .foregroundStyle(.gray)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(Array(ClaudePermissionAlways.lines(request.suggestedUpdates).enumerated()), id: \.offset) { _, line in
+                        Text(verbatim: "• " + line)
+                            .font(.caption)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                Spacer()
-                if request.requiresTerminalApproval {
-                    Text("Approve this one in the terminal")
-                        .font(.callout)
-                        .foregroundStyle(.gray)
-                } else {
-                    Button(ClaudeCoreText.localized(request.secondaryActionTitle.isEmpty ? "Deny" : request.secondaryActionTitle)) {
-                        ClaudeIslandModel.shared.deny(sessionID: session.id)
-                    }
-                    .buttonStyle(ClaudeCardButtonStyle(fill: Color.white.opacity(0.15)))
-                    // kxisland: Claude Code's own "don't ask again" suggestion.
-                    if session.tool != .codex, let always = ClaudePermissionAlways.buttonTitle(request.suggestedUpdates) {
-                        Button {
-                            ClaudeIslandModel.shared.approveAlways(sessionID: session.id)
-                        } label: {
-                            Text(verbatim: always)
-                                .lineLimit(1)
-                                .fixedSize()
-                        }
-                        .buttonStyle(ClaudeCardButtonStyle(fill: ClaudeIslandStyle.accent.opacity(0.35)))
-                        .help(ClaudePermissionAlways.detail(request.suggestedUpdates))
-                    }
-                    Button(ClaudeCoreText.localized(request.primaryActionTitle.isEmpty ? "Allow" : request.primaryActionTitle)) {
-                        ClaudeIslandModel.shared.approve(sessionID: session.id)
-                    }
-                    .buttonStyle(ClaudeCardButtonStyle(fill: ClaudeIslandStyle.accent))
-                    .keyboardShortcut(.defaultAction)
+                .textSelection(.enabled)
+            }
+            .scrollIndicators(.automatic)
+            .frame(maxHeight: 64)
+            .padding(6)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.08)))
+        }
+    }
+
+    private var alwaysButtons: some View {
+        HStack(spacing: 8) {
+            Spacer()
+            Button("Cancel") { confirmingAlways = nil }
+                .buttonStyle(ClaudeCardButtonStyle(fill: Color.white.opacity(0.15)))
+                .keyboardShortcut(.cancelAction)
+            Button("Allow and Remember") {
+                ClaudeIslandModel.shared.approveAlways(sessionID: session.id, requestID: request.id)
+            }
+            .buttonStyle(ClaudeCardButtonStyle(fill: ClaudeIslandStyle.accent))
+            .keyboardShortcut(.defaultAction)
+        }
+    }
+
+    @ViewBuilder private var requestDetails: some View {
+        if !request.summary.isEmpty {
+            Text(ClaudeCoreText.localized(request.summary))
+                .font(.callout)
+                .foregroundStyle(.gray)
+                .lineLimit(2)
+        }
+
+        if !request.affectedPath.isEmpty {
+            ScrollView {
+                Text(request.affectedPath)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+            }
+            .scrollIndicators(.never)
+            .frame(maxHeight: 44)
+            .padding(6)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.08)))
+        }
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 8) {
+            if session.tool == .codex {
+                // Codex waits for the notch and shows no prompt of its own:
+                // "Later" would leave it stuck, so hand the request back.
+                Button("Answer in Codex") { ClaudeIslandModel.shared.handBackToCodex(sessionID: session.id) }
+                    .buttonStyle(.plain)
+                    .font(.callout)
+                    .foregroundStyle(.gray)
+                    .help(Text("Codex shows its own approval prompt instead"))
+            } else {
+                Button("Later") { popout.snoozeCurrentRequest() }
+                    .buttonStyle(.plain)
+                    .font(.callout)
+                    .foregroundStyle(.gray)
+            }
+            Spacer()
+            if request.requiresTerminalApproval {
+                Text("Approve this one in the terminal")
+                    .font(.callout)
+                    .foregroundStyle(.gray)
+            } else {
+                Button(ClaudeCoreText.localized(request.secondaryActionTitle.isEmpty ? "Deny" : request.secondaryActionTitle)) {
+                    ClaudeIslandModel.shared.deny(sessionID: session.id, requestID: request.id)
                 }
+                .buttonStyle(ClaudeCardButtonStyle(fill: Color.white.opacity(0.15)))
+                // kxisland: Claude Code's own "don't ask again" suggestion.
+                if session.tool != .codex, let always = ClaudePermissionAlways.buttonTitle(request.suggestedUpdates) {
+                    Button {
+                        // Lists every change first; the confirm button applies them.
+                        confirmingAlways = request.id
+                    } label: {
+                        Text(verbatim: always)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                    .buttonStyle(ClaudeCardButtonStyle(fill: ClaudeIslandStyle.accent.opacity(0.35)))
+                    .help(ClaudePermissionAlways.detail(request.suggestedUpdates))
+                }
+                Button(ClaudeCoreText.localized(request.primaryActionTitle.isEmpty ? "Allow" : request.primaryActionTitle)) {
+                    ClaudeIslandModel.shared.approve(sessionID: session.id, requestID: request.id)
+                }
+                .buttonStyle(ClaudeCardButtonStyle(fill: ClaudeIslandStyle.accent))
+                .keyboardShortcut(.defaultAction)
             }
         }
     }
@@ -378,7 +438,7 @@ struct ClaudeQuestionCard: View {
     private func submit() {
         guard isComplete else { return }
         let response = ClaudeQuestionAnswerBuilder.response(questions: questions, selections: resolvedSelections)
-        ClaudeIslandModel.shared.answer(sessionID: session.id, response: response)
+        ClaudeIslandModel.shared.answer(sessionID: session.id, requestID: prompt.id, response: response)
     }
 }
 

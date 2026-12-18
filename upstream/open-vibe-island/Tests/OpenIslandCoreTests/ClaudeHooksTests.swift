@@ -534,6 +534,61 @@ struct ClaudeHooksTests {
         #expect(updatedInput == toolInput)
     }
 
+    /// kxisland: a second request of the same session hands the first back to
+    /// Claude Code (no decision) instead of leaving its hook hanging, and an
+    /// answer meant for the replaced request is not applied to the new one.
+    @Test
+    func claudeSecondPermissionRequestReleasesFirstAndChecksRequestID() async throws {
+        let socketURL = BridgeSocketLocation.uniqueTestURL()
+        let server = BridgeServer(socketURL: socketURL)
+        try server.start()
+        defer { server.stop() }
+
+        let observer = LocalBridgeClient(socketURL: socketURL)
+        let stream = try observer.connect()
+        defer { observer.disconnect() }
+        try await observer.send(.registerClient(role: .observer))
+        var iterator = stream.makeAsyncIterator()
+
+        func request(_ command: String) -> ClaudeHookPayload {
+            ClaudeHookPayload(
+                cwd: "/tmp/worktree",
+                hookEventName: .permissionRequest,
+                sessionID: "claude-session-2",
+                toolName: "Bash",
+                toolInput: .object(["command": .string(command)])
+            )
+        }
+        func nextRequestID() async throws -> UUID {
+            let event = try await nextMatchingEvent(from: &iterator, maxEvents: 8) { event in
+                if case .permissionRequested = event { return true }
+                return false
+            }
+            guard case let .permissionRequested(payload) = event else { throw ClaudeHooksTestError.noMatchingEvent }
+            return payload.request.id
+        }
+
+        async let firstResponse = sendOnGCDThread(.processClaudeHook(request("echo A")), socketURL: socketURL)
+        let firstID = try await nextRequestID()
+        async let secondResponse = sendOnGCDThread(.processClaudeHook(request("rm -rf B")), socketURL: socketURL)
+        let secondID = try await nextRequestID()
+        #expect(firstID != secondID)
+
+        // The first hook is answered with no decision: Claude Code asks in the terminal.
+        #expect(try await firstResponse == .acknowledged)
+
+        // A deny meant for the first (replaced) request must not reach the second.
+        server.resolvePermission(sessionID: "claude-session-2", requestID: firstID,
+                                 resolution: .deny(message: "stale", interrupt: false))
+        server.resolvePermission(sessionID: "claude-session-2", requestID: secondID, resolution: .allowOnce())
+
+        let response = try await secondResponse
+        guard case .some(.claudeHookDirective(.permissionRequest(.allow))) = response else {
+            Issue.record("Expected the second request to be allowed, got \(String(describing: response))")
+            return
+        }
+    }
+
     @Test
     func claudeAskUserQuestionReturnsUpdatedAnswers() async throws {
         let socketURL = BridgeSocketLocation.uniqueTestURL()

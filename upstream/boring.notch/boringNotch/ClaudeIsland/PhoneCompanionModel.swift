@@ -9,9 +9,13 @@
 //  - Pairing: "Add phone" makes a one-time 15-byte secret (5 minutes, single
 //    use) shown as a QR code (`http://<name>.local:<port>/#p=<secret>`) and a
 //    24-letter code. The phone proves it, then the Mac asks (a small window
-//    with a 4-digit check code); only after "Allow" is the device kept.
+//    with a 4-digit check code); only after "Allow", and once the phone was
+//    sent its new random key, is the device kept.
 //  - Device keys in one Keychain item (`kxisland.phoneCompanion` /
 //    `deviceKeys`); names and times in UserDefaults. Unused for 30 days: removed.
+//    A Keychain that cannot be read (still locked after login, access
+//    refused) removes nothing: the list is kept, nothing is written, and
+//    phones are asked to try again later.
 //  - Snapshot (PhoneSnapshot) built from the existing models, at most once a
 //    second, only sent when it changed (music position changes alone are not
 //    sent: the phone counts on by itself). Cover: 600 × 600 JPEG, ID = first
@@ -98,7 +102,9 @@ enum PhoneCompanionKeychain {
     static let service = "kxisland.phoneCompanion"
     static let account = "deviceKeys"
 
-    static func load() -> [String: Data] {
+    /// The stored keys ([:] when there is no item yet), or nil with the
+    /// status when the Keychain could not be read. Only "no item" means no keys.
+    static func load() -> (keys: [String: Data]?, status: OSStatus) {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -108,14 +114,13 @@ enum PhoneCompanionKeychain {
         ]
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return ([:], status) }
         guard status == errSecSuccess, let data = result as? Data,
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: String] else {
-            if status != errSecItemNotFound {
-                ClaudeIslandModel.logger.error("phone: keychain read status \(status, privacy: .public)")
-            }
-            return [:]
+            ClaudeIslandModel.logger.error("phone: keychain read status \(status, privacy: .public)")
+            return (nil, status)
         }
-        return object.compactMapValues { Data(base64Encoded: $0) }
+        return (object.compactMapValues { Data(base64Encoded: $0) }, status)
     }
 
     @discardableResult
@@ -172,6 +177,9 @@ final class PhoneCompanionModel: ObservableObject {
     /// Why the last pairing code ended early (shown in the add sheet).
     @Published private(set) var pairingNote: String?
     @Published private(set) var confirmation: Confirmation?
+    /// The Keychain could not be read: the phones are kept but cannot connect
+    /// and none can be added until it can (Settings says so).
+    @Published private(set) var keysUnavailable = false
 
     private var server: PhoneCompanionServer?
     private var deviceKeys: [String: Data] = [:]
@@ -190,6 +198,7 @@ final class PhoneCompanionModel: ObservableObject {
     private var confirmTimer: Timer?
     private var lastSeenSaved: [String: Date] = [:]
     private var settingsSignature = ""
+    private var keysRetryTask: Task<Void, Never>?
 
     private init() {}
 
@@ -244,6 +253,8 @@ final class PhoneCompanionModel: ObservableObject {
     }
 
     private func turnOff() {
+        keysRetryTask?.cancel()
+        keysRetryTask = nil
         server?.stop()
         server = nil
         sourceCancellables.removeAll()
@@ -274,6 +285,12 @@ final class PhoneCompanionModel: ObservableObject {
         }
         events.pairingRequest = { request, decide in
             MainActor.assumeIsolated { PhoneCompanionModel.shared.askToPair(request, decide: decide) }
+        }
+        events.paired = { request, key in
+            MainActor.assumeIsolated { PhoneCompanionModel.shared.addDevice(request, key: key) }
+        }
+        events.pairingAbandoned = {
+            MainActor.assumeIsolated { PhoneCompanionModel.shared.pairingAbandoned() }
         }
         events.pairingEnded = { used in
             MainActor.assumeIsolated {
@@ -350,11 +367,24 @@ final class PhoneCompanionModel: ObservableObject {
     // MARK: - Devices
 
     private func loadDevices() {
-        let keys = PhoneCompanionKeychain.load()
         var stored: [PhoneCompanionDevice] = []
         if let data = UserDefaults.standard.data(forKey: PhoneCompanionSettings.devicesKey) {
             stored = (try? JSONDecoder().decode([PhoneCompanionDevice].self, from: data)) ?? []
         }
+        let (loaded, status) = PhoneCompanionKeychain.load()
+        guard let keys = loaded else {
+            // Locked or refused says nothing about the phones: keep the list,
+            // write nothing (a write would replace the keys with a partial set).
+            devices = stored
+            deviceKeys = [:]
+            keysUnavailable = true
+            ClaudeIslandModel.logger.error("phone: keychain not readable (\(status, privacy: .public)), \(stored.count, privacy: .public) devices kept")
+            scheduleKeysRetry(status: status)
+            return
+        }
+        keysUnavailable = false
+        keysRetryTask?.cancel()
+        keysRetryTask = nil
         let now = Date()
         let kept = stored.filter { keys[$0.id] != nil && !$0.isExpired(now: now) }
         let keptKeys = keys.filter { key, _ in kept.contains { $0.id == key } }
@@ -367,12 +397,39 @@ final class PhoneCompanionModel: ObservableObject {
         saveDeviceList()
     }
 
+    /// A Keychain still locked after login is tried again every 30 s. One
+    /// that refused access is not (each try could ask again): it is tried
+    /// when the feature is turned on or a phone is added.
+    private func scheduleKeysRetry(status: OSStatus) {
+        keysRetryTask?.cancel()
+        keysRetryTask = nil
+        guard status == errSecInteractionNotAllowed else { return }
+        keysRetryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(30))
+            guard let self, !Task.isCancelled, self.server != nil, self.keysUnavailable else { return }
+            self.keysRetryTask = nil
+            self.reloadKeys()
+        }
+    }
+
+    private func reloadKeys() {
+        loadDevices()
+        pushDevices()
+        if !keysUnavailable { ClaudeIslandModel.logger.info("phone: keychain readable again, \(self.devices.count, privacy: .public) devices") }
+    }
+
+    /// True when the keys are in memory (reads the Keychain again if they were not).
+    private func ensureKeys() -> Bool {
+        if keysUnavailable { reloadKeys() }
+        return !keysUnavailable
+    }
+
     /// Keys and expiry times to the server.
     private func pushDevices() {
         let expiry = Dictionary(uniqueKeysWithValues: devices.map {
             ($0.id, ($0.lastSeen ?? $0.pairedAt).addingTimeInterval(PhoneCompanionSettings.deviceExpiry))
         })
-        server?.setDevices(keys: deviceKeys, expiry: expiry)
+        server?.setDevices(keys: deviceKeys, expiry: expiry, keysUnavailable: keysUnavailable)
     }
 
     private func saveDeviceList() {
@@ -384,7 +441,8 @@ final class PhoneCompanionModel: ObservableObject {
     func removeDevice(_ id: String) {
         devices.removeAll { $0.id == id }
         deviceKeys[id] = nil
-        PhoneCompanionKeychain.save(deviceKeys)
+        // Unreadable Keychain: its key is dropped as an orphan at the next good read.
+        if !keysUnavailable { PhoneCompanionKeychain.save(deviceKeys) }
         saveDeviceList()
         pushDevices()
         server?.disconnect(deviceID: id)
@@ -396,7 +454,7 @@ final class PhoneCompanionModel: ObservableObject {
         cancelPairing()
         devices = []
         deviceKeys = [:]
-        PhoneCompanionKeychain.save([:])
+        if PhoneCompanionKeychain.save([:]) { keysUnavailable = false }
         saveDeviceList()
         pushDevices()
         server?.disconnect(deviceID: nil)
@@ -425,6 +483,11 @@ final class PhoneCompanionModel: ObservableObject {
 
     func startPairing() {
         guard let address else { return }
+        guard ensureKeys() else {
+            pairing = nil
+            pairingNote = String(localized: "kxisland cannot read its phone keys in the Keychain. Allow it when macOS asks, then add the phone again.")
+            return
+        }
         let secret = PhoneCompanionCrypto.randomBytes(PhoneCompanionCrypto.pairingSecretLength)
         let expiresAt = Date().addingTimeInterval(PhoneCompanionSettings.pairingLifetime)
         pairing = Pairing(secret: secret, expiresAt: expiresAt,
@@ -459,8 +522,14 @@ final class PhoneCompanionModel: ObservableObject {
         }
         pairing = nil
         pairingTimer?.invalidate()
-        self.decide = { [request] allowed in
-            if allowed { PhoneCompanionModel.shared.addDevice(request) }
+        // The device is stored when the server reports 'paired' sent (addDevice).
+        self.decide = { allowed in
+            let model = PhoneCompanionModel.shared
+            if allowed, !model.ensureKeys() {
+                model.pairingNote = String(localized: "kxisland cannot read its phone keys in the Keychain. Allow it when macOS asks, then add the phone again.")
+                decide(false)
+                return
+            }
             decide(allowed)
         }
         let expiresAt = Date().addingTimeInterval(PhoneCompanionServer.confirmTimeout)
@@ -485,11 +554,23 @@ final class PhoneCompanionModel: ObservableObject {
         decide?(allowed)
     }
 
-    private func addDevice(_ request: PhoneCompanionServer.PairingRequest) {
+    /// The phone waiting for "Allow" left (or was gone when it was allowed).
+    private func pairingAbandoned() {
+        if confirmation != nil {
+            confirmTimer?.invalidate()
+            confirmTimer = nil
+            decide = nil
+            confirmation = nil
+            PhoneCompanionConfirmPanel.hide()
+        }
+        pairingNote = String(localized: "The phone disconnected before it was allowed. Add the phone again.")
+    }
+
+    private func addDevice(_ request: PhoneCompanionServer.PairingRequest, key: Data) {
         let now = Date()
         devices.removeAll { $0.id == request.deviceID }
         devices.append(PhoneCompanionDevice(id: request.deviceID, name: request.name, pairedAt: now, lastSeen: now))
-        deviceKeys[request.deviceID] = request.deviceKey
+        deviceKeys[request.deviceID] = key
         PhoneCompanionKeychain.save(deviceKeys)
         saveDeviceList()
         pushDevices()

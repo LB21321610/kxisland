@@ -106,7 +106,7 @@
 
   function pairWithSecret(secret) {
     const id = P.b64urlEncode(P.randomBytes(16));
-    connect({ mode: 'pair', id, key: secret, deviceKey: P.deviceKey(secret, id) });
+    connect({ mode: 'pair', id, key: secret });
     showSetup('connecting');
   }
 
@@ -136,7 +136,8 @@
       s.open = false;
       setConnected(false);
       if (s.ended) return;
-      if (params.mode === 'resume') scheduleReconnect();
+      // s.params, not params: a phone paired on this connection is in resume mode now.
+      if (s.params.mode === 'resume') scheduleReconnect();
       else if (!s.rx) showSetup('pair', T.failed);
     };
   }
@@ -173,6 +174,8 @@
         if (m.e === 'unknown-device' || (m.e === 'bad-proof' && s.params.mode === 'resume')) { store.clear(); showSetup('pair', T.removed); }
         else if (m.e === 'no-pairing') showSetup('pair', T.expired);
         else if (m.e === 'locked') { if (s.params.mode === 'resume') { s.ended = false; scheduleReconnect(); } else showSetup('pair', T.locked); }
+        // The Mac cannot read its keys yet (Keychain locked): keep ours and try again.
+        else if (m.e === 'unavailable' && s.params.mode === 'resume') { s.ended = false; scheduleReconnect(); }
         else if (m.e === 'bad-proof') showSetup('pair', T.badCode);
         else showSetup('pair', T.failed);
       } else {
@@ -186,8 +189,11 @@
     if (plain[0] === 1) {
       let m; try { m = JSON.parse(P.dec.decode(plain.subarray(1))); } catch (e) { return; }
       if (m.t === 'paired') {
-        store.set({ id: s.params.id, key: P.b64urlEncode(s.params.deviceKey) });
-        s.params = { mode: 'resume', id: s.params.id, key: s.params.deviceKey };
+        // The Mac's new random key for this phone (not derived from the pairing code).
+        const deviceKey = P.b64urlDecode(m.k || '');
+        if (!deviceKey || deviceKey.length !== 32) { end(s, socket); return showSetup('pair', T.failed); }
+        store.set({ id: s.params.id, key: P.b64urlEncode(deviceKey) });
+        s.params = { mode: 'resume', id: s.params.id, key: deviceKey };
         if (location.hash) history.replaceState(null, '', location.pathname);
         opened(s);
       } else if (m.t === 'denied') {
