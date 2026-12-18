@@ -84,7 +84,7 @@ enum ClaudeTranscriptTail {
             if messages.count > limit || start == 0 || chunk >= maxBytes {
                 return Array(messages.suffix(limit))
             }
-            chunk *= 4
+            chunk = min(chunk * 4, maxBytes)
         }
     }
 

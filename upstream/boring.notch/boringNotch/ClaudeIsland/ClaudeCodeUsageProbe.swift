@@ -186,14 +186,30 @@ actor ClaudeCodeUsageProbe {
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice
-        let done = DispatchSemaphore(value: 0)
-        process.terminationHandler = { _ in done.signal() }
         do { try process.run() } catch { return nil }
-        if done.wait(timeout: .now() + 3) == .timedOut {
-            process.terminate()
-            return nil
+        // Read without blocking, and only until zsh has exited: a background
+        // job started by the user's profile keeps the pipe open, so its end
+        // may never come.
+        let output = pipe.fileHandleForReading.fileDescriptor
+        _ = fcntl(output, F_SETFL, fcntl(output, F_GETFL) | O_NONBLOCK)
+        let deadline = Date().addingTimeInterval(3)
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 8192)
+        while true {
+            // Checked before reading: what zsh wrote is then already in the pipe.
+            let exited = !process.isRunning
+            var count = Darwin.read(output, &buffer, buffer.count)
+            while count > 0, Date() < deadline {
+                data.append(contentsOf: buffer[0..<count])
+                count = Darwin.read(output, &buffer, buffer.count)
+            }
+            if exited { break }
+            if Date() >= deadline {
+                process.terminate()
+                return nil
+            }
+            Thread.sleep(forTimeInterval: 0.02)
         }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
         let path = String(decoding: data, as: UTF8.self)
             .split(whereSeparator: \.isNewline).last.map(String.init)?
             .trimmingCharacters(in: .whitespaces)

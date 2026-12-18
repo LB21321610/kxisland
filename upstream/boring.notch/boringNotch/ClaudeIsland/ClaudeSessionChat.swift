@@ -159,12 +159,20 @@ final class ClaudeChatController: ObservableObject {
         reloadWork?.cancel()
     }
 
+    /// Reads can overlap and finish out of order: each is numbered, and one
+    /// older than what is already shown is dropped.
+    private var startedLoads = 0
+    private var shownLoad = 0
+
     private func load(_ url: URL, for id: String) {
+        startedLoads += 1
+        let number = startedLoads
         let format: ClaudeTranscriptTail.Format = selectedTool == .codex ? .codex : .claude
         Task.detached(priority: .userInitiated) {
             let tail = ClaudeTranscriptTail.read(url: url, format: format, limit: 6)
             await MainActor.run {
-                guard self.selectedID == id else { return }
+                guard self.selectedID == id, number > self.shownLoad else { return }
+                self.shownLoad = number
                 if self.messages != tail { self.messages = tail }
             }
         }

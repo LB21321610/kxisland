@@ -354,10 +354,13 @@ final class ClaudeQuotaAlertModel: ObservableObject {
         "\(reading.provider == .codex ? "codex" : "claude").\(reading.label).\(level.rawValue)"
     }
 
-    /// No mark, or a mark from another window (reset time further apart than the tolerance).
+    /// No mark, or a mark from another window (reset time further apart than the
+    /// tolerance). A mark made without a reset time (-1) does not hold back a
+    /// window that has one.
     private static func isNew(mark: Double?, resetsAt: Date?) -> Bool {
         guard let mark else { return true }
-        guard let resetsAt, mark >= 0 else { return false }
+        guard let resetsAt else { return false }
+        guard mark >= 0 else { return true }
         return abs(resetsAt.timeIntervalSince1970 - mark) > ClaudeQuotaAlertSettings.sameWindowTolerance
     }
 

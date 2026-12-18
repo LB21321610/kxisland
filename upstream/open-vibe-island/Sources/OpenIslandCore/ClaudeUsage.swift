@@ -34,6 +34,19 @@ public struct ClaudeUsageSnapshot: Equatable, Codable, Sendable {
     }
 }
 
+/// kxisland: numbers read from a usage file or an answer. "inf", "nan" and
+/// huge values count as missing: turning one into an Int later would crash.
+public enum UsageNumber {
+    public static func percentage(_ value: Double) -> Double? {
+        value.isFinite && abs(value) <= 1_000_000 ? value : nil
+    }
+
+    /// Seconds since 1970, up to the year 2100.
+    public static func date(secondsSince1970 value: Double) -> Date? {
+        value.isFinite && (0...4_102_444_800).contains(value) ? Date(timeIntervalSince1970: value) : nil
+    }
+}
+
 public enum ClaudeUsageLoader {
     public static let defaultCacheURL = URL(fileURLWithPath: "/tmp/open-island-rl.json")
     public static let legacyCacheURL = URL(fileURLWithPath: "/tmp/vibe-island-rl.json")
@@ -87,7 +100,8 @@ public enum ClaudeUsageLoader {
 
     private static func usageWindow(for key: String, in payload: [String: Any]) -> ClaudeUsageWindow? {
         guard let window = payload[key] as? [String: Any],
-              let rawPercentage = number(from: window["used_percentage"]) ?? number(from: window["utilization"]) else {
+              let rawPercentage = (number(from: window["used_percentage"]) ?? number(from: window["utilization"]))
+                  .flatMap(UsageNumber.percentage) else { // kxisland
             return nil
         }
 
@@ -111,10 +125,10 @@ public enum ClaudeUsageLoader {
     private static func date(from value: Any?) -> Date? {
         switch value {
         case let value as NSNumber:
-            return Date(timeIntervalSince1970: value.doubleValue)
+            return UsageNumber.date(secondsSince1970: value.doubleValue) // kxisland
         case let value as String:
             if let seconds = Double(value) {
-                return Date(timeIntervalSince1970: seconds)
+                return UsageNumber.date(secondsSince1970: seconds) // kxisland
             }
             let formatterWithFractionalSeconds = ISO8601DateFormatter()
             formatterWithFractionalSeconds.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

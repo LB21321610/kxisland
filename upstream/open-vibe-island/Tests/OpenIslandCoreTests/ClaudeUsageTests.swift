@@ -36,6 +36,27 @@ struct ClaudeUsageTests {
         #expect(snapshot?.cachedAt != nil)
     }
 
+    /// kxisland: turning "inf", "nan" or a huge number into an Int crashes.
+    @Test(arguments: ["\"inf\"", "\"-inf\"", "\"nan\"", "-1e999", "1e300"])
+    func claudeUsageLoaderTreatsUnusableNumbersAsMissing(number: String) throws {
+        let cacheURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("open-island-claude-usage-bad-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: cacheURL) }
+        let payload = """
+        {
+          "five_hour": { "used_percentage": \(number), "resets_at": 1760000000 },
+          "seven_day": { "used_percentage": 17.5, "resets_at": \(number) }
+        }
+        """
+        try payload.write(to: cacheURL, atomically: true, encoding: .utf8)
+
+        let snapshot = try ClaudeUsageLoader.load(from: cacheURL)
+
+        #expect(snapshot?.fiveHour == nil)
+        #expect(snapshot?.sevenDay?.usedPercentage == 17.5)
+        #expect(snapshot?.sevenDay?.resetsAt == nil)
+    }
+
     @Test
     func claudeUsageLoaderParsesUtilizationPayloadWithISO8601ResetDates() throws {
         let rootURL = FileManager.default.temporaryDirectory

@@ -239,6 +239,12 @@ final class PhoneBatteryReader: NSObject, ObservableObject {
 
     private func begin(_ peripheral: CBPeripheral, purpose: Purpose, timeout: TimeInterval) {
         guard let central else { return }
+        // A phone picked while another one is being read: that link is closed
+        // here, nothing else would close it once it is no longer the active one.
+        if let active, active.peripheral != peripheral {
+            central.cancelPeripheralConnection(active.peripheral)
+            Self.logger.notice("phone: link replaced")
+        }
         active = (peripheral, purpose)
         activeConnected = false
         isReading = purpose == .read

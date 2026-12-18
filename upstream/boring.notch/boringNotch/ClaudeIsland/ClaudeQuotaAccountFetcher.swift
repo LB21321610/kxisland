@@ -91,6 +91,9 @@ struct ClaudeQuotaAccountToken: Sendable {
     /// plan advisor. Not secret; the token itself is never logged or stored.
     var subscriptionType: String? = nil
     var rateLimitTier: String? = nil
+    /// When Claude Code had last written the Keychain item as this was read.
+    /// Another date now: a renewed login, or another account.
+    var keychainModifiedAt: Date? = nil
 
     var plan: ClaudePlanDetection {
         ClaudePlanCatalog.detect(subscriptionType: subscriptionType, rateLimitTier: rateLimitTier)
@@ -323,7 +326,7 @@ enum ClaudeQuotaAccountFetcher {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         func window(_ key: String) -> ClaudeUsageWindow? {
             guard let window = object[key] as? [String: Any],
-                  let value = (window["utilization"] as? NSNumber)?.doubleValue else { return nil }
+                  let value = (window["utilization"] as? NSNumber).flatMap({ UsageNumber.percentage($0.doubleValue) }) else { return nil }
             return ClaudeUsageWindow(usedPercentage: value, resetsAt: date(window["resets_at"]))
         }
         let snapshot = ClaudeUsageSnapshot(
@@ -343,14 +346,14 @@ enum ClaudeQuotaAccountFetcher {
             isEnabled: (extra["is_enabled"] as? NSNumber)?.boolValue ?? false,
             usedDollars: number("used_credits").map { $0 / 100 },
             limitDollars: number("monthly_limit").map { $0 / 100 },
-            utilization: number("utilization"),
+            utilization: number("utilization").flatMap(UsageNumber.percentage),
             currency: extra["currency"] as? String
         )
     }
 
     /// ISO 8601 with up to microsecond fractions ("2026-12-06T03:20:00.711968+00:00").
     private static func date(_ value: Any?) -> Date? {
-        if let number = value as? NSNumber { return Date(timeIntervalSince1970: number.doubleValue) }
+        if let number = value as? NSNumber { return UsageNumber.date(secondsSince1970: number.doubleValue) }
         guard var text = value as? String else { return nil }
         // ISO8601DateFormatter only takes up to 3 fraction digits: drop the fraction.
         if let dot = text.firstIndex(of: "."),

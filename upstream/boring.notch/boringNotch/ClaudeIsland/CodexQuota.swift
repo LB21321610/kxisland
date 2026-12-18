@@ -15,6 +15,7 @@
 
 import AppKit
 import Foundation
+import OpenIslandCore
 
 /// One Codex rate-limit window ("primary" is the shorter one).
 struct CodexQuotaWindow: Equatable, Sendable {
@@ -193,11 +194,14 @@ enum CodexQuotaLogReader {
         return snapshot.isEmpty ? nil : snapshot
     }
 
+    /// Ten years: a longer window is not a real one (see `UsageNumber`).
+    private static let maxWindowMinutes: Double = 10 * 366 * 24 * 60
+
     static func window(_ value: Any?, usedKey: String, minutesKey: String, resetKey: String) -> CodexQuotaWindow? {
         guard let object = value as? [String: Any],
-              let used = number(object[usedKey]),
-              let minutes = number(object[minutesKey]), minutes > 0 else { return nil }
-        let reset = number(object[resetKey]).map { Date(timeIntervalSince1970: $0) }
+              let used = number(object[usedKey]).flatMap(UsageNumber.percentage),
+              let minutes = number(object[minutesKey]), minutes >= 1, minutes <= maxWindowMinutes else { return nil }
+        let reset = number(object[resetKey]).flatMap(UsageNumber.date(secondsSince1970:))
         return CodexQuotaWindow(usedPercentage: used, windowMinutes: Int(minutes), resetsAt: reset)
     }
 

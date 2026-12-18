@@ -7,6 +7,7 @@
 //
 
 import Combine
+import Defaults
 import Foundation
 import OpenIslandCore
 import SwiftUI
@@ -69,6 +70,17 @@ final class ClaudePopoutController: ObservableObject {
             .store(in: &cancellables)
         model.$lastCompletion
             .sink { [weak self] notice in self?.completionChanged(notice) }
+            .store(in: &cancellables)
+        // Nothing pops out during the first-launch animation: look again when
+        // it ends (`receive` waits until the value is set and the notch closed).
+        coordinator.$helloAnimationRunning
+            .removeDuplicates()
+            .filter { !$0 }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.evaluate(self.model.state)
+            }
             .store(in: &cancellables)
     }
 
@@ -235,7 +247,8 @@ final class ClaudePopoutController: ObservableObject {
         notchStateCancellable = nil
 
         let viewModel = targetViewModel
-        let restoreView = savedView ?? .home
+        // The shelf may have been turned off meanwhile.
+        let restoreView = savedView == .shelf && !Defaults[.boringShelf] ? .home : savedView ?? .home
         let shouldClose = closeNotch && didAutoOpen
 
         presentation = nil

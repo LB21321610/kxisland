@@ -767,6 +767,12 @@ final class ClaudeQuotaModel: ObservableObject {
         #endif
         var usedCachedToken = false
         var token: ClaudeQuotaAccountToken
+        // Claude Code wrote its login again (renewed, or /login with another
+        // account): the old token may still work, but for the old account.
+        if let cached = accountToken, await Self.keychainModificationDate() != cached.keychainModifiedAt {
+            ClaudeIslandModel.logger.info("quota: login changed in the Keychain, token read again")
+            accountToken = nil
+        }
         if let cached = accountToken, cached.isUsable(at: Date()) {
             token = cached
             usedCachedToken = true
@@ -885,7 +891,19 @@ final class ClaudeQuotaModel: ObservableObject {
 
     private static func readToken(allowPrompt: Bool) async -> Result<ClaudeQuotaAccountToken, ClaudeQuotaAccountFetcher.Failure> {
         await Task.detached(priority: .utility) {
-            ClaudeQuotaAccountFetcher.readToken(allowPrompt: allowPrompt)
+            // The date first: a write in between makes the next read look again.
+            let modified = ClaudeQuotaAccountFetcher.credentialsModificationDate()
+            return ClaudeQuotaAccountFetcher.readToken(allowPrompt: allowPrompt).map { token in
+                var token = token
+                token.keychainModifiedAt = modified
+                return token
+            }
+        }.value
+    }
+
+    private static func keychainModificationDate() async -> Date? {
+        await Task.detached(priority: .utility) {
+            ClaudeQuotaAccountFetcher.credentialsModificationDate()
         }.value
     }
 
