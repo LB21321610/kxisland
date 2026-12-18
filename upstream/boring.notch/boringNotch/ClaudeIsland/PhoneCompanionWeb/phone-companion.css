@@ -45,13 +45,21 @@ svg { display: block; }
 #code-submit { background: var(--fg); color: #000; font-weight: 600; }
 
 /* Shell */
+/* Home Screen app on iOS 26: the viewport can start shorter than the screen, which left the
+   whole page sitting high with an empty band below. A root as tall as the screen (100vh) makes
+   iOS grow the app; #app and .setup also take the screen's height, measured in JS (--app-h). */
+html, body { height: 100dvh; }
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body { height: 100vh; }
+  #app, .setup { bottom: auto; height: var(--app-h, 100vh); }
+}
 #app { position: fixed; inset: 0; background: radial-gradient(130% 100% at 12% 0%, #141416 0%, #070708 55%, #000 100%); }
 #shift { position: absolute; inset: 0; transition: transform 2s linear; }
 #pages { position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
   scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 #pages::-webkit-scrollbar { display: none; }
 .page { flex: 0 0 100%; width: 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; position: relative; overflow: hidden;
-  padding: calc(var(--safe-t) + 4.5vh + 6px) calc(var(--safe-r) + 4vw + 8px) calc(var(--safe-b) + 6vh + 12px) calc(var(--safe-l) + 4vw + 8px); }
+  padding: calc(max(var(--safe-t), var(--safe-b)) + 5.5vh + 10px) calc(max(var(--safe-l), var(--safe-r)) + 4vw + 8px); }
 #dots { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 2.4vh); display: flex; justify-content: center; gap: 6px; pointer-events: none; }
 .dot { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .22); pointer-events: auto;
   transition: width .4s var(--ease), background .4s; }
@@ -171,9 +179,12 @@ body.night .clock-time { color: #ff8f7a; }
 .music-bg { position: absolute; inset: -60px; background-size: cover; background-position: center;
   filter: blur(60px) saturate(1.4) brightness(.5); transform: scale(1.15); transition: background-image .8s; }
 .music-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.15), rgba(0,0,0,.45)); }
+/* Same space above and below (and left and right), so the cover and controls sit in the middle;
+   the page dots float over the bottom margin. */
 .music-body { position: absolute; inset: 0; display: flex; align-items: center; gap: clamp(24px, 6vw, 64px);
-  padding: calc(var(--safe-t) + 5vh) calc(var(--safe-r) + 5vw + 8px) calc(var(--safe-b) + 7vh + 10px) calc(var(--safe-l) + 4vw + 8px); }
-.music-art { height: min(72vh, 44vw); aspect-ratio: 1; flex: none; border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, .08);
+  --vpad: calc(max(var(--safe-t), var(--safe-b)) + 6vh + 8px); --hpad: calc(max(var(--safe-l), var(--safe-r)) + 4.5vw + 8px);
+  padding: var(--vpad) var(--hpad); }
+.music-art { height: min(70vh, 44vw); aspect-ratio: 1; flex: none; border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, .08);
   box-shadow: 0 24px 60px rgba(0, 0, 0, .5), 0 0 0 .5px rgba(255, 255, 255, .12); transition: transform .6s var(--ease); }
 .page-music.paused .music-art { transform: scale(.92); }
 .music-cover { width: 100%; height: 100%; object-fit: cover; display: block; }

@@ -316,7 +316,18 @@
     const i = Math.round(pagesEl.scrollLeft / Math.max(1, pagesEl.clientWidth));
     if (i !== current) { current = i; updateDots(); }
   }, { passive: true });
-  addEventListener('resize', () => goTo(current, false, true));
+  /* Home Screen app: always full screen, so size the root from the screen itself rather than
+     the viewport, which iOS 26 can report too short (see the CSS). screen.width/height do not
+     swap on rotation, so take the shorter side in landscape. */
+  function fitScreen() {
+    if (!standalone || !screen.width || !screen.height) return;
+    const landscape = window.matchMedia && matchMedia('(orientation: landscape)').matches;
+    const h = landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+    document.documentElement.style.setProperty('--app-h', h + 'px');
+  }
+  fitScreen();
+  addEventListener('resize', () => { fitScreen(); goTo(current, false, true); });
+  addEventListener('orientationchange', () => setTimeout(() => { fitScreen(); goTo(current, false, true); }, 300));
 
   function setupPage(name, el) {
     if (name === 'quota') {
