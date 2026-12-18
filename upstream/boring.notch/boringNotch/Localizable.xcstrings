@@ -30435,23 +30435,6 @@
         }
       }
     },
-    "Too many wrong attempts. The code was cancelled; add the phone again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Too many wrong attempts. The code was cancelled; add the phone again."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "错误次数太多，配对码已作废。请重新添加手机。"
-          }
-        }
-      }
-    },
     "Toronto, 多伦多, London…" : {
       "localizations" : {
         "en" : {

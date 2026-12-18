@@ -20,7 +20,8 @@
     addSteps: ['点 Safari 的分享按钮', '选"添加到主屏幕"', '从主屏幕打开 kxisland'], useHere: '直接在 Safari 里用',
     connecting: '正在连接 Mac…', confirmTitle: '在 Mac 上点"允许"', confirmText: 'Mac 上会显示同样的校验码。不一样就点拒绝。',
     deniedTitle: 'Mac 上拒绝了', deniedText: '要再试的话，在 Mac 上重新点"添加手机"。', again: '重新配对',
-    expired: '配对码已失效或已用过。请在 Mac 上重新点"添加手机"。', removed: '这台手机已在 Mac 上移除，或超过 30 天没用。请重新配对。',
+    expired: '配对码不对，或者已失效、已用过。请检查，或在 Mac 上重新点"添加手机"。', removed: '这台手机已在 Mac 上移除。请重新配对。',
+    unknown: 'Mac 不认识这台手机：可能已移除，或超过 30 天没用。还在继续重试；要重新配对，请在 Mac 上点"添加手机"。',
     locked: '失败次数太多，请 5 分钟后再试。', notMac: '对方没能证明自己是你的 Mac，已断开。', failed: '连不上 Mac。确认在同一个 Wi-Fi 下，并且 Mac 上的"手机副屏"开着。',
     offline: '未连接', ago: (m) => m < 1 ? '刚刚' : m < 60 ? `${m} 分钟前` : `${Math.floor(m / 60)} 小时前`,
     hint: '网页没法让屏幕常亮：设置 → 显示与亮度 → 自动锁定 → 永不，或者用"引导式访问"（它的"显示自动锁定"设为永不）。',
@@ -35,7 +36,8 @@
     addSteps: ['Tap the Share button in Safari', 'Choose Add to Home Screen', 'Open kxisland from the Home Screen'], useHere: 'Use it in Safari instead',
     connecting: 'Connecting to the Mac…', confirmTitle: 'Click Allow on the Mac', confirmText: 'The Mac shows the same check code. If it differs, click Deny.',
     deniedTitle: 'The Mac said no', deniedText: 'To try again, click Add Phone on the Mac again.', again: 'Pair again',
-    expired: 'The pairing code expired or was already used. Click Add Phone on the Mac again.', removed: 'This phone was removed on the Mac or not used for 30 days. Pair again.',
+    expired: 'The pairing code is wrong, expired or already used. Check it, or click Add Phone on the Mac again.', removed: 'This phone was removed on the Mac. Pair again.',
+    unknown: 'The Mac does not know this phone: it was removed there, or not used for 30 days. Still trying; to pair again, click Add Phone on the Mac.',
     locked: 'Too many failed attempts. Try again in 5 minutes.', notMac: 'The other side could not prove it is your Mac. Disconnected.', failed: 'Cannot reach the Mac. Check that both are on the same Wi-Fi and the phone screen is on in the Mac settings.',
     offline: 'Not connected', ago: (m) => m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ago`,
     hint: 'Web pages cannot keep the screen on: Settings > Display & Brightness > Auto-Lock > Never, or use Guided Access (its Display Auto-Lock set to Never).',
@@ -171,13 +173,14 @@
         }
       } else if (m.t === 'error') {
         end(s, socket);
-        if (m.e === 'unknown-device' || (m.e === 'bad-proof' && s.params.mode === 'resume')) { store.clear(); showSetup('pair', T.removed); }
-        else if (m.e === 'no-pairing') showSetup('pair', T.expired);
-        else if (m.e === 'locked') { if (s.params.mode === 'resume') { s.ended = false; scheduleReconnect(); } else showSetup('pair', T.locked); }
-        // The Mac cannot read its keys yet (Keychain locked): keep ours and try again.
-        else if (m.e === 'unavailable' && s.params.mode === 'resume') { s.ended = false; scheduleReconnect(); }
-        else if (m.e === 'bad-proof') showSetup('pair', T.badCode);
-        else showSetup('pair', T.failed);
+        if (s.params.mode === 'resume') {
+          // Not encrypted, so anything on the Wi-Fi posing as the Mac can send it: never
+          // forget the key for it (only 'removed' below does). Offer to pair again, keep trying.
+          // 'locked' and 'unavailable' (Keychain locked) pass by themselves.
+          if (m.e !== 'locked' && m.e !== 'unavailable') offerPairing();
+          s.ended = false;
+          scheduleReconnect();
+        } else showSetup('pair', m.e === 'bad-proof' ? T.expired : m.e === 'locked' ? T.locked : T.failed);
       } else {
         end(s, socket);
       }
@@ -198,6 +201,8 @@
         opened(s);
       } else if (m.t === 'denied') {
         end(s, socket); showSetup('denied');
+      } else if (m.t === 'removed') {
+        end(s, socket); store.clear(); setConnected(false); showSetup('pair', T.removed);
       } else if (m.t === 'time') {
         // Mac time = phone time - offset (the phone's clock can be off by many seconds).
         clockOffset = Date.now() - Number(m.now);
@@ -208,6 +213,13 @@
       const id = P.dec.decode(plain.subarray(1, 17));
       setCover(id, plain.subarray(17));
     }
+  }
+
+  /* The Mac says it does not know us. Leaves a pairing screen already shown alone
+     (a code may be half typed). A page opened from a new QR code offers that code. */
+  function offerPairing() {
+    if (!$('setup').hidden) return;
+    if (pendingSecret && !standalone) showSetup('add'); else showSetup('pair', T.unknown);
   }
 
   function opened(s) {
@@ -227,7 +239,10 @@
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
-    if (store.get() && (!session || !session.open || !ws || ws.readyState > 1)) { backoff = 1000; resume(); }
+    const live = ws && ws.readyState <= 1;
+    // An old key is kept while pairing again: do not cut that pairing off.
+    const busy = live && session && (session.open || session.params.mode === 'pair');
+    if (store.get() && !busy) { backoff = 1000; resume(); }
     tick();
   });
 

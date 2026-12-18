@@ -18,6 +18,9 @@
 # between the last release tag L and the next one: <build>.<L>.<commit count>, so the
 # updater offers it the next release but never the one it was built after.
 set -euo pipefail
+# stdout carries only the DMG's path: install.sh and release.sh capture it, and would swallow
+# an error message. Everything else (messages, codesign's output) goes to stderr.
+exec 3>&1 1>&2
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DATA="$ROOT/build/ReleaseData"
 APP="$DATA/Build/Products/Release/Boring Notch.app"
@@ -102,4 +105,4 @@ mkdir -p "$DIST"
 rm -f "$DIST/$NAME.dmg"
 hdiutil create -volname "kxisland" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DIST/$NAME.dmg" >/dev/null
 hdiutil verify "$DIST/$NAME.dmg" >/dev/null
-echo "$DIST/$NAME.dmg"
+echo "$DIST/$NAME.dmg" >&3

@@ -210,7 +210,7 @@ struct KxislandGetStartedView: View {
     private func automationRow(_ player: KxislandPermissions.Player) -> some View {
         let state = permissions.automation[player.bundleID] ?? .unknown
         let busy = permissions.busy.contains(player.bundleID)
-        let detail = !player.isRunning
+        let detail = state == .appNotRunning
             ? Text(String(format: L("Play, pause, volume and lyrics for %@. It opens in the background first so macOS can ask."), player.name))
             : Text(String(format: L("Play, pause, volume and lyrics for %@."), player.name))
         return permissionRow(

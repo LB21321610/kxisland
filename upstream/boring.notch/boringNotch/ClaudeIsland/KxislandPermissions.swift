@@ -26,7 +26,8 @@ enum KxislandPermissionState: Equatable {
     case notAsked
     /// Said no (or turned off in System Settings): the button opens System Settings.
     case denied
-    /// For automation: the app is not running, so macOS can't ask or tell.
+    /// For automation: the app is not running, so macOS can't ask or tell, and
+    /// no earlier answer is known.
     case appNotRunning
     /// macOS gives no answer (no camera, SPI missing).
     case unknown
@@ -51,9 +52,17 @@ final class KxislandPermissions: ObservableObject {
     /// The AX dialog is shown only once per app; after that the button opens System Settings.
     private static let askedAccessibilityKey = "kxisland.getStarted.askedAccessibility"
 
+    /// Players macOS allowed, kept because a player that is not running can't
+    /// be checked: the row must not ask again after a restart.
+    private static let automationGrantedKey = "kxisland.getStarted.automationGranted"
+
     private var bluetoothAsker: BluetoothAsker?
 
-    private init() {}
+    private init() {
+        for bundleID in UserDefaults.standard.stringArray(forKey: Self.automationGrantedKey) ?? [] {
+            automation[bundleID] = .granted
+        }
+    }
 
     // MARK: Status
 
@@ -100,10 +109,15 @@ final class KxislandPermissions: ObservableObject {
     }
 
     private func setAutomation(_ bundleID: String, _ state: KxislandPermissionState) {
-        // A running player whose check gives no answer keeps what its own
-        // request found (see requestAutomation).
-        if state == .unknown, let known = automation[bundleID], known != .appNotRunning { return }
-        if automation[bundleID] != state { automation[bundleID] = state }
+        // No answer (not running, or the check failed) says nothing about the
+        // permission: keep what macOS or requestAutomation said before.
+        let known = automation[bundleID]
+        if state == .unknown, let known, known != .appNotRunning { return }
+        if state == .appNotRunning, known == .granted || known == .denied { return }
+        guard known != state else { return }
+        automation[bundleID] = state
+        let granted = automation.filter { $0.value == .granted }.keys.sorted()
+        UserDefaults.standard.set(granted, forKey: Self.automationGrantedKey)
     }
 
     // MARK: Requests
@@ -186,8 +200,9 @@ final class KxislandPermissions: ObservableObject {
     /// which shows the macOS dialog the first time. The answer to that event
     /// is the status (the status call itself can hang, see above).
     func requestAutomation(_ player: Player) {
-        let state = automation[player.bundleID] ?? .unknown
-        if state == .denied { return Self.openPrivacy("Privacy_Automation") }
+        let wasDenied = automation[player.bundleID] == .denied
+        // Turned on in System Settings since? Only a running player can tell.
+        if wasDenied, !player.isRunning { return Self.openPrivacy("Privacy_Automation") }
         guard !busy.contains(player.bundleID) else { return }
         busy.insert(player.bundleID)
         Self.logger.notice("get started: asking to control \(player.bundleID, privacy: .public)")
@@ -219,7 +234,8 @@ final class KxislandPermissions: ObservableObject {
             }
             Self.logger.notice("get started: control \(bundleID, privacy: .public) -> \(String(describing: result), privacy: .public)")
             busy.remove(bundleID)
-            if result != .unknown { automation[bundleID] = result }
+            if result != .unknown { setAutomation(bundleID, result) }
+            if wasDenied, result != .granted { Self.openPrivacy("Privacy_Automation") }
         }
     }
 

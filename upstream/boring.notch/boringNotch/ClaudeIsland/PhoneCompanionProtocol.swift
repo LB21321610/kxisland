@@ -278,23 +278,21 @@ enum PhoneCompanionAccess {
 
 // MARK: - Limits
 
-/// Handshake failures: 5 in a row from one address locks it for 5 minutes;
-/// 10 failures in all while a pairing code is open cancels the code.
+/// Handshake failures, counted per address: 5 in a row lock that address for
+/// 5 minutes. They never cancel an open pairing code (120 random bits, open
+/// for 5 minutes), or any device on the Wi-Fi could stop a pairing.
 struct PhoneCompanionFailureLimiter {
     static let perAddressLimit = 5
     static let lockDuration: TimeInterval = 5 * 60
-    static let pairingLimit = 10
 
     private var failures: [String: (count: Int, lockedUntil: Date?)] = [:]
-    private(set) var pairingFailures = 0
 
     func isLocked(_ address: String, now: Date) -> Bool {
         guard let until = failures[address]?.lockedUntil else { return false }
         return now < until
     }
 
-    /// Returns true when the pairing code must be cancelled.
-    mutating func recordFailure(_ address: String, pairing: Bool, now: Date) -> Bool {
+    mutating func recordFailure(_ address: String, now: Date) {
         var entry = failures[address] ?? (0, nil)
         if let until = entry.lockedUntil, now >= until { entry = (0, nil) }
         entry.count += 1
@@ -303,17 +301,10 @@ struct PhoneCompanionFailureLimiter {
             entry.count = 0
         }
         failures[address] = entry
-        guard pairing else { return false }
-        pairingFailures += 1
-        return pairingFailures >= Self.pairingLimit
     }
 
     mutating func recordSuccess(_ address: String) {
         failures[address] = nil
-    }
-
-    mutating func resetPairing() {
-        pairingFailures = 0
     }
 }
 

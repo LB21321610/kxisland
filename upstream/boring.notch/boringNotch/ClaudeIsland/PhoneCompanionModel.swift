@@ -292,12 +292,12 @@ final class PhoneCompanionModel: ObservableObject {
         events.pairingAbandoned = {
             MainActor.assumeIsolated { PhoneCompanionModel.shared.pairingAbandoned() }
         }
-        events.pairingEnded = { used in
+        events.pairingUsed = {
             MainActor.assumeIsolated {
                 let model = PhoneCompanionModel.shared
                 model.pairing = nil
                 model.pairingTimer?.invalidate()
-                model.pairingNote = used ? nil : String(localized: "Too many wrong attempts. The code was cancelled; add the phone again.")
+                model.pairingNote = nil
             }
         }
         events.deviceConnected = { id in
