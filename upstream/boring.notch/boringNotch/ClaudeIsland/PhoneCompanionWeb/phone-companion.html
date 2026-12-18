@@ -34,34 +34,44 @@
     <div id="dots"></div>
   </div>
   <div id="status" hidden></div>
-  <div id="hint" class="hint" hidden><span id="hint-text"></span><button id="hint-close">×</button></div>
+  <div id="hint" class="hint" hidden><span id="hint-text"></span><button id="hint-close" aria-label="close">×</button></div>
   <div id="night"></div>
 </div>
 
 <template id="tpl-clock">
   <section class="page page-clock" data-page="clock">
-    <div class="clock-left">
-      <div class="clock-time"></div>
+    <div class="clock-main">
       <div class="clock-date"></div>
-      <div class="clock-info"><span class="mini mini-weather" hidden></span><span class="mini mini-battery" hidden></span></div>
-      <div class="mini mini-music" hidden></div>
+      <div class="clock-time"><span class="clock-hm"></span><span class="clock-ampm"></span></div>
+      <div class="clock-now" hidden><span class="now-bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="now-text"></span></div>
     </div>
-    <div class="clock-quota" hidden></div>
+    <div class="clock-side" hidden>
+      <div class="side-rows"></div>
+      <div class="side-foot sub" hidden></div>
+    </div>
   </section>
 </template>
 
 <template id="tpl-quota">
   <section class="page page-quota" data-page="quota">
-    <div class="quota-head"><span class="page-title"></span><button class="refresh"></button></div>
+    <header class="page-head">
+      <span class="page-title"></span>
+      <button class="refresh pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4.5v4.2h-4.2"/></svg><span class="refresh-label"></span></button>
+    </header>
     <div class="quota-body"></div>
   </section>
 </template>
 
 <template id="tpl-weather">
   <section class="page page-weather" data-page="weather">
-    <div class="weather-head"><span class="page-title weather-place"></span><span class="weather-age"></span></div>
     <div class="weather-body">
-      <div class="weather-now"><span class="weather-icon"></span><span class="weather-temp"></span></div>
+      <div class="weather-now">
+        <div class="weather-place"></div>
+        <div class="weather-temp"></div>
+        <div class="weather-cond"><span class="weather-icon"></span><span class="weather-cond-text"></span></div>
+        <div class="weather-hilo"></div>
+        <div class="weather-age"></div>
+      </div>
       <div class="weather-side">
         <div class="weather-hours"></div>
         <div class="weather-days"></div>
@@ -75,15 +85,17 @@
   <section class="page page-music" data-page="music">
     <div class="music-bg"></div>
     <div class="music-body">
-      <img class="music-cover" alt="">
+      <div class="music-art"><img class="music-cover" alt=""></div>
       <div class="music-info">
-        <div class="music-title"></div>
-        <div class="music-artist"></div>
+        <div class="music-text">
+          <div class="music-title"></div>
+          <div class="music-artist"></div>
+        </div>
         <div class="music-progress"><div class="music-bar"><div class="music-fill"></div></div><div class="music-times"><span class="music-elapsed"></span><span class="music-duration"></span></div></div>
         <div class="music-buttons">
-          <button class="music-btn" data-cmd="music.previous" aria-label="previous"><svg viewBox="0 0 24 24"><path d="M5 5h2.4v14H5zM19.5 5.6v12.8a.6.6 0 0 1-.92.5L8.6 12.5a.6.6 0 0 1 0-1l9.98-6.4a.6.6 0 0 1 .92.5z"/></svg></button>
-          <button class="music-btn music-play" data-cmd="music.playPause" aria-label="play or pause"><svg class="icon-play" viewBox="0 0 24 24"><path d="M7 4.7v14.6a.7.7 0 0 0 1.06.6l11.9-7.3a.7.7 0 0 0 0-1.2L8.06 4.1A.7.7 0 0 0 7 4.7z"/></svg><svg class="icon-pause" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg></button>
-          <button class="music-btn" data-cmd="music.next" aria-label="next"><svg viewBox="0 0 24 24"><path d="M19 5h-2.4v14H19zM4.5 5.6v12.8a.6.6 0 0 0 .92.5l9.98-6.4a.6.6 0 0 0 0-1L5.42 5.1a.6.6 0 0 0-.92.5z"/></svg></button>
+          <button class="music-btn" data-cmd="music.previous" aria-label="previous"><svg viewBox="0 0 32 24"><path d="M15 4.6v14.8a.8.8 0 0 1-1.24.67L3.2 13.07a1.3 1.3 0 0 1 0-2.14l10.56-7a.8.8 0 0 1 1.24.67zM29 4.6v14.8a.8.8 0 0 1-1.24.67L17.2 13.07a1.3 1.3 0 0 1 0-2.14l10.56-7a.8.8 0 0 1 1.24.67z"/></svg></button>
+          <button class="music-btn music-play" data-cmd="music.playPause" aria-label="play or pause"><svg class="icon-play" viewBox="0 0 24 24"><path d="M6.5 3.9v16.2a1 1 0 0 0 1.52.85l13.1-8.1a1 1 0 0 0 0-1.7L8.02 3.05A1 1 0 0 0 6.5 3.9z"/></svg><svg class="icon-pause" viewBox="0 0 24 24"><rect x="5" y="3.5" width="5" height="17" rx="1.3"/><rect x="14" y="3.5" width="5" height="17" rx="1.3"/></svg></button>
+          <button class="music-btn" data-cmd="music.next" aria-label="next"><svg viewBox="0 0 32 24"><path d="M3 4.6v14.8a.8.8 0 0 0 1.24.67l10.56-7a1.3 1.3 0 0 0 0-2.14l-10.56-7A.8.8 0 0 0 3 4.6zM17 4.6v14.8a.8.8 0 0 0 1.24.67l10.56-7a1.3 1.3 0 0 0 0-2.14l-10.56-7A.8.8 0 0 0 17 4.6z"/></svg></button>
         </div>
       </div>
     </div>

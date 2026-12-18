@@ -45,6 +45,16 @@
     used: 'used', left: 'left', today: 'Today', now: 'Now', d: 'd', h: 'h', m: 'm', paired: 'Paired', wasReset: 'reset',
   };
 
+  Object.assign(T, isZh ? {
+    win: { 300: '5 小时', 10080: '7 天' }, winUsed: (w) => `${w} 已用`, winLeft: (w) => `${w} 剩余`,
+    hilo: (h, l) => `最高 ${h}  最低 ${l}`,
+    cond: ['晴', '大致晴朗', '局部多云', '阴', '雾', '毛毛雨', '雨', '雪', '阵雨', '阵雪', '雷暴'],
+  } : {
+    win: { 300: '5-hour', 10080: 'Weekly' }, winUsed: (w) => `${w} used`, winLeft: (w) => `${w} left`,
+    hilo: (h, l) => `H ${h}  L ${l}`,
+    cond: ['Clear', 'Mostly clear', 'Partly cloudy', 'Cloudy', 'Fog', 'Drizzle', 'Rain', 'Snow', 'Showers', 'Snow showers', 'Thunderstorms'],
+  });
+
   // ---------- storage ----------
   const store = {
     get() { try { const v = JSON.parse(localStorage.getItem(STORE_KEY)); return v && v.id && v.key ? v : null; } catch (e) { return null; } },
@@ -311,7 +321,7 @@
   function setupPage(name, el) {
     if (name === 'quota') {
       const button = el.querySelector('.refresh');
-      button.textContent = T.refresh;
+      button.querySelector('.refresh-label').textContent = T.refresh;
       button.addEventListener('click', () => {
         if (refreshUntil > Date.now()) return;
         if (send('quota.refresh')) { refreshUntil = Date.now() + 60000; tick(); }
@@ -331,7 +341,7 @@
     updateStatus();
     const shown = (m.cfg && m.cfg.pages && m.cfg.pages.length) ? m.cfg.pages : ['clock', 'quota', 'weather', 'music'];
     buildPages(shown);
-    renderQuota(); renderClockQuota(); renderWeather(); renderMusic(); tick();
+    renderQuota(); renderSide(); renderWeather(); renderMusic(); tick();
     updateDots();
     // Events: song change → music 5 s; usage alert → usage 10 s.
     if (prev && prev.music && m.music && (prev.music.title !== m.music.title || prev.music.artist !== m.music.artist)) visit('music', 5);
@@ -349,8 +359,16 @@
   }
 
   const two = (n) => String(n).padStart(2, '0');
-  const timeFmt = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', hourCycle: isZh ? 'h23' : undefined });
-  const dateFmt = new Intl.DateTimeFormat(lang, { weekday: 'long', month: 'long', day: 'numeric' });
+  const timeFmt = new Intl.DateTimeFormat(lang, isZh ? { hour: 'numeric', minute: '2-digit', hourCycle: 'h23' } : { hour: 'numeric', minute: '2-digit' });
+  const mdFmt = new Intl.DateTimeFormat(lang, { month: 'long', day: 'numeric' });
+  const wdFmt = new Intl.DateTimeFormat(lang, { weekday: 'long' });
+  const dateText = (d) => isZh ? `${mdFmt.format(d)} ${wdFmt.format(d)}` : `${wdFmt.format(d)}, ${mdFmt.format(d)}`;
+  /* "19:13", or "7:13" and "PM" set smaller beside it. */
+  function timeParts(d) {
+    let main = '', period = '';
+    for (const p of timeFmt.formatToParts(d)) { if (p.type === 'dayPeriod') period = p.value; else main += p.value; }
+    return [main.trim(), period];
+  }
   /* Weather hours and days in the place's time zone, as the notch shows them. */
   const zoneFormats = new Map();
   function zoneFmt(tz) {
@@ -359,7 +377,7 @@
       const opts = {};
       try { if (tz) { new Intl.DateTimeFormat(lang, { timeZone: tz }); opts.timeZone = tz; } } catch (e) { /* unknown zone: phone's own */ }
       zoneFormats.set(key, {
-        hour: new Intl.DateTimeFormat(lang, isZh ? { ...opts, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } : { ...opts, hour: 'numeric' }),
+        hour: new Intl.DateTimeFormat(lang, isZh ? { ...opts, hour: 'numeric', hourCycle: 'h23' } : { ...opts, hour: 'numeric' }),
         day: new Intl.DateTimeFormat(lang, { ...opts, weekday: 'short' }),
       });
     }
@@ -369,8 +387,9 @@
   function duration(ms) {
     const minutes = Math.max(0, Math.round(ms / 60000));
     const d = Math.floor(minutes / 1440), h = Math.floor((minutes % 1440) / 60), m = minutes % 60;
-    if (d > 0) return `${d}${T.d} ${h}${T.h}`;
-    if (h > 0) return `${h}${T.h} ${m}${T.m}`;
+    const sp = isZh ? '' : ' ';
+    if (d > 0) return `${d}${T.d}${sp}${h}${T.h}`;
+    if (h > 0) return `${h}${T.h}${sp}${m}${T.m}`;
     return `${m}${T.m}`;
   }
   function mmss(s) { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${two(s % 60)}`; }
@@ -378,23 +397,69 @@
   const shownPct = (used) => Math.round(showsRemaining() ? Math.max(0, 100 - used) : used);
   function level(used) { return used >= 90 ? 'bad' : used >= 70 ? 'warn' : ''; }
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
-
-  function weatherIcon(code, isDay) {
-    if (code === 0) return isDay ? '☀️' : '🌙';
-    if (code === 1) return isDay ? '🌤️' : '🌙';
-    if (code === 2) return isDay ? '⛅' : '☁️';
-    if (code === 3) return '☁️';
-    if (code === 45 || code === 48) return '🌫️';
-    if (code >= 51 && code <= 57) return '🌦️';
-    if (code >= 61 && code <= 67) return '🌧️';
-    if (code >= 71 && code <= 77) return '🌨️';
-    if (code >= 80 && code <= 82) return '🌦️';
-    if (code === 85 || code === 86) return '🌨️';
-    if (code >= 95) return '⛈️';
-    return '🌡️';
-  }
+  const winName = (w) => T.win[w.minutes] || w.label;
+  const winCaption = (w) => (showsRemaining() ? T.winLeft : T.winUsed)(winName(w));
   const deg = (t) => `${Math.round(t)}°`;
 
+  // ---------- drawn icons (fixed strings, no data from the Mac) ----------
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  function svgIcon(cls, viewBox, inner) {
+    const svg = document.createElementNS(SVGNS, 'svg');
+    svg.setAttribute('class', cls); svg.setAttribute('viewBox', viewBox); svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = inner;
+    return svg;
+  }
+  const cloudShapes = (fill, stroke) => `<g fill="${fill}"${stroke ? ` stroke="${stroke}" stroke-width="2.6"` : ''}><circle cx="12" cy="11.5" r="5.5"/><circle cx="17" cy="14.8" r="4.2"/><circle cx="7" cy="15" r="4"/><rect x="7" y="14" width="10" height="5"/></g>`;
+  const cloud = (t) => `<g transform="${t || ''}">${cloudShapes('#000', '#000')}${cloudShapes('#ebebf0')}</g>`;
+  const rays = [0, 45, 90, 135, 180, 225, 270, 315].map((a) => {
+    const r = a * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    return `<line x1="${(12 + c * 6.9).toFixed(2)}" y1="${(12 + s * 6.9).toFixed(2)}" x2="${(12 + c * 9.1).toFixed(2)}" y2="${(12 + s * 9.1).toFixed(2)}"/>`;
+  }).join('');
+  const sun = (t) => `<g transform="${t || ''}"><circle cx="12" cy="12" r="4.5" fill="#ffd60a"/><g stroke="#ffd60a" stroke-width="1.9" stroke-linecap="round">${rays}</g></g>`;
+  const moon = (t) => `<g transform="${t || ''}"><path d="M20.6 14.3A8.7 8.7 0 1 1 9.7 3.4a7 7 0 0 0 10.9 10.9z" fill="#ebebf0"/></g>`;
+  const up = 'translate(0 -3.5)';
+  const drops = (len) => `<g stroke="#64d2ff" stroke-width="1.9" stroke-linecap="round">${[8.5, 12.5, 16.5].map((x) => `<line x1="${x}" y1="18" x2="${x - len * .35}" y2="${18 + len}"/>`).join('')}</g>`;
+  const WX = {
+    clearDay: sun(), clearNight: moon(),
+    partDay: sun('translate(-1.6 -1.6) scale(.72)') + cloud('translate(3.2 3.4) scale(.82)'),
+    partNight: moon('translate(-.5 -1) scale(.66)') + cloud('translate(3.2 3.4) scale(.82)'),
+    cloud: cloud('translate(0 -.5)'),
+    fog: cloud(up) + '<g stroke="#8e8e93" stroke-width="1.9" stroke-linecap="round"><line x1="5" y1="18.6" x2="19" y2="18.6"/><line x1="7.5" y1="21.8" x2="16.5" y2="21.8"/></g>',
+    drizzle: cloud(up) + drops(1.6), rain: cloud(up) + drops(3.6),
+    snow: cloud(up) + '<g fill="#f2f2f7">' + [[8, 18.6], [12, 18.6], [16, 18.6], [10, 22], [14, 22]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.2"/>`).join('') + '</g>',
+    storm: cloud(up) + '<path d="M13.2 15.4l-3.7 5h2.8l-1.2 3.6 4.4-5.5h-2.9l1.7-3.1z" fill="#ffd60a"/>',
+  };
+  function condIndex(code) {
+    if (code === 0 || code === 1 || code === 2 || code === 3) return code;
+    if (code === 45 || code === 48) return 4;
+    if (code >= 51 && code <= 57) return 5;
+    if (code >= 61 && code <= 67) return 6;
+    if (code >= 71 && code <= 77) return 7;
+    if (code >= 80 && code <= 82) return 8;
+    if (code === 85 || code === 86) return 9;
+    if (code >= 95) return 10;
+    return 3;
+  }
+  function wxIcon(code, isDay) {
+    const kind = ['', '', 'part', 'cloud', 'fog', 'drizzle', 'rain', 'snow', 'rain', 'snow', 'storm'][condIndex(code)];
+    const key = kind === '' ? (isDay ? 'clearDay' : 'clearNight') : kind === 'part' ? (isDay ? 'partDay' : 'partNight') : kind;
+    return svgIcon('wx', '0 0 24 24', WX[key]);
+  }
+  function batteryIcon(b) {
+    const pct = Math.max(0, Math.min(100, Number(b.percent) || 0));
+    const color = b.charging ? '#30d158' : pct <= 20 ? '#ff453a' : 'rgba(235,235,245,.62)';
+    return svgIcon('batt', '0 0 27 13', `<rect x=".75" y=".75" width="22.5" height="11.5" rx="3.4" fill="none" stroke="rgba(235,235,245,.32)" stroke-width="1"/><rect x="2.5" y="2.5" width="${(19 * pct / 100).toFixed(1)}" height="8" rx="1.8" fill="${color}"/><path d="M24.6 4.6v3.8a2 2 0 0 0 0-3.8z" fill="rgba(235,235,245,.32)"/>`);
+  }
+  function gauge(w) {
+    const g = el('div', 'gauge'), f = el('div', 'gauge-fill');
+    if (level(w.used)) f.classList.add('lvl-' + level(w.used));
+    f.style.width = Math.min(100, Math.max(0, shownPct(w.used))) + '%';
+    g.appendChild(f);
+    return g;
+  }
+  function resetEl(cls, w) { const r = el('span', cls + ' window-reset'); r.dataset.reset = w.resetsAt || ''; return r; }
+
+  // ---------- usage ----------
   function renderQuota() {
     const page = pageEls.quota; if (!page) return;
     const body = page.querySelector('.quota-body');
@@ -405,121 +470,137 @@
       if (!p) continue;
       const box = el('div', 'provider');
       if (p.stale) box.classList.add('stale');
-      const title = el('div', 'provider-name', name);
-      const age = el('span', 'provider-age');
+      const head = el('div', 'prov-head');
+      const age = el('span', 'sub provider-age');
       age.dataset.at = p.at || '';
-      title.appendChild(age);
-      box.appendChild(title);
-      for (const w of p.windows) {
-        const row = el('div', 'window');
-        row.appendChild(el('span', 'window-label', `${w.label} ${showsRemaining() ? T.left : T.used}`));
-        const pct = el('span', 'window-pct', `${shownPct(w.used)}%`);
-        if (level(w.used)) pct.classList.add('lvl-' + level(w.used));
-        row.appendChild(pct);
-        const reset = el('span', 'window-reset');
-        reset.dataset.reset = w.resetsAt || '';
-        if (w.resetsAt && w.resetsAt <= macNow()) pct.classList.add('passed');
-        row.appendChild(reset);
-        box.appendChild(row);
-        const bar = el('div', 'window-bar'), fill = el('div', 'window-fill');
-        if (level(w.used)) fill.classList.add('fill-' + level(w.used));
-        fill.style.width = Math.min(100, Math.max(0, shownPct(w.used))) + '%';
-        bar.appendChild(fill); box.appendChild(bar);
-      }
+      head.append(el('span', 'prov-name', name), age);
+      box.appendChild(head);
+      p.windows.forEach((w, i) => {
+        const lvl = level(w.used), passed = w.resetsAt && w.resetsAt <= macNow();
+        if (i === 0) {
+          const hero = el('div', 'prov-hero');
+          const pct = el('span', 'prov-pct', String(shownPct(w.used)));
+          pct.appendChild(el('small', '', '%'));
+          if (lvl) pct.classList.add('lvl-' + lvl);
+          if (passed) pct.classList.add('passed');
+          const cap = el('div', 'prov-cap');
+          cap.append(el('div', 'label', winCaption(w)), resetEl('sub', w));
+          hero.append(pct, cap);
+          box.append(hero, gauge(w));
+        } else {
+          const row = el('div', 'prov-row');
+          const right = el('span', 'prov-row-pct', `${shownPct(w.used)}%`);
+          if (lvl) right.classList.add('lvl-' + lvl);
+          if (passed) right.classList.add('passed');
+          row.append(el('span', 'label', winCaption(w)), right);
+          box.append(row, gauge(w), resetEl('sub', w));
+        }
+      });
       const forecast = el('div', 'forecast');
       if (p.runOutAt) forecast.textContent = T.runsOut(timeFmt.format(new Date(p.runOutAt)));
       else if (p.lastsUntilReset) forecast.textContent = T.lasts;
-      box.appendChild(forecast);
+      if (forecast.textContent) box.appendChild(forecast);
       if (p.samples && p.samples.length > 1) box.appendChild(sparkline(p.samples));
       body.appendChild(box);
     }
   }
 
+  let sparkId = 0;
   function sparkline(samples) {
-    const ns = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('class', 'spark');
-    svg.setAttribute('viewBox', '0 0 100 100');
-    svg.setAttribute('preserveAspectRatio', 'none');
-    const t0 = samples[0][0], t1 = samples[samples.length - 1][0];
+    const t0 = Number(samples[0][0]), t1 = Number(samples[samples.length - 1][0]);
     const span = Math.max(1, t1 - t0);
-    const d = samples.map((s, i) => `${i ? 'L' : 'M'}${((s[0] - t0) / span * 100).toFixed(2)},${(100 - Math.min(100, Math.max(0, s[1]))).toFixed(2)}`).join(' ');
-    for (const y of [20, 50]) { const l = document.createElementNS(ns, 'line'); l.setAttribute('x1', 0); l.setAttribute('x2', 100); l.setAttribute('y1', y); l.setAttribute('y2', y); svg.appendChild(l); }
-    const path = document.createElementNS(ns, 'path');
-    path.setAttribute('d', d);
-    svg.appendChild(path);
+    const pts = samples.map((s) => [((Number(s[0]) - t0) / span * 100).toFixed(2), (100 - Math.min(100, Math.max(0, Number(s[1]) || 0))).toFixed(2)]);
+    const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0]},${p[1]}`).join(' ');
+    const id = 'spark' + (++sparkId);
+    const svg = svgIcon('spark', '0 0 100 100',
+      `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>` +
+      `<line class="mark" x1="0" x2="100" y1="20" y2="20"/><path d="${line} L${pts[pts.length - 1][0]},100 L${pts[0][0]},100 Z" fill="url(#${id})"/><path class="line" d="${line}"/>`);
+    svg.setAttribute('preserveAspectRatio', 'none');
     return svg;
   }
 
-  /* The clock page's right side: a ring per window (Claude, then Codex). */
-  function renderClockQuota() {
+  // ---------- clock page: the side column ----------
+  function renderSide() {
     const page = pageEls.clock; if (!page) return;
-    const box = page.querySelector('.clock-quota');
-    const q = snap.quota;
-    const providers = q ? [['Claude', q.claude], ['Codex', q.codex]].filter(([, p]) => p && p.windows.length) : [];
-    box.hidden = !providers.length;
-    page.classList.toggle('with-quota', providers.length > 0);
-    box.replaceChildren();
-    const rings = providers.reduce((n, [, p]) => n + Math.min(2, p.windows.length), 0);
-    const d = rings > 2 ? 'min(25vh, 15vw)' : 'min(40vh, 22vw)';
-    for (const [name, p] of providers) {
-      const title = el('div', 'qprov', name);
-      if (p.stale) title.classList.add('stale');
-      box.appendChild(title);
-      for (const w of p.windows.slice(0, 2)) {
-        const ring = el('div', 'qring');
-        ring.style.setProperty('--d', d);
-        if (p.stale) ring.classList.add('stale');
-        const ns = 'http://www.w3.org/2000/svg';
-        const svg = document.createElementNS(ns, 'svg');
-        svg.setAttribute('viewBox', '0 0 36 36');
-        for (const cls of ['ring-bg', 'ring-fg']) {
-          const c = document.createElementNS(ns, 'circle');
-          c.setAttribute('class', cls); c.setAttribute('cx', 18); c.setAttribute('cy', 18); c.setAttribute('r', 15);
-          svg.appendChild(c);
-        }
-        const fg = svg.lastChild;
-        fg.style.strokeDashoffset = String(94.25 * (1 - Math.min(100, Math.max(0, shownPct(w.used))) / 100));
-        fg.style.stroke = w.used >= 90 ? 'var(--bad)' : w.used >= 70 ? 'var(--warn)' : 'var(--ok)';
-        const text = el('div', 'qring-text');
-        text.append(el('div', 'qring-pct', `${shownPct(w.used)}%`), el('div', 'qring-label', `${w.label} ${showsRemaining() ? T.left : T.used}`));
-        ring.append(svg, text);
-        const reset = el('div', 'qring-reset window-reset');
-        reset.dataset.reset = w.resetsAt || '';
-        const cell = el('div', 'qcell');
-        cell.append(ring, reset);
-        box.appendChild(cell);
-      }
+    const side = page.querySelector('.clock-side'), rows = side.querySelector('.side-rows');
+    rows.replaceChildren();
+    const w = snap.weather;
+    if (w) {
+      const row = el('div', 'side-row'), top = el('div', 'side-top');
+      const label = el('span', 'label');
+      label.append(wxIcon(w.now.code, w.now.isDay), el('span', '', w.place || T.weather));
+      top.append(label, el('span', 'side-value', deg(w.now.temp)));
+      const d0 = w.days && w.days[0];
+      row.append(top, el('div', 'sub', T.cond[condIndex(w.now.code)] + (d0 ? '  ' + T.hilo(deg(d0.hi), deg(d0.lo)) : '')));
+      rows.appendChild(row);
     }
+    const q = snap.quota;
+    for (const [name, p] of q ? [['Claude', q.claude], ['Codex', q.codex]] : []) {
+      if (!p || !p.windows.length) continue;
+      const win = p.windows[0];
+      const row = el('div', 'side-row'), top = el('div', 'side-top');
+      if (p.stale) row.classList.add('stale');
+      const value = el('span', 'side-value', `${shownPct(win.used)}%`);
+      if (level(win.used)) value.classList.add('lvl-' + level(win.used));
+      top.append(el('span', 'label', name), value);
+      const sub = el('div', 'sub', winCaption(win));
+      if (win.resetsAt) { sub.append(' · '); sub.appendChild(resetEl('', win)); }
+      row.append(top, gauge(win), sub);
+      rows.appendChild(row);
+    }
+    const foot = side.querySelector('.side-foot'), b = snap.battery || [];
+    foot.hidden = !b.length;
+    foot.replaceChildren(...b.slice(0, 3).map((x) => {
+      const s = el('span');
+      s.append(batteryIcon(x), el('span', '', `${x.name} ${x.percent == null ? '–' : x.percent + '%'}`));
+      return s;
+    }));
+    const any = rows.children.length > 0 || b.length > 0;
+    side.hidden = !any;
+    page.classList.toggle('solo', !any);
   }
 
+  // ---------- weather ----------
   function renderWeather() {
     const page = pageEls.weather; if (!page) return;
     const w = snap.weather;
     page.querySelector('.weather-body').hidden = !w;
-    page.querySelector('.empty').hidden = !!w;
-    page.querySelector('.empty').textContent = T.noWeather;
-    page.querySelector('.weather-place').textContent = (w && w.place) || T.weather;
+    const empty = page.querySelector('.empty');
+    empty.hidden = !!w;
+    empty.textContent = T.noWeather;
     if (!w) return;
-    page.querySelector('.weather-icon').textContent = weatherIcon(w.now.code, w.now.isDay);
+    page.querySelector('.weather-place').textContent = w.place || T.weather;
     page.querySelector('.weather-temp').textContent = deg(w.now.temp);
-    const hours = page.querySelector('.weather-hours');
-    hours.replaceChildren(...w.hours.map((h) => {
-      const c = el('div', 'cell');
-      const label = h === w.hours[0] ? T.now : zoneFmt(w.tz).hour.format(new Date(h.time));
-      c.append(el('span', 't', label), el('span', '', weatherIcon(h.code, h.isDay)), el('span', '', deg(h.temp)), el('span', 'p', h.pop ? `${h.pop}%` : ''));
+    page.querySelector('.weather-icon').replaceChildren(wxIcon(w.now.code, w.now.isDay));
+    page.querySelector('.weather-cond-text').textContent = T.cond[condIndex(w.now.code)];
+    const d0 = w.days[0];
+    page.querySelector('.weather-hilo').textContent = d0 ? T.hilo(deg(d0.hi), deg(d0.lo)) : '';
+    const fmt = zoneFmt(w.tz);
+    page.querySelector('.weather-hours').replaceChildren(...w.hours.slice(0, 6).map((h, i) => {
+      const c = el('div', 'hour');
+      c.append(el('span', 't', i === 0 ? T.now : fmt.hour.format(new Date(h.time))), wxIcon(h.code, h.isDay), el('span', '', deg(h.temp)), el('span', 'p', h.pop ? `${h.pop}%` : ''));
       return c;
     }));
-    const days = page.querySelector('.weather-days');
-    days.replaceChildren(...w.days.map((d, i) => {
-      const c = el('div', 'cell');
-      const hi = el('span', '', deg(d.hi)), lo = el('span', 'lo', ' ' + deg(d.lo));
-      const temps = el('span'); temps.append(hi, lo);
-      c.append(el('span', 't', i === 0 ? T.today : zoneFmt(w.tz).day.format(new Date(d.date + 12 * 3600000))), el('span', '', weatherIcon(d.code, true)), temps, el('span', 'p', d.pop ? `${d.pop}%` : ''));
+    const days = w.days.slice(0, 5);
+    const lo = Math.min(...days.map((d) => d.lo)), hi = Math.max(...days.map((d) => d.hi));
+    const span = Math.max(1, hi - lo);
+    page.querySelector('.weather-days').replaceChildren(...days.map((d, i) => {
+      const c = el('div', 'day');
+      const range = el('div', 'range'), fill = el('i');
+      const a = (d.lo - lo) / span * 100, width = Math.max(4, (d.hi - d.lo) / span * 100);
+      fill.style.left = a + '%';
+      fill.style.width = width + '%';
+      fill.style.backgroundSize = `${(100 / width * 100).toFixed(1)}% 100%`;
+      fill.style.backgroundPosition = `${width >= 100 ? 0 : (a / (100 - width) * 100).toFixed(1)}% 0`;
+      range.appendChild(fill);
+      if (i === 0) { const dot = el('b'); dot.style.left = Math.min(100, Math.max(0, (w.now.temp - lo) / span * 100)) + '%'; range.appendChild(dot); }
+      c.append(el('span', 't', i === 0 ? T.today : fmt.day.format(new Date(d.date + 12 * 3600000))), wxIcon(d.code, true),
+        el('span', 'p', d.pop ? `${d.pop}%` : ''), el('span', 'lo', deg(d.lo)), range, el('span', 'hi', deg(d.hi)));
       return c;
     }));
   }
 
+  // ---------- music ----------
   function renderMusic() {
     const page = pageEls.music; if (!page) return;
     const m = snap.music;
@@ -531,6 +612,7 @@
     page.querySelector('.music-title').textContent = m.title;
     page.querySelector('.music-artist').textContent = [m.artist, m.album].filter(Boolean).join(' — ');
     page.querySelector('.music-play').classList.toggle('playing', !!m.playing);
+    page.classList.toggle('paused', !m.playing);
     page.querySelector('.music-duration').textContent = mmss(m.duration);
     page.querySelector('.music-bg').style.backgroundColor = m.tint || '#222';
     showCover();
@@ -561,9 +643,13 @@
     const now = new Date();
     const clock = pageEls.clock;
     if (clock) {
-      clock.querySelector('.clock-time').textContent = timeFmt.format(now);
-      clock.querySelector('.clock-date').textContent = dateFmt.format(now);
-      renderCorner(clock);
+      const [hm, period] = timeParts(now);
+      clock.querySelector('.clock-hm').textContent = hm;
+      clock.querySelector('.clock-ampm').textContent = period;
+      clock.querySelector('.clock-date').textContent = dateText(now);
+      const m = snap && snap.music, line = clock.querySelector('.clock-now');
+      line.hidden = !(m && m.playing);
+      if (m) line.querySelector('.now-text').textContent = m.title + (m.artist ? ' — ' + m.artist : '');
     }
     if (snap) {
       const mac = macNow();
@@ -575,10 +661,11 @@
       if (quota) {
         quota.querySelectorAll('.provider-age').forEach((a) => {
           const at = Number(a.dataset.at);
-          a.textContent = at ? ' · ' + T.ago(Math.floor((mac - at) / 60000)) : '';
+          a.textContent = at ? T.ago(Math.floor((mac - at) / 60000)) : '';
         });
         const wait = Math.ceil((refreshUntil - now.getTime()) / 1000);
-        quota.querySelector('.refresh').textContent = wait > 0 ? T.refreshWait(wait) : T.refresh;
+        quota.querySelector('.refresh-label').textContent = wait > 0 ? T.refreshWait(wait) : T.refresh;
+        quota.querySelector('.refresh').classList.toggle('waiting', wait > 0);
       }
       const weather = pageEls.weather;
       if (weather && snap.weather && snap.weather.fetchedAt) weather.querySelector('.weather-age').textContent = T.ago(Math.floor((mac - snap.weather.fetchedAt) / 60000));
@@ -593,18 +680,6 @@
     const hour = now.getHours();
     document.body.classList.toggle('night', hour >= 22 || hour < 7);
     if (!connected) updateStatus();
-  }
-
-  function renderCorner(clock) {
-    const w = snap && snap.weather, mw = clock.querySelector('.mini-weather');
-    mw.hidden = !w;
-    if (w) mw.textContent = `${weatherIcon(w.now.code, w.now.isDay)} ${deg(w.now.temp)}`;
-    const m = snap && snap.music, mm = clock.querySelector('.mini-music');
-    mm.hidden = !(m && m.playing);
-    if (m) mm.textContent = `♪ ${m.title}${m.artist ? ' · ' + m.artist : ''}`;
-    const b = snap && snap.battery, mb = clock.querySelector('.mini-battery');
-    mb.hidden = !(b && b.length);
-    if (b && b.length) mb.textContent = b.slice(0, 3).map((x) => `${x.name} ${x.percent == null ? '–' : x.percent + '%'}${x.charging ? '⚡' : ''}`).join('  ');
   }
 
   setInterval(tick, 1000);
