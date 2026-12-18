@@ -266,6 +266,10 @@ private struct PhoneCompanionAddSheet: View {
                 Text(verbatim: pairing.code)
                     .font(.system(.title3, design: .monospaced))
                     .textSelection(.enabled)
+            } else if model.isReadingKeys {
+                Text("Reading the phone keys in the Keychain. If macOS asks, allow it.")
+                    .foregroundStyle(.secondary)
+                    .frame(width: 456, alignment: .leading)
             } else {
                 Text(model.pairingNote ?? String(localized: "The phone is being checked. Look for the window asking to allow it."))
                     .foregroundStyle(.secondary)

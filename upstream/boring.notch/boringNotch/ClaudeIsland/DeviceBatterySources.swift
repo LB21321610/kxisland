@@ -101,9 +101,15 @@ enum ClassicBluetoothReader {
     }
 
     /// Whether the device is connected now, and what can be read from it.
+    /// IOBluetooth keeps the last levels of a device that has gone, so they
+    /// only count while it is connected; the registry lists what is there now
+    /// (also a keyboard on its cable).
     static func read(id: String) -> (connected: Bool, reading: DeviceReading?) {
-        guard let device = device(for: id) else { return (false, nil) }
-        return (device.isConnected(), reading(of: device, id: id))
+        guard let device = device(for: id), device.isConnected() else {
+            let entry = RegistryBatteryReader.readAll()[id]
+            return (false, entry.map { DeviceReading(single: $0.percent, charging: $0.charging) })
+        }
+        return (true, reading(of: device, id: id))
     }
 
     static func reading(of device: IOBluetoothDevice, id: String) -> DeviceReading? {

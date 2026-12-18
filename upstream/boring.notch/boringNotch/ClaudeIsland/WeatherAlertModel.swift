@@ -294,6 +294,7 @@ final class WeatherAlertModel: ObservableObject {
         let defaults = UserDefaults.standard
         let stored = defaults.dictionary(forKey: WeatherAlertSettings.marksKey) as? [String: Double] ?? [:]
         var marks = WeatherAlertMarks(stored)
+        marks.refresh(officialAlerts, at: now)
         marks.prune(now)
         if marks.entries != stored { defaults.set(marks.entries, forKey: WeatherAlertSettings.marksKey) }
         // Lines waiting or on screen count as marked here.
@@ -378,7 +379,16 @@ final class WeatherAlertModel: ObservableObject {
             guard let self else { return }
             self.officialFetching = false
             let milliseconds = Int(Date().timeIntervalSince(started) * 1000)
-            guard self.isEnabled, self.currentPlace?.id == id else { return }
+            guard self.isEnabled else { return }
+            guard self.currentPlace?.id == id else {
+                // The place changed meanwhile, and its own request was turned
+                // away because this one was running: ask for it now.
+                if WeatherAlertSettings.isOfficialEnabled, self.currentPlace != nil {
+                    ClaudeIslandModel.logger.info("weather alerts: place changed during the official request, asking again")
+                    self.fetchOfficialAlerts(now: Date())
+                }
+                return
+            }
             if !failures.isEmpty {
                 self.officialBackoff = min(max(self.officialBackoff * 2, 60), 30 * 60)
                 self.officialBackoffUntil = Date().addingTimeInterval(self.officialBackoff)

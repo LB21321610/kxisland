@@ -231,6 +231,8 @@ struct WeatherAlertMarks: Equatable, Sendable {
     var entries: [String: Double]
 
     static let keep: TimeInterval = 48 * 3600
+    /// How old the mark of an alert still in force gets before it is renewed.
+    static let refreshAfter: TimeInterval = 3600
     static let sameStart: TimeInterval = 2 * 3600
 
     init(_ entries: [String: Double] = [:]) { self.entries = entries }
@@ -271,6 +273,16 @@ struct WeatherAlertMarks: Equatable, Sendable {
 
     mutating func mark(_ alert: WeatherOfficialAlert, at now: Date) {
         entries[Self.key(alert)] = now.timeIntervalSince1970
+    }
+
+    /// Official alerts can last for days: the marks of those still in force are
+    /// renewed, so `keep` counts from when an alert was last seen.
+    mutating func refresh(_ active: [WeatherOfficialAlert], at now: Date) {
+        let keys = Set(active.map(\.dedupKey))
+        for (key, time) in entries where key.hasPrefix("o|") && now.timeIntervalSince1970 - time > Self.refreshAfter {
+            let parts = key.split(separator: "|", maxSplits: 3, omittingEmptySubsequences: false)
+            if parts.count == 4, keys.contains(String(parts[3])) { entries[key] = now.timeIntervalSince1970 }
+        }
     }
 
     mutating func prune(_ now: Date) {

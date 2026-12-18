@@ -456,6 +456,7 @@ struct ClaudeSessionChatView: View {
         case .claudeHidden: return String(localized: "Claude is hidden (Cmd-H).")
         case .windowMinimised: return String(localized: "Claude's window is minimised.")
         case .couldNotSwitch: return String(localized: "Couldn't find this session in Claude's sidebar.")
+        case .paneNotReady: return String(localized: "Claude didn't show this session in time, so nothing was sent.")
         case .noComposer: return String(localized: "Couldn't find Claude's message box.")
         case .sessionRunning: return String(localized: "Claude is still running.")
         case .draftStuck, .textDidNotLand: return String(localized: "Couldn't put the text in Claude's message box.")

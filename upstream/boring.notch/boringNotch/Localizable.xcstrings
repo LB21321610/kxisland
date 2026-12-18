@@ -7521,6 +7521,22 @@
         }
       }
     },
+    "Claude didn't show this session in time, so nothing was sent." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude didn't show this session in time, so nothing was sent."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude 没有及时显示这个会话，所以没有发送。"
+          }
+        }
+      }
+    },
     "Claude indicator in the closed notch, next to music when it plays" : {
       "localizations" : {
         "en" : {
@@ -24064,6 +24080,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在读取 %@… 如果 iPhone 弹出配对请求，点同意。"
+          }
+        }
+      }
+    },
+    "Reading the phone keys in the Keychain. If macOS asks, allow it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading the phone keys in the Keychain. If macOS asks, allow it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在读取钥匙串里的手机密钥。如果 macOS 询问，请点允许。"
           }
         }
       }

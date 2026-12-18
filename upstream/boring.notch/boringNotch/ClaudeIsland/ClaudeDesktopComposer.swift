@@ -10,8 +10,9 @@
 //  the labels are localised ("发送" / "Send"), the sidebar may be collapsed.
 //
 //  Every step is checked and the send is abandoned on any doubt: Send is only
-//  pressed when the page URL ends with the target session id, the field holds
-//  exactly the text, and the Send button is enabled. Logs steps and reasons,
+//  pressed when the page URL ends with the target session id, the pane below it
+//  shows that session too (the URL can change first), the field holds exactly
+//  the text, and the Send button is enabled. Logs steps and reasons,
 //  never the message.
 //
 
@@ -24,7 +25,7 @@ enum ClaudeSendRoute: String, Sendable {
 }
 
 enum ClaudeSendFailure: String, Error, Sendable {
-    case notTrusted, notRunning, noWindow, claudeHidden, windowMinimised, couldNotSwitch, noComposer
+    case notTrusted, notRunning, noWindow, claudeHidden, windowMinimised, couldNotSwitch, paneNotReady, noComposer
     case sessionRunning, draftStuck, textDidNotLand, sendUnavailable, pressFailed
 }
 
@@ -91,6 +92,11 @@ final class ClaudeDesktopComposer: @unchecked Sendable {
         var dryRun = false
         /// The box's draft, taken out and not seen back in it.
         private(set) var lostDraft: String?
+        /// The main pane right before the last click that switched sessions.
+        private var paneBefore: Pane?
+        /// Nothing but the target was opened on the way, so any change since
+        /// `paneBefore` is the target appearing.
+        private var switchedDirectly = true
 
         init(text: String, target: ClaudeDesktopSession, allowDeepLink: Bool) {
             self.text = text
@@ -146,6 +152,10 @@ final class ClaudeDesktopComposer: @unchecked Sendable {
                 } else {
                     restore(before, route: .sidebar, page: page)
                     return .failed(.couldNotSwitch)
+                }
+                guard paneShowsTarget(page) else {
+                    restore(before, route: route, page: page)
+                    return .failed(.paneNotReady)
                 }
             }
             log("route \(route.rawValue) front=\(Self.frontApp())")
@@ -207,6 +217,7 @@ final class ClaudeDesktopComposer: @unchecked Sendable {
                 return b
             }
             let onTarget = Self.showing(page) == target.localID
+                && Self.composer(in: page).map { CFEqual($0, field) } == true
             let landed = Self.comparable(Self.value(field)) == Self.comparable(text)
             log("checks onTarget=\(onTarget) landed=\(landed) sendEnabled=\(button != nil) buttons=\(Self.buttonLabels(near: field))")
             guard onTarget, landed, let button else {
@@ -280,6 +291,8 @@ final class ClaudeDesktopComposer: @unchecked Sendable {
                     let row = rows[tried]
                     tried += 1
                     let from = Self.showing(page)
+                    paneBefore = Self.pane(in: page)
+                    switchedDirectly = tried == 1
                     guard AXUIElementPerformAction(row, kAXPressAction as CFString) == .success else { continue }
                     let now = wait(3) { () -> String? in
                         let showing = Self.showing(page)
@@ -349,10 +362,39 @@ final class ClaudeDesktopComposer: @unchecked Sendable {
 
         private func switchByLink(to id: String, in page: AXUIElement) -> Bool {
             guard ClaudeDesktopSessionIndex.isValidLocalID(id) else { return false }
+            // After the sidebar, another session may still be appearing.
+            switchedDirectly = paneBefore == nil
+            paneBefore = Self.pane(in: page)
             Self.openLink("claude://code/continue?session=\(id)")
             let ok = wait(5, { Self.showing(page) == id ? true : nil }) != nil
             log("deep link showing target=\(ok)")
             return ok
+        }
+
+        /// The page URL changes before the pane does, and the old message box is
+        /// still there for a moment. Waits until the pane shows the target: a
+        /// message of its transcript that was not there before or, when only
+        /// the target was opened and the old messages are gone, its title where
+        /// another one was, or its title with a new message box.
+        private func paneShowsTarget(_ page: AXUIElement) -> Bool {
+            let before = paneBefore ?? Pane()
+            let transcript = ClaudeTranscriptTail.transcriptURL(sessionID: target.cliSessionID, knownPath: nil)
+                .flatMap { try? Data(contentsOf: $0, options: .mappedIfSafe) } ?? Data()
+            var checked = before.messageIDs
+            let sign = wait(4) { () -> String? in
+                guard Self.showing(page) == target.localID else { return nil }
+                let now = Self.pane(in: page)
+                for id in now.messageIDs where checked.insert(id).inserted {
+                    if transcript.range(of: Data("\"uuid\":\"\(id)\"".utf8)) != nil { return "message" }
+                }
+                guard switchedDirectly, now.messageIDs.isDisjoint(with: before.messageIDs),
+                      let title = now.title, title == Self.trimmed(target.title) else { return nil }
+                if let old = before.title, old != title { return "title" }
+                if let old = before.field, let field = now.field, !CFEqual(old, field) { return "message box" }
+                return nil
+            }
+            log("pane shows target=\(sign != nil) by \(sign ?? "nothing") direct=\(switchedDirectly)")
+            return sign != nil
         }
 
         /// Step 8: back to the session that was showing, the same way we came.
@@ -563,9 +605,37 @@ final class ClaudeDesktopComposer: @unchecked Sendable {
             firstIn(sidebar(page), limit: 2000, { role($0) == "AXButton" && labels.contains(label($0)) })
         }
 
+        /// What tells one session's pane from another's.
+        struct Pane {
+            var title: String?
+            var field: AXUIElement?
+            /// Ids of the messages drawn now; the transcript has the same ones.
+            var messageIDs: Set<String> = []
+        }
+
+        static func pane(in page: AXUIElement) -> Pane {
+            let root = mainPane(in: page)
+            var pane = Pane(field: composer(in: page))
+            if let bar = firstIn(root, { classes($0).contains("epitaxy-titlebar") }),
+               let heading = firstIn(bar, { role($0) == "AXHeading" }) {
+                pane.title = trimmed([title(heading), label(heading)].first { !trimmed($0).isEmpty } ?? "")
+            }
+            for element in all(in: root, { _ in true }) {
+                let id = string(element, "AXDOMIdentifier")
+                if let range = id.range(of: "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", options: .regularExpression) {
+                    pane.messageIDs.insert(String(id[range]))
+                }
+            }
+            return pane
+        }
+
+        static func mainPane(in page: AXUIElement) -> AXUIElement {
+            firstIn(page, { classes($0).contains("dframe-pane-primary") }) ?? page
+        }
+
         /// The only ProseMirror text area in the main pane.
         static func composer(in page: AXUIElement) -> AXUIElement? {
-            let pane = firstIn(page, { classes($0).contains("dframe-pane-primary") }) ?? page
+            let pane = mainPane(in: page)
             let fields = all(in: pane, { role($0) == "AXTextArea" && classes($0).contains("ProseMirror") })
             return fields.count == 1 ? fields[0] : nil
         }
