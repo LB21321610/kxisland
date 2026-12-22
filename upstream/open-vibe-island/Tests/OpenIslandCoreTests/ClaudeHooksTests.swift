@@ -589,6 +589,63 @@ struct ClaudeHooksTests {
         }
     }
 
+    /// kxisland: a refused tool call leaves the turn running; only Stop ends it.
+    @Test
+    func claudePermissionDeniedKeepsSessionRunning() async throws {
+        let socketURL = BridgeSocketLocation.uniqueTestURL()
+        let server = BridgeServer(socketURL: socketURL)
+        try server.start()
+        defer { server.stop() }
+
+        let observer = LocalBridgeClient(socketURL: socketURL)
+        let stream = try observer.connect()
+        defer { observer.disconnect() }
+        try await observer.send(.registerClient(role: .observer))
+        var iterator = stream.makeAsyncIterator()
+
+        for name in [ClaudeHookEventName.userPromptSubmit, .permissionDenied, .stop] {
+            let payload = ClaudeHookPayload(
+                cwd: "/tmp/worktree",
+                hookEventName: name,
+                sessionID: "claude-session-denied",
+                toolName: name == .permissionDenied ? "Bash" : nil
+            )
+            _ = try BridgeCommandClient(socketURL: socketURL).send(.processClaudeHook(payload))
+        }
+
+        var state = SessionState()
+        var phases: [SessionPhase] = []
+        var completions = 0
+        while completions == 0 {
+            guard let event = try await iterator.next() else { break }
+            state.apply(event)
+            if case .activityUpdated = event, let phase = state.session(id: "claude-session-denied")?.phase {
+                phases.append(phase)
+            }
+            if case .sessionCompleted = event { completions += 1 }
+        }
+        // The prompt and the refusal both leave it running; then Stop.
+        #expect(phases == [.running, .running])
+        #expect(completions == 1)
+    }
+
+    /// kxisland: denying in the notch ends the turn only with `interrupt`.
+    @Test
+    func denyingClaudePermissionEndsTurnOnlyWithInterrupt() {
+        for (interrupt, expected) in [(false, SessionPhase.running), (true, .completed)] {
+            var state = SessionState(sessions: [
+                AgentSession(
+                    id: "s", title: "s", tool: .claudeCode, phase: .waitingForApproval,
+                    summary: "Needs approval", updatedAt: .now,
+                    permissionRequest: PermissionRequest(title: "Bash", summary: "Bash", affectedPath: "")
+                ),
+            ])
+            state.resolvePermission(sessionID: "s", resolution: .deny(message: nil, interrupt: interrupt))
+            #expect(state.session(id: "s")?.phase == expected)
+            #expect(state.session(id: "s")?.permissionRequest == nil)
+        }
+    }
+
     @Test
     func claudeAskUserQuestionReturnsUpdatedAnswers() async throws {
         let socketURL = BridgeSocketLocation.uniqueTestURL()

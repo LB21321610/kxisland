@@ -921,11 +921,14 @@ public final class BridgeServer: @unchecked Sendable {
             synchronizeClaudeJumpTarget(for: payload)
             synchronizeClaudeMetadata(for: payload)
 
+            // One refused call does not end the turn: the model is told and
+            // keeps working. Stop, StopFailure or SessionEnd settles it.
             emit(
-                .sessionCompleted(
-                    SessionCompleted(
+                .activityUpdated(
+                    SessionActivityUpdated(
                         sessionID: payload.sessionID,
                         summary: payload.error ?? "\(payload.resolvedAgentTool.displayName) permission was denied.",
+                        phase: .running,
                         timestamp: .now
                     )
                 )
@@ -3258,7 +3261,8 @@ public final class BridgeServer: @unchecked Sendable {
                 .deny(message: message ?? "Permission denied in Open Island.", interrupt: interrupt)
             )
             summary = message ?? "Permission denied in Open Island."
-            phase = .completed
+            // Only a deny with interrupt ends the turn; otherwise Claude goes on.
+            phase = interrupt ? .completed : .running
 
         case let (.question(payload, _), .allowOnce(updatedInput, updatedPermissions)):
             let finalInput = updatedInput ?? payload.toolInput
@@ -3274,7 +3278,7 @@ public final class BridgeServer: @unchecked Sendable {
                 .deny(message: message ?? fallback, interrupt: interrupt)
             )
             summary = message ?? fallback
-            phase = .completed
+            phase = interrupt ? .completed : .running
         }
 
         emit(
