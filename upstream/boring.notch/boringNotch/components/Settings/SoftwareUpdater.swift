@@ -47,21 +47,21 @@ struct UpdaterSettingsView: View {
     }
     
     var body: some View {
-        Section {
-            Toggle("Automatically check for updates", isOn: $automaticallyChecksForUpdates)
+        SettingsSection("Software updates") {
+            SettingsToggle("Automatically check for updates", isOn: $automaticallyChecksForUpdates)
                 .onChange(of: automaticallyChecksForUpdates) { _, newValue in
                     updater.automaticallyChecksForUpdates = newValue
                 }
-            
-            Toggle("Automatically download updates", isOn: $automaticallyDownloadsUpdates)
+            SettingsToggle("Automatically download updates", isOn: $automaticallyDownloadsUpdates)
                 .disabled(!automaticallyChecksForUpdates)
                 .onChange(of: automaticallyDownloadsUpdates) { _, newValue in
                     updater.automaticallyDownloadsUpdates = newValue
                 }
-        } header: {
             HStack {
-                Text("Software updates")
+                Spacer()
+                CheckForUpdatesView(updater: updater)
             }
+            .padding(.vertical, 8)
         }
     }
 }

@@ -90,6 +90,11 @@ enum ClaudeIslandDebugControl {
                 SettingsWindowController.shared.window?.close()
                 return
             }
+            if pane.hasPrefix("search") {
+                NotificationCenter.default.post(name: Notification.Name("kxisland.debugSettingsSearch"),
+                                                object: pane == "search!" ? nil : String(pane.dropFirst("search:".count)))
+                return
+            }
             SettingsWindowController.shared.showWindow()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                 NotificationCenter.default.post(name: Notification.Name("kxisland.selectSettingsTab"), object: pane)

@@ -6,28 +6,17 @@
 //  kxisland needs: each row shows whether it is allowed, and its button shows
 //  the system dialog (or opens the right System Settings page if it was turned
 //  down). The first-launch window no longer asks for anything; it ends here.
-//  The other panes keep their own buttons.
+//  The other pages keep their own buttons.
 //
 
 import Combine
 import SwiftUI
 
 enum KxislandGetStarted {
-    static let tab = "Get started"
-
-    /// Settings opens here until the Claude hooks are installed.
-    @MainActor static var initialTab: String {
-        ClaudeHookSetup.shared.isInstalled ? "General" : tab
-    }
-
-    static func open(_ tab: String) {
-        NotificationCenter.default.post(name: NSNotification.Name("kxisland.selectSettingsTab"), object: tab)
-    }
-
     /// Opens the Settings window on this page (from the first-launch window).
     @MainActor static func showWindow() {
+        SettingsNavigator.shared.go(to: .start)
         SettingsWindowController.shared.showWindow()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { open(tab) }
     }
 }
 
@@ -54,118 +43,31 @@ struct KxislandGetStartedView: View {
     }
 
     private typealias Action = (title: LocalizedStringKey, run: () -> Void)
+    /// The settings that go with a row.
+    private typealias Place = (page: SettingsPage, sub: SettingsSubpage?)
 
     var body: some View {
-        Form {
-            Section {
-                Text("Everything kxisland asks macOS for is on this page. Each button shows the macOS dialog; if you turned it down before, it opens the right page in System Settings instead. Nothing is asked until you click.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Section {
-                row(
-                    mark: setup.isInstalled ? .done : .todo,
-                    title: "Claude Code hooks",
-                    detail: setup.isInstalled
-                        ? Text("Installed. Permission and question cards, the Claude indicator and the Claude tab work.")
-                        : Text("Needed for everything Claude in the notch. Installing edits ~/.claude/settings.json (a backup is saved first)."),
-                    error: setup.lastError,
-                    action: setup.isInstalled ? nil : ("Install", { setup.install() }),
-                    secondary: ("Open AI", { KxislandGetStarted.open("Claude") })
-                )
-                row(
-                    mark: usageDone ? .done : .todo,
-                    title: "Claude usage (Keychain)",
-                    detail: usageDone
-                        ? Text("Read. The closed notch and the Usage tab show your quota.")
-                        : Text("Click Refresh now and choose Always Allow when macOS asks for Keychain access. Without it, the usage is read through Claude Code instead."),
-                    action: usageDone ? nil : ("Refresh now", { quota.reloadNow(reason: "get started", userInitiated: true) })
-                )
-            } header: {
-                Text("Needed for Claude")
-            }
-
-            Section {
-                permissionRow(
-                    permissions.accessibility,
-                    title: "Accessibility",
-                    detail: Text("Lets the volume and brightness HUD replace the system one, and lets the notch send messages to the Claude app."),
-                    ask: permissions.requestAccessibility
-                )
-                audioRow
-                ForEach(KxislandPermissions.players.filter(\.isInstalled)) { player in
-                    automationRow(player)
-                }
-            } header: {
-                Text("Recommended")
-            }
-
-            Section {
-                if permissions.hasCamera {
-                    permissionRow(
-                        permissions.camera,
-                        title: "Camera",
-                        detail: Text("For the mirror in the notch. Nothing is recorded."),
-                        ask: permissions.requestCamera
-                    )
-                }
-                permissionRow(
-                    permissions.calendar,
-                    title: "Calendar",
-                    detail: Text("Shows your upcoming events in the notch."),
-                    ask: permissions.requestCalendar
-                )
-                permissionRow(
-                    permissions.reminders,
-                    title: "Reminders",
-                    detail: Text("Shows your reminders next to the events."),
-                    ask: permissions.requestReminders
-                )
-                permissionRow(
-                    location.servicesEnabled ? permissions.location : .denied,
-                    title: "Location",
-                    detail: location.servicesEnabled
-                        ? Text("Weather for where you are. Only coordinates rounded to about 1 km leave this Mac. You can pick a city in Weather instead.")
-                        : Text("Location Services is off in System Settings."),
-                    ask: permissions.requestLocation,
-                    secondary: ("Open Weather", { KxislandGetStarted.open("Weather") })
-                )
-                permissionRow(
-                    permissions.bluetooth,
-                    title: "Bluetooth",
-                    detail: devices.devices.isEmpty
-                        ? Text("Reads the battery of the iPhone or AirPods you add in Devices.")
-                        : Text("Reads the battery of the iPhone or AirPods you add in Devices.") + Text(verbatim: " · ") + Text("\(devices.devices.count) added"),
-                    ask: permissions.requestBluetooth,
-                    secondary: ("Open Devices", { KxislandGetStarted.open("Devices") })
-                )
-                if codexSetup.isCodexPresent {
-                    row(
-                        mark: codexSetup.isInstalled ? .done : .optional,
-                        title: "Codex hooks",
-                        detail: codexSetup.isInstalled ? Text("Installed.") : Text("Shows Codex sessions and cards in the notch too."),
-                        error: codexSetup.lastError,
-                        action: codexSetup.isInstalled ? nil : ("Install", { codexSetup.install() }),
-                        secondary: ("Open AI", { KxislandGetStarted.open("Claude") })
-                    )
-                }
-                row(
-                    mark: phone.isEnabled ? .done : .optional,
-                    title: "Phone second screen",
-                    detail: phone.isEnabled
-                        ? Text("On.")
-                        : Text("Turn it on in Phone. The first time, macOS may ask whether to accept incoming connections: allow it, or the phone can't connect."),
-                    action: nil,
-                    secondary: ("Open Phone", { KxislandGetStarted.open("Phone") })
-                )
-            } header: {
-                Text("Optional")
-            }
+        SettingsSection("Needed for Claude") {
+            row(
+                mark: setup.isInstalled ? .done : .todo,
+                key: "Claude Code hooks",
+                detail: setup.isInstalled
+                    ? Text("Installed. Permission and question cards, the Claude indicator and the Claude tab work.")
+                    : Text("Needed for everything Claude in the notch. Installing edits ~/.claude/settings.json (a backup is saved first)."),
+                error: setup.lastError,
+                action: setup.isInstalled ? nil : ("Install", { setup.install() }),
+                more: (.ai, .aiConnection)
+            )
+            row(
+                mark: usageDone ? .done : .todo,
+                key: "Claude usage (Keychain)",
+                detail: usageDone
+                    ? Text("Read. The closed notch and the Usage tab show your quota.")
+                    : Text("Click Refresh now and choose Always Allow when macOS asks for Keychain access. Without it, the usage is read through Claude Code instead."),
+                action: usageDone ? nil : ("Refresh now", { quota.reloadNow(reason: "get started", userInitiated: true) }),
+                more: (.ai, .aiUsage)
+            )
         }
-        .formStyle(.grouped)
-        .navigationTitle("Get started")
         .onAppear {
             setup.refresh()
             codexSetup.refresh()
@@ -176,6 +78,83 @@ struct KxislandGetStartedView: View {
             permissions.refresh()
         }
         .onChange(of: location.authorization) { permissions.refresh() }
+
+        SettingsSection("Recommended") {
+            permissionRow(
+                permissions.accessibility,
+                key: "Accessibility",
+                detail: Text("Lets the volume and brightness HUD replace the system one, and lets the notch send messages to the Claude app."),
+                ask: permissions.requestAccessibility,
+                more: (.sound, nil)
+            )
+            audioRow
+            ForEach(KxislandPermissions.players.filter(\.isInstalled)) { player in
+                automationRow(player)
+            }
+        }
+
+        SettingsSection("Optional") {
+            if permissions.hasCamera {
+                permissionRow(
+                    permissions.camera,
+                    key: "Camera",
+                    detail: Text("For the mirror in the notch. Nothing is recorded."),
+                    ask: permissions.requestCamera,
+                    more: (.look, nil)
+                )
+            }
+            permissionRow(
+                permissions.calendar,
+                key: "Calendar",
+                detail: Text("Shows your upcoming events in the notch."),
+                ask: permissions.requestCalendar,
+                more: (.calendar, nil)
+            )
+            permissionRow(
+                permissions.reminders,
+                key: "Reminders",
+                detail: Text("Shows your reminders next to the events."),
+                ask: permissions.requestReminders,
+                more: (.calendar, nil)
+            )
+            permissionRow(
+                location.servicesEnabled ? permissions.location : .denied,
+                key: "Location",
+                detail: location.servicesEnabled
+                    ? Text("Weather for where you are. Only coordinates rounded to about 1 km leave this Mac. You can pick a city in Weather instead.")
+                    : Text("Location Services is off in System Settings."),
+                ask: permissions.requestLocation,
+                more: (.weather, .weatherPlace)
+            )
+            permissionRow(
+                permissions.bluetooth,
+                key: "Bluetooth",
+                detail: devices.devices.isEmpty
+                    ? Text("Reads the battery of the iPhone or AirPods you add in Devices.")
+                    : Text("Reads the battery of the iPhone or AirPods you add in Devices.") + Text(verbatim: " · ") + Text("\(devices.devices.count) added"),
+                ask: permissions.requestBluetooth,
+                more: (.battery, .batteryDevices)
+            )
+            if codexSetup.isCodexPresent {
+                row(
+                    mark: codexSetup.isInstalled ? .done : .optional,
+                    key: "Codex hooks",
+                    detail: codexSetup.isInstalled ? Text("Installed.") : Text("Shows Codex sessions and cards in the notch too."),
+                    error: codexSetup.lastError,
+                    action: codexSetup.isInstalled ? nil : ("Install", { codexSetup.install() }),
+                    more: (.ai, .aiConnection)
+                )
+            }
+            row(
+                mark: phone.isEnabled ? .done : .optional,
+                key: "Phone second screen",
+                detail: phone.isEnabled
+                    ? Text("On.")
+                    : Text("Turn it on in Phone. The first time, macOS may ask whether to accept incoming connections: allow it, or the phone can't connect."),
+                action: nil,
+                more: (.phone, nil)
+            )
+        }
     }
 
     // MARK: Rows
@@ -185,7 +164,7 @@ struct KxislandGetStartedView: View {
         if case .unsupported = rhythm.status {
             row(
                 mark: .unavailable,
-                title: "System audio recording",
+                key: "System audio recording",
                 detail: Text(verbatim: rhythm.status.settingsText),
                 action: nil
             )
@@ -193,16 +172,17 @@ struct KxislandGetStartedView: View {
             // The status call is missing on this macOS: go by what the bars report.
             row(
                 mark: rhythm.status.followsMusic ? .done : .optional,
-                title: "System audio recording",
+                key: "System audio recording",
                 detail: Text(verbatim: rhythm.status.settingsText),
                 action: rhythm.status.followsMusic ? nil : ("Open System Settings", { KxislandPermissions.openPrivacy("Privacy_ScreenCapture") })
             )
         } else {
             permissionRow(
                 permissions.audioCapture,
-                title: "System audio recording",
+                key: "System audio recording",
                 detail: Text("Lets the audio bars follow the music. Only the music app's sound is read; nothing is recorded or saved."),
-                ask: permissions.requestAudioCapture
+                ask: permissions.requestAudioCapture,
+                more: (.music, .musicLook)
             )
         }
     }
@@ -215,18 +195,21 @@ struct KxislandGetStartedView: View {
             : Text(String(format: L("Play, pause, volume and lyrics for %@."), player.name))
         return permissionRow(
             state == .appNotRunning || state == .unknown ? .notAsked : state,
-            title: "Control \(player.name)",
+            key: "Control \(player.name)",
+            title: Text("Control \(player.name)"),
             detail: detail,
-            ask: busy ? nil : { permissions.requestAutomation(player) }
+            ask: busy ? nil : { permissions.requestAutomation(player) },
+            more: (.music, .musicPlayback)
         )
     }
 
     private func permissionRow(
         _ state: KxislandPermissionState,
-        title: LocalizedStringKey,
+        key: String,
+        title: Text? = nil,
         detail: Text,
         ask: (() -> Void)?,
-        secondary: Action? = nil
+        more: Place? = nil
     ) -> some View {
         let mark: Mark
         let action: Action?
@@ -246,7 +229,7 @@ struct KxislandGetStartedView: View {
             mark = .unavailable
             action = nil
         }
-        return row(mark: mark, title: title, detail: detail, note: note, action: action, secondary: secondary)
+        return row(mark: mark, key: key, title: title, detail: detail, note: note, action: action, more: more)
     }
 
     private var usageDone: Bool {
@@ -256,47 +239,60 @@ struct KxislandGetStartedView: View {
         }
     }
 
-    @ViewBuilder
-    private func row(mark: Mark, title: LocalizedStringKey, detail: Text, note: Text? = nil, error: String? = nil, action: Action?, secondary: Action? = nil) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+    /// What is done shrinks to one line, so what is left stands out.
+    private func row(mark: Mark, key: String, title: Text? = nil, detail: Text, note: Text? = nil, error: String? = nil, action: Action?, more: Place? = nil) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
             Image(systemName: symbol(mark))
-                .font(.system(size: 16))
+                .font(.system(size: 14))
                 .foregroundStyle(colour(mark))
-                .frame(width: 20)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                detail
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 18)
+            VStack(alignment: .leading, spacing: 3) {
+                (title ?? Text(LocalizedStringKey(key)))
+                    .font(.system(size: 13))
+                if mark != .done {
+                    detail
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let note {
                     note
-                        .font(.caption)
+                        .font(.system(size: 11))
                         .foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let error {
                     Text(verbatim: error)
-                        .font(.caption)
+                        .font(.system(size: 11))
                         .foregroundStyle(.red)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 4) {
-                if let action {
-                    Button(action.title, action: action.run)
-                        .controlSize(.small)
+            if let action {
+                Button(action.title, action: action.run)
+                    .controlSize(.small)
+            }
+            if let more {
+                Button {
+                    SettingsNavigator.shared.go(to: more.page, sub: more.sub)
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                        .frame(width: 18, height: 18)
+                        .contentShape(Rectangle())
                 }
-                if let secondary {
-                    Button(secondary.title, action: secondary.run)
-                        .buttonStyle(.link)
-                        .controlSize(.small)
-                        .font(.caption)
-                }
+                .buttonStyle(.plain)
+                .help(Text(LocalizedStringKey(more.page.title)))
+                .accessibilityLabel(Text(LocalizedStringKey(more.page.title)))
             }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 9)
+        .help(mark == .done ? detail : Text(verbatim: ""))
+        .animation(SettingsMotion.reveal, value: mark)
+        .settingsAnchor(key)
     }
 
     private func symbol(_ mark: Mark) -> String {

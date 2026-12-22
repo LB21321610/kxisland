@@ -16,7 +16,7 @@ class SettingsWindowController: NSWindowController {
     
     private init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 700, height: 600),
+            contentRect: NSRect(x: 0, y: 0, width: 860, height: 760),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -33,18 +33,32 @@ class SettingsWindowController: NSWindowController {
     
     func setUpdaterController(_ controller: SPUStandardUpdaterController) {
         self.updaterController = controller
-        // Recreate the content view with the proper updater controller
-        setupWindow()
+        // kxisland: the content is built when the window is shown.
+        if window?.isVisible == true { buildContent() }
+    }
+
+    /// kxisland: the views (and their timers and observers) exist only while
+    /// the window is open. The page is remembered by SettingsNavigator.
+    private func buildContent() {
+        let hostingView = NSHostingView(rootView: SettingsView(updaterController: updaterController))
+        hostingView.sizingOptions = [.minSize]
+        // The gauges in the preview are hosting views of their own; without
+        // this they would shift their drawing below the title bar.
+        hostingView.additionalSafeAreaInsets.top = -(window.map { $0.frame.height - $0.contentLayoutRect.height } ?? 0)
+        window?.contentView = hostingView
     }
     
     private func setupWindow() {
         guard let window = window else { return }
         
         window.title = L("Boring Notch kx version Settings")
-        window.titlebarAppearsTransparent = false
-        window.titleVisibility = .visible
-        window.toolbarStyle = .unified
-        window.isMovableByWindowBackground = true
+        // kxisland: the preview reaches the window's top edge. The window moves
+        // by the preview and the sidebar's top, not by its rows (they hold
+        // sliders and draggable buttons).
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.isMovableByWindowBackground = false
+        window.isReleasedWhenClosed = false
         
         // Make it behave like a regular app window with proper Spaces support
         window.collectionBehavior = [.managed, .participatesInCycle, .fullScreenAuxiliary]
@@ -56,11 +70,6 @@ class SettingsWindowController: NSWindowController {
         // Configure window to be a standard document-style window
         window.isRestorable = true
         window.identifier = NSUserInterfaceItemIdentifier("BoringNotchSettingsWindow")
-        
-        // Create the SwiftUI content
-        let settingsView = SettingsView(updaterController: updaterController)
-        let hostingView = NSHostingView(rootView: settingsView)
-        window.contentView = hostingView
         
         // Handle window closing
         window.delegate = self
@@ -78,6 +87,9 @@ class SettingsWindowController: NSWindowController {
             return
         }
         
+        _ = SettingsNavigator.shared // kxisland: listens for page requests from here on
+        buildContent()
+
         // Show the window with proper ordering
         window?.orderFrontRegardless()
         window?.makeKeyAndOrderFront(nil)
@@ -108,6 +120,7 @@ class SettingsWindowController: NSWindowController {
 extension SettingsWindowController: NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         relinquishFocus()
+        window?.contentView = NSView() // kxisland: nothing keeps running behind a closed window
     }
     
     func windowShouldClose(_ sender: NSWindow) -> Bool {

@@ -2,14 +2,15 @@
 //  WeatherSettingsView.swift
 //  boringNotch
 //
-//  kxisland: "Weather" pane in Settings: city search, alerts, update interval,
-//  units and the Open-Meteo attribution.
+//  kxisland: Settings > Weather: city search, location, update interval, units
+//  and the Open-Meteo attribution. The Alerts tab is in WeatherAlertViews.swift.
 //
 
 import AppKit
 import SwiftUI
 
 struct WeatherSettingsView: View {
+    let tab: SettingsSubpage
     @ObservedObject private var model = WeatherModel.shared
     @ObservedObject private var location = WeatherLocationProvider.shared
     @AppStorage(WeatherSettings.useLocationKey) private var useLocation = false
@@ -27,97 +28,83 @@ struct WeatherSettingsView: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                LabeledContent("City") {
-                    Text(model.city?.displayName ?? String(localized: "None"))
-                        .foregroundStyle(model.city == nil ? .secondary : .primary)
-                        .textSelection(.enabled)
-                }
+        switch tab {
+        case .weatherAlerts: WeatherAlertSettingsSections(hasPlace: model.hasPlace)
+        default: forecast
+        }
+    }
+
+    @ViewBuilder
+    private var forecast: some View {
+        SettingsSection("Place") {
+            SettingsValue(
+                key: "City",
+                value: Text(model.city?.displayName ?? String(localized: "None")),
+                tint: model.city == nil ? .secondary : .primary
+            )
+            VStack(alignment: .leading, spacing: 8) {
                 TextField("Search for a city", text: $query, prompt: Text("Toronto, 多伦多, London…"))
                     .textFieldStyle(.roundedBorder)
                 searchResults
-            } header: {
-                Text("City")
             }
-
-            Section {
-                Toggle("Use current location", isOn: $useLocation)
-                    .onChange(of: useLocation) { _, on in
-                        if on { location.requestAuthorization() }
-                    }
-                if useLocation {
-                    LabeledContent("Location") {
-                        HStack(spacing: 8) {
-                            Text(locationText)
-                                .foregroundStyle(model.locationStatus.isLocated ? .primary : .secondary)
-                            locationButton
-                        }
+            .padding(.vertical, 9)
+            .task(id: query) { await search(query) }
+            #if DEBUG
+            // `weather:search:<text>` types into the search field (screenshots).
+            .onReceive(NotificationCenter.default.publisher(for: Notification.Name("kxisland.debugWeatherSearch"))) { note in
+                query = note.object as? String ?? ""
+            }
+            #endif
+            SettingsToggle(
+                "Use current location", isOn: $useLocation,
+                info: "Off by default. When on, the Mac's location is looked up once per update (about 1 km accuracy, never tracked) and the city above is used whenever it is unavailable."
+            )
+            .onChange(of: useLocation) { _, on in
+                if on { location.requestAuthorization() }
+            }
+            if useLocation {
+                SettingsRow("Location") {
+                    HStack(spacing: 8) {
+                        Text(locationText)
+                            .font(.system(size: 12))
+                            .foregroundStyle(model.locationStatus.isLocated ? .primary : .secondary)
+                        locationButton
                     }
                 }
-            } header: {
-                Text("Location")
-            } footer: {
-                Text("Off by default. When on, the Mac's location is looked up once per update (about 1 km accuracy, never tracked) and the city above is used whenever it is unavailable.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
+        }
 
-            WeatherAlertSettingsSections(hasPlace: model.hasPlace)
-
-            Section {
-                Picker("Update every", selection: $refreshMinutes) {
-                    ForEach(WeatherSettings.refreshChoices, id: \.self) { minutes in
-                        Text(Self.intervalTitle(minutes)).tag(minutes)
-                    }
-                }
-                .pickerStyle(.segmented)
-                LabeledContent("Last update") {
+        SettingsSection("Updates") {
+            SettingsRow("Update every") {
+                SettingsChoice(selection: $refreshMinutes, options: WeatherSettings.refreshChoices) { Text(Self.intervalTitle($0)) }
+            }
+            SettingsRow("Last update") {
+                HStack(spacing: 10) {
                     TimelineView(.periodic(from: .now, by: 30)) { context in
                         Text(Self.lastUpdate(fetchedAt: model.fetchedAt, error: model.lastError, now: context.date))
+                            .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     }
+                    Button("Refresh now") {
+                        model.refresh(reason: "settings button", trigger: .user)
+                    }
+                    .disabled(!model.hasPlace)
                 }
-                LabeledContent("Units") {
-                    Text(verbatim: "°C · km/h")
-                        .foregroundStyle(.secondary)
-                }
-                Button("Refresh now") {
-                    model.refresh(reason: "settings button", trigger: .user)
-                }
-                .disabled(!model.hasPlace)
-            } header: {
-                Text("Updates")
             }
+            SettingsValue(key: "Units", value: Text(verbatim: "°C · km/h"))
+        }
 
-            Section {
-                LabeledContent("Weather data") {
-                    Link("Weather data by Open-Meteo.com", destination: WeatherAttribution.homeURL)
-                }
-                LabeledContent("Licence") {
-                    Link("CC BY 4.0", destination: WeatherAttribution.licenceURL)
-                }
-                LabeledContent("City search") {
-                    Text("Open-Meteo geocoding, GeoNames data (CC BY 4.0)")
-                        .foregroundStyle(.secondary)
-                }
-            } header: {
-                Text("Data source")
-            } footer: {
-                Text("Free Open-Meteo service for non-commercial use, no account or key. Only the place's coordinates, rounded to about 1 km, are sent. Numbers are rounded for display.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        SettingsSection("Data source", info: "Free Open-Meteo service for non-commercial use, no account or key. Only the place's coordinates, rounded to about 1 km, are sent. Numbers are rounded for display.") {
+            SettingsRow("Weather data") {
+                Link("Weather data by Open-Meteo.com", destination: WeatherAttribution.homeURL)
+                    .font(.system(size: 12))
             }
+            SettingsRow("Licence") {
+                Link("CC BY 4.0", destination: WeatherAttribution.licenceURL)
+                    .font(.system(size: 12))
+            }
+            SettingsValue(key: "City search", value: Text("Open-Meteo geocoding, GeoNames data (CC BY 4.0)"))
         }
-        .formStyle(.grouped)
-        .navigationTitle("Weather")
-        .task(id: query) { await search(query) }
-        #if DEBUG
-        // `weather:search:<text>` types into the search field (screenshots).
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("kxisland.debugWeatherSearch"))) { note in
-            query = note.object as? String ?? ""
-        }
-        #endif
     }
 
     private var locationText: String {

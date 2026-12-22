@@ -2,7 +2,7 @@
 //  DeviceBatterySettingsView.swift
 //  boringNotch
 //
-//  kxisland: "Devices" pane in Settings. Lists the added devices (remove
+//  kxisland: Settings > Battery and devices. Lists the added devices (remove
 //  with the minus button), "Add Device…" picks from the Mac's own paired
 //  list (no searching), plus the low-battery threshold and two switches.
 //
@@ -18,63 +18,41 @@ struct DeviceBatterySettingsView: View {
     @State private var showingAddPhone = false
 
     var body: some View {
-        Form {
-            Section {
-                if model.devices.isEmpty {
-                    Text("No devices added yet")
-                        .foregroundStyle(.secondary)
-                } else {
-                    TimelineView(.periodic(from: .now, by: 30)) { context in
-                        VStack(spacing: 0) {
-                            ForEach(model.devices) { device in
-                                DeviceSettingsRow(
-                                    device: device,
-                                    connected: model.isConnected(device.id),
-                                    isLow: model.isLow(device),
-                                    now: context.date,
-                                    onRemove: { model.remove(device.id) }
-                                )
-                                if device.id != model.devices.last?.id { Divider() }
-                            }
-                        }
-                    }
-                }
-                HStack {
-                    Spacer()
-                    Button("Add iPhone…") { showingAddPhone = true }
-                    Button("Add Device…") { showingAdd = true }
-                }
-            } header: {
-                Text("Your devices")
-            } footer: {
-                Text("Battery is read only from devices you add. Other devices are never connected to, and nearby devices are searched for only while the Add iPhone window is open (up to 30 s). macOS asks for Bluetooth permission the first time, and may ask again after the app is updated.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        SettingsSection("Your devices", info: "Battery is read only from devices you add. Other devices are never connected to, and nearby devices are searched for only while the Add iPhone window is open (up to 30 s). macOS asks for Bluetooth permission the first time, and may ask again after the app is updated.") {
+            if model.devices.isEmpty {
+                SettingsNote("Add your iPhone, AirPods or mouse to see its battery in the notch.")
             }
-
-            Section {
-                Toggle("Show when a device connects", isOn: $popOnConnect)
-                Picker("Low battery warning at", selection: $lowThreshold) {
-                    ForEach(DeviceBatterySettings.thresholdChoices, id: \.self) { value in
-                        Text(verbatim: "\(value)%").tag(value)
-                    }
+            ForEach(model.devices) { device in
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    DeviceSettingsRow(
+                        device: device,
+                        connected: model.isConnected(device.id),
+                        isLow: model.isLow(device),
+                        now: context.date,
+                        onRemove: { withAnimation(SettingsMotion.reveal) { model.remove(device.id) } }
+                    )
                 }
-                Toggle("Show battery in the open notch", isOn: $showInHeader)
-            } header: {
-                Text("Notch")
-            } footer: {
-                Text("A short line appears under the camera; the Claude usage gauges stay in place. Click the battery in the open notch to see all devices.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
+            HStack {
+                Spacer()
+                Button("Add iPhone…") { showingAddPhone = true }
+                Button("Add Device…") { showingAdd = true }
+            }
+            .padding(.vertical, 9)
         }
-        .formStyle(.grouped)
-        .navigationTitle("Devices")
         .sheet(isPresented: $showingAdd) {
             AddDeviceSheet(isPresented: $showingAdd)
         }
         .sheet(isPresented: $showingAddPhone) {
             AddPhoneSheet(isPresented: $showingAddPhone)
+        }
+
+        SettingsSection("In the notch", info: "A short line appears under the camera; the Claude usage gauges stay in place. Click the battery in the open notch to see all devices.") {
+            SettingsToggle("Show when a device connects", isOn: $popOnConnect)
+            SettingsRow("Low battery warning at") {
+                SettingsChoice(selection: $lowThreshold, options: DeviceBatterySettings.thresholdChoices) { Text(verbatim: "\($0)%") }
+            }
+            SettingsToggle("Show battery in the open notch", isOn: $showInHeader)
         }
     }
 }
@@ -109,7 +87,7 @@ private struct DeviceSettingsRow: View {
             .buttonStyle(.plain)
             .help(Text("Remove"))
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 8)
     }
 
     private var summary: String {

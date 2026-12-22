@@ -56,6 +56,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         guard defaults.bool(forKey: reopenSettingsKey) else { return }
         defaults.removeObject(forKey: reopenSettingsKey)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            SettingsNavigator.shared.go(to: .app) // the page with the language setting
             SettingsWindowController.shared.showWindow()
         }
     }

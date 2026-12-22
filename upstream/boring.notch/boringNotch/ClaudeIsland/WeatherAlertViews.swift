@@ -201,70 +201,70 @@ struct WeatherAlertSettingsSections: View {
     @AppStorage(WeatherAlertSettings.quietEndKey) private var quietEnd = WeatherAlertSettings.defaultQuietEnd
 
     var body: some View {
-        Group {
-            Section {
-                Toggle("Weather alerts", isOn: $enabled)
-                if enabled, !hasPlace {
-                    Text("Pick a city above or turn on location first.")
-                        .foregroundStyle(.secondary)
-                }
-                Group {
-                    Toggle("weather.alert.rain", isOn: $rain)
-                    Toggle("weather.alert.snow", isOn: $snow)
-                    Toggle("Thunderstorms", isOn: $thunder)
-                    Toggle("Freezing rain and ice", isOn: $freezing)
-                    Toggle("Strong wind (gusts 60 km/h and up)", isOn: $wind)
-                    Toggle("Extreme temperature (feels ≤ −25° or ≥ 35°)", isOn: $temperature)
-                    Picker("Heads-up", selection: $leadHours) {
-                        ForEach(WeatherAlertRules.leadChoices, id: \.self) { hours in
-                            Text("\(hours) h before").tag(hours)
-                        }
-                    }
-                    Picker("Rain and snow", selection: $sensitivity) {
-                        Text("Moderate and heavier").tag(WeatherAlertSensitivity.moderate.rawValue)
-                        Text("Light too").tag(WeatherAlertSensitivity.light.rawValue)
-                    }
-                }
-                .disabled(!enabled)
-            } header: {
-                Text("Alerts")
-            } footer: {
-                Text("Off by default. A short line slides out under the camera before rain, snow, thunderstorms, freezing rain, strong wind or extreme temperatures. Extreme temperatures are looked at 24 hours ahead.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        SettingsSection {
+            SettingsToggle(
+                "Weather alerts", isOn: $enabled,
+                detail: "A short line slides out under the camera before bad weather.",
+                info: "Forecasts are hourly model data, a heads-up only, and the Mac gives no alerts while asleep. Only coordinates rounded to about 1 km are sent."
+            )
+            if enabled, !hasPlace {
+                SettingsNote("Pick a city in Forecast or turn on location first.", tint: .orange)
             }
-
-            Section {
-                Toggle("Official alerts", isOn: $official)
-                Toggle("Sound for orange and red alerts", isOn: $officialSound)
-                    .disabled(!official)
-            } header: {
-                Text("Official alerts")
-            } footer: {
-                Text("From Environment Canada and the US National Weather Service, for places in Canada and the US only. Each weather update asks them once more.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .disabled(!enabled)
-
-            Section {
-                Toggle("Quiet hours", isOn: $quietHours)
-                if quietHours {
-                    HStack {
-                        DatePicker("From", selection: minutesBinding($quietStart), displayedComponents: .hourAndMinute)
-                        DatePicker("To", selection: minutesBinding($quietEnd), displayedComponents: .hourAndMinute)
-                    }
-                }
+            HStack {
+                Spacer()
                 Button("Preview an alert") {
                     WeatherAlertModel.shared.showDemo(.rain)
                 }
-            } footer: {
-                Text("Quiet hours hold lines until they end; anything still to come shows then. Forecasts are hourly model data, a heads-up only, and the Mac gives no alerts while asleep. Only coordinates rounded to about 1 km are sent.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                .disabled(!enabled)
             }
-            .disabled(!enabled)
+            .padding(.vertical, 9)
         }
+
+        SettingsSection("What to warn about") {
+            SettingsToggle("weather.alert.rain", isOn: $rain)
+            SettingsToggle("weather.alert.snow", isOn: $snow)
+            SettingsRow("Rain and snow") {
+                SettingsChoice(selection: $sensitivity, options: [WeatherAlertSensitivity.moderate.rawValue, WeatherAlertSensitivity.light.rawValue]) { value in
+                    Text(value == WeatherAlertSensitivity.light.rawValue ? "Light too" : "Moderate and heavier")
+                }
+            }
+            .disabled(!rain && !snow)
+            SettingsToggle("Thunderstorms", isOn: $thunder)
+            SettingsToggle("Freezing rain and ice", isOn: $freezing)
+            SettingsToggle("Strong wind (gusts 60 km/h and up)", isOn: $wind)
+            SettingsToggle(
+                "Extreme temperature (feels ≤ −25° or ≥ 35°)", isOn: $temperature,
+                info: "Extreme temperatures are looked at 24 hours ahead."
+            )
+        }
+        .disabled(!enabled)
+
+        SettingsSection("When to warn") {
+            SettingsRow("Heads-up") {
+                SettingsChoice(selection: $leadHours, options: WeatherAlertRules.leadChoices) { Text("\($0) h before") }
+            }
+            SettingsToggle(
+                "Quiet hours", isOn: $quietHours,
+                info: "Quiet hours hold lines until they end; anything still to come shows then."
+            )
+            if quietHours {
+                HStack(spacing: 16) {
+                    Spacer()
+                    DatePicker("From", selection: minutesBinding($quietStart), displayedComponents: .hourAndMinute)
+                    DatePicker("To", selection: minutesBinding($quietEnd), displayedComponents: .hourAndMinute)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 8)
+            }
+        }
+        .disabled(!enabled)
+
+        SettingsSection("From the weather services", info: "From Environment Canada and the US National Weather Service, for places in Canada and the US only. Each weather update asks them once more.") {
+            SettingsToggle("Official alerts", isOn: $official)
+            SettingsToggle("Sound for orange and red alerts", isOn: $officialSound)
+                .disabled(!official)
+        }
+        .disabled(!enabled)
     }
 
     /// Minutes after midnight as a time of day for the picker.

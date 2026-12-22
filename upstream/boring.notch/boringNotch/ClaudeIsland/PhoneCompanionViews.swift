@@ -24,128 +24,118 @@ struct PhoneCompanionSettingsView: View {
     @State private var portText = ""
 
     var body: some View {
-        Form {
-            Section {
-                Toggle("Phone second screen", isOn: Binding(get: { model.isEnabled }, set: { model.setEnabled($0) }))
-                if model.isEnabled {
-                    statusRow
-                }
-            } footer: {
-                Text("A phone on the same Wi-Fi opens a web page from this Mac and shows the clock, usage, weather and music; it can also control music and refresh usage. Nothing is sent through the internet. While this is off, nothing listens for connections.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            if model.isEnabled {
-                Section {
-                    if model.keysUnavailable {
-                        HStack(alignment: .top) {
-                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                            Text("kxisland cannot read its phone keys in the Keychain, so these phones cannot connect for now. They are kept; nothing was removed.")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    if model.devices.isEmpty {
-                        Text("No phones yet")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(model.devices) { device in
-                            HStack {
-                                Image(systemName: "iphone")
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 22)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(verbatim: device.name)
-                                    Text(lastSeenText(device))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Button {
-                                    model.removeDevice(device.id)
-                                } label: {
-                                    Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
-                                }
-                                .buttonStyle(.plain)
-                                .help(Text("Remove"))
-                            }
-                        }
-                    }
-                    HStack {
-                        if !model.devices.isEmpty {
-                            Button("Remove All…") { confirmRemoveAll = true }
-                        }
-                        Spacer()
-                        Button("Add Phone…") {
-                            model.startPairing()
-                            showingAdd = true
-                        }
-                        .disabled(model.listeningPort == nil)
-                    }
-                } header: {
-                    Text("Phones")
-                } footer: {
-                    Text("A removed phone is refused the next time it connects. Phones not used for 30 days are removed.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Section {
-                    ForEach(Array(PhoneCompanionSettings.pageOrder.enumerated()), id: \.element) { index, page in
-                        pageRow(page, index: index)
-                    }
-                    Picker("Main page", selection: $fixedPage) {
-                        ForEach(PhoneCompanionSettings.pages, id: \.self) { page in
-                            Text(Self.pageName(page)).tag(page)
-                        }
-                    }
-                    Picker("Usage shows", selection: $quotaValue) {
-                        ForEach(ClaudeQuotaValueChoice.allCases) { choice in
-                            Text(choice.title).tag(choice)
-                        }
-                    }
-                    Picker("Rotate pages", selection: $rotateSeconds) {
-                        Text("Off").tag(0)
-                        ForEach(PhoneCompanionSettings.rotateChoices.filter { $0 > 0 }, id: \.self) { seconds in
-                            Text("Every \(seconds) s").tag(seconds)
-                        }
-                    }
-                } header: {
-                    Text("Pages")
-                } footer: {
-                    Text("The phone stays on the main page. It switches to the music page for 5 s when the song changes and to the usage page for 10 s on a usage alert, unless the screen was touched in the last 30 s.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Section {
-                    HStack {
-                        Text("Port")
-                        Spacer()
-                        TextField("", text: $portText)
-                            .frame(width: 80)
-                            .multilineTextAlignment(.trailing)
-                            .onSubmit(applyPort)
-                        Button("Apply", action: applyPort)
-                            .disabled(Int(portText) == port || !(1024...65535).contains(Int(portText) ?? 0))
-                    }
-                } footer: {
-                    Text("Web pages cannot keep an iPhone screen on. To keep it on, set Settings > Display & Brightness > Auto-Lock to Never, or use Guided Access with its Display Auto-Lock set to Never. The connection is encrypted, but the page itself is plain HTTP: someone on the same Wi-Fi who can change your traffic could change the page.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
+        SettingsSection {
+            SettingsToggle(
+                "Phone second screen",
+                isOn: Binding(get: { model.isEnabled }, set: { model.setEnabled($0) }),
+                detail: "A phone on the same Wi-Fi shows the clock, usage, weather and music.",
+                info: "A phone on the same Wi-Fi opens a web page from this Mac and shows the clock, usage, weather and music; it can also control music and refresh usage. Nothing is sent through the internet. While this is off, nothing listens for connections."
+            )
+            if model.isEnabled { statusRow }
         }
-        .formStyle(.grouped)
-        .navigationTitle("Phone")
         .onAppear { portText = String(port) }
         .sheet(isPresented: $showingAdd, onDismiss: { model.cancelPairing() }) {
             PhoneCompanionAddSheet(isPresented: $showingAdd)
+        }
+
+        if model.isEnabled {
+            phones
+            pages
+            connection
+        }
+    }
+
+    private var phones: some View {
+        SettingsSection("Phones", info: "A removed phone is refused the next time it connects. Phones not used for 30 days are removed.") {
+            if model.keysUnavailable {
+                SettingsNote("kxisland cannot read its phone keys in the Keychain, so these phones cannot connect for now. They are kept; nothing was removed.", tint: .orange)
+            }
+            if model.devices.isEmpty {
+                SettingsNote("No phones yet")
+            }
+            ForEach(model.devices) { device in
+                HStack(spacing: 10) {
+                    Image(systemName: "iphone")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 22)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: device.name)
+                            .font(.system(size: 13))
+                        Text(lastSeenText(device))
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button {
+                        withAnimation(SettingsMotion.reveal) { model.removeDevice(device.id) }
+                    } label: {
+                        Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(Text("Remove"))
+                }
+                .padding(.vertical, 8)
+            }
+            HStack {
+                if !model.devices.isEmpty {
+                    Button("Remove All…") { confirmRemoveAll = true }
+                }
+                Spacer()
+                Button("Add Phone…") {
+                    model.startPairing()
+                    showingAdd = true
+                }
+                .disabled(model.listeningPort == nil)
+            }
+            .padding(.vertical, 9)
         }
         .confirmationDialog("Remove all phones?", isPresented: $confirmRemoveAll) {
             Button("Remove All", role: .destructive) { model.removeAllDevices() }
         } message: {
             Text("Every phone will have to be added again.")
+        }
+    }
+
+    private var pages: some View {
+        SettingsSection("Pages", info: "The phone stays on the main page. It switches to the music page for 5 s when the song changes and to the usage page for 10 s on a usage alert, unless the screen was touched in the last 30 s.") {
+            ForEach(PhoneCompanionSettings.pageOrder, id: \.self) { page in
+                pageRow(page)
+            }
+            SettingsRow("Main page") {
+                SettingsChoice(selection: $fixedPage, options: PhoneCompanionSettings.pages) { Text(Self.pageName($0)) }
+            }
+            SettingsRow("Usage shows") {
+                SettingsChoice(selection: $quotaValue, options: ClaudeQuotaValueChoice.allCases) { Text($0.title) }
+            }
+            SettingsRow("Rotate pages") {
+                SettingsMenu(label: "Rotate pages", selection: $rotateSeconds) {
+                    Text("Off").tag(0)
+                    ForEach(PhoneCompanionSettings.rotateChoices.filter { $0 > 0 }, id: \.self) { seconds in
+                        Text("Every \(seconds) s").tag(seconds)
+                    }
+                }
+            }
+        }
+    }
+
+    private var connection: some View {
+        SettingsSection("Connection") {
+            SettingsRow("Port", info: "The connection is encrypted, but the page itself is plain HTTP: someone on the same Wi-Fi who can change your traffic could change the page.") {
+                HStack {
+                    TextField("Port", text: $portText)
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 80)
+                        .multilineTextAlignment(.trailing)
+                        .onSubmit(applyPort)
+                    Button("Apply", action: applyPort)
+                        .disabled(Int(portText) == port || !(1024...65535).contains(Int(portText) ?? 0))
+                }
+            }
+            SettingsRow(
+                "Keep the phone's screen on",
+                detail: "On the iPhone, set Settings > Display & Brightness > Auto-Lock to Never, or use Guided Access with its Display Auto-Lock set to Never. Web pages cannot do this for you."
+            ) { EmptyView() }
         }
     }
 
@@ -168,25 +158,37 @@ struct PhoneCompanionSettingsView: View {
                 ProgressView().controlSize(.small)
                 Text("Starting…").foregroundStyle(.secondary)
             }
+            Spacer(minLength: 0)
         }
+        .font(.system(size: 12))
+        .padding(.vertical, 9)
     }
 
-    private func pageRow(_ page: String, index: Int) -> some View {
+    private func pageRow(_ page: String) -> some View {
         let shown = PhoneCompanionSettings.pages
         let isShown = shown.contains(page)
-        return HStack {
-            Toggle(isOn: Binding(get: { isShown }, set: { setShown(page, $0) })) {
+        return HStack(spacing: 10) {
+            Text(Self.pageName(page))
+                .font(.system(size: 13))
+                .opacity(isShown ? 1 : 0.45)
+            Spacer()
+            Group {
+                Button { withAnimation(SettingsMotion.select) { move(page, by: -1) } } label: { Image(systemName: "chevron.up") }
+                    .disabled(!isShown || shown.first == page)
+                    .accessibilityLabel(Text("Move up"))
+                Button { withAnimation(SettingsMotion.select) { move(page, by: 1) } } label: { Image(systemName: "chevron.down") }
+                    .disabled(!isShown || shown.last == page)
+                    .accessibilityLabel(Text("Move down"))
+            }
+            .buttonStyle(.borderless)
+            Toggle(isOn: Binding(get: { isShown }, set: { on in withAnimation(SettingsMotion.select) { setShown(page, on) } })) {
                 Text(Self.pageName(page))
             }
+            .settingsSwitch()
             .disabled(isShown && shown.count == 1)
-            Spacer()
-            Button { move(page, by: -1) } label: { Image(systemName: "chevron.up") }
-                .buttonStyle(.borderless)
-                .disabled(!isShown || shown.first == page)
-            Button { move(page, by: 1) } label: { Image(systemName: "chevron.down") }
-                .buttonStyle(.borderless)
-                .disabled(!isShown || shown.last == page)
         }
+        .padding(.vertical, 9)
+        .frame(minHeight: 40)
     }
 
     private func setShown(_ page: String, _ show: Bool) {

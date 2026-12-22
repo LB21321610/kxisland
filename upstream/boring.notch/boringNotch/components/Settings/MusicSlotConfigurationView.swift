@@ -12,24 +12,29 @@ import UniformTypeIdentifiers
 struct MusicSlotConfigurationView: View {
     @Default(.musicControlSlots) private var musicControlSlots
     @ObservedObject private var musicManager = MusicManager.shared
-    @State private var draggedSlot: MusicControlButton?
+    @State private var targetedSlot: Int?
+    @State private var isOverTrash = false
 
     private let fixedSlotCount: Int = 5
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Slot configuration (fixed 5)
-            slotConfigurationSection
-
-            // Reset button
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                playerRow
+                trash
+            }
+            Text("Drag a button onto the player, or click it to use the first empty place. Drag inside the player to change the order.")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            palette
             HStack {
                 Spacer()
                 Button("Reset to Defaults") {
-                    withAnimation {
+                    withAnimation(SettingsMotion.select) {
                         musicControlSlots = MusicControlButton.defaultLayout
                     }
                 }
-                .buttonStyle(.borderless)
             }
         }
         .onAppear {
@@ -37,196 +42,102 @@ struct MusicSlotConfigurationView: View {
         }
     }
 
-    private var previewSection: some View {
-        HStack(alignment: .top, spacing: 12) {
-            HStack(spacing: 6) {
-                ForEach(0..<fixedSlotCount, id: \.self) { index in
-                    let slot = slotValue(at: index)
-                    Group {
-                        if slot != .none {
-                            slotPreview(for: slot)
-                                .frame(maxWidth: 44)
-                                .onDrag {
-                                    // remember what's being dragged for UX
-                                    DispatchQueue.main.async { draggedSlot = slot }
-                                    return NSItemProvider(object: NSString(string: "slot:\(index)"))
-                                }
-                                .onDrop(of: [UTType.plainText.identifier], isTargeted: nil) { providers in
-                                    let handled = handleDrop(providers, toIndex: index)
-                                    // clear drag state
-                                    DispatchQueue.main.async { draggedSlot = nil }
-                                    return handled
-                                }
-                        } else {
-                            // empty slot: allow drops but do not allow dragging
-                            slotPreview(for: slot)
-                                .frame(maxWidth: 44)
-                                .onDrop(of: [UTType.plainText.identifier], isTargeted: nil) { providers in
-                                    let handled = handleDrop(providers, toIndex: index)
-                                    DispatchQueue.main.async { draggedSlot = nil }
-                                    return handled
-                                }
-                        }
-                    }
-                }
-            }
-            .padding(12)
-            .background(Color(NSColor.controlBackgroundColor))
-            .cornerRadius(8)
-
-            VStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(Color(NSColor.controlBackgroundColor))
-                        .frame(width: 56, height: 56)
-
-                    Image(systemName: "trash")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(Color.primary)
-                }
-                .cornerRadius(10)
-                .contentShape(RoundedRectangle(cornerRadius: 10))
-                .onDrop(of: [UTType.plainText.identifier], isTargeted: nil) { providers in
-                    return handleDropOnTrash(providers)
-                }
-
-                Text("Clear slot")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .frame(width: 72)
-            }
-        }
-    }
-
-    private var slotConfigurationSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Layout Preview")
-                    .font(.headline)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text("Drag items in the preview to reorder or drop from the palette")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            previewSection
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Drag a control onto a slot")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                ScrollView(.horizontal) {
-                    HStack(spacing: 12) {
-                        ForEach(MusicControlButton.pickerOptions, id: \.self) { control in
-                            VStack(spacing: 6) {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .fill(Color(NSColor.controlBackgroundColor))
-                                        .frame(width: 44, height: 44)
-
-                                    if control != .none {
-                                        Image(systemName: control.iconName)
-                                            .font(.system(size: control.prefersLargeScale ? 18 : 15, weight: .medium))
-                                            .foregroundStyle(control == .none ? Color.secondary : Color.primary)
-                                            .frame(width: 28, height: 28)
-                                    }
-                                }
-                                .cornerRadius(8)
-                                .contentShape(RoundedRectangle(cornerRadius: 8))
-                                .onDrag {
-                                    return NSItemProvider(object: NSString(string: "control:\(control.rawValue)"))
-                                }
-                                .onTapGesture {
-                                    if let idx = musicControlSlots.firstIndex(of: .none) {
-                                        updateSlot(control, at: idx)
-                                    } else {
-                                        withAnimation { updateSlot(control, at: 0) }
-                                    }
-                                }
-
-                                Text(L(control.label))
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 60)
-                                    .multilineTextAlignment(.center)
-                                    .lineLimit(2)
-                            }
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-                .scrollIndicators(.visible)
-            }
-        }
-    }
-
-    private func slotConfigRow(for index: Int) -> some View {
-        let currentSlot = slotValue(at: index)
-
-        return HStack(spacing: 12) {
-            Text("\(index + 1)")
-                .font(.system(size: 14, weight: .medium, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .frame(width: 20)
-
-            Group {
-                if currentSlot != .none {
-                    slotPreview(for: currentSlot)
-                        .frame(height: 32)
-                        .onDrag {
-                            DispatchQueue.main.async { draggedSlot = currentSlot }
-                            return NSItemProvider(object: NSString(string: "slot:\(index)"))
-                        }
-                        .onDrop(of: [UTType.plainText.identifier], isTargeted: nil) { providers in
-                            let handled = handleDrop(providers, toIndex: index)
-                            DispatchQueue.main.async { draggedSlot = nil }
-                            return handled
-                        }
+    /// The five places, on black as they are in the player.
+    private var playerRow: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<fixedSlotCount, id: \.self) { index in
+                let slot = slotValue(at: index)
+                if slot != .none {
+                    slotPreview(for: slot, index: index)
+                        .onDrag { NSItemProvider(object: NSString(string: "slot:\(index)")) }
+                        .onDrop(of: [UTType.plainText.identifier], isTargeted: targeted(index)) { handleDrop($0, toIndex: index) }
+                        .help(Text(L(slot.label)))
                 } else {
-                    // empty slot: allow drops but not dragging
-                    slotPreview(for: currentSlot)
-                        .frame(height: 32)
-                        .onDrop(of: [UTType.plainText.identifier], isTargeted: nil) { providers in
-                            let handled = handleDrop(providers, toIndex: index)
-                            DispatchQueue.main.async { draggedSlot = nil }
-                            return handled
-                        }
+                    // empty slot: allow drops but do not allow dragging
+                    slotPreview(for: slot, index: index)
+                        .onDrop(of: [UTType.plainText.identifier], isTargeted: targeted(index)) { handleDrop($0, toIndex: index) }
+                        .help(Text(L(slot.label)))
                 }
             }
-
-            Spacer()
         }
-        .padding(8)
-        .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
-        .cornerRadius(6)
+        .frame(maxWidth: .infinity)
+        .frame(height: 60)
+        .background(RoundedRectangle(cornerRadius: 14).fill(.black))
+        .environment(\.colorScheme, .dark)
     }
 
-    @ViewBuilder
-    private func slotPreview(for slot: MusicControlButton) -> some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color(NSColor.controlBackgroundColor))
-                .frame(width: 44, height: 44)
+    private var trash: some View {
+        Image(systemName: "trash")
+            .font(.system(size: 14))
+            .foregroundStyle(isOverTrash ? Color.red : .secondary)
+            .frame(width: 60, height: 60)
+            .background {
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder(isOverTrash ? Color.red : Color.primary.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 14))
+            .onDrop(of: [UTType.plainText.identifier], isTargeted: $isOverTrash) { handleDropOnTrash($0) }
+            .help(Text("Clear slot"))
+            .accessibilityLabel(Text("Clear slot"))
+    }
 
+    private var palette: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 6) {
+            ForEach(MusicControlButton.pickerOptions, id: \.self) { control in
+                let isUsed = musicControlSlots.contains(control)
+                // Not a Button: on macOS a button keeps the drag to itself.
+                VStack(spacing: 5) {
+                    Image(systemName: control.iconName)
+                        .font(.system(size: control.prefersLargeScale ? 16 : 13, weight: .medium))
+                        .frame(height: 18)
+                    Text(L(control.label))
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 50)
+                .opacity(isUsed ? 0.4 : 1)
+                .background(RoundedRectangle(cornerRadius: 9).fill(Color.primary.opacity(0.05)))
+                .contentShape(RoundedRectangle(cornerRadius: 9))
+                .onDrag { NSItemProvider(object: NSString(string: "control:\(control.rawValue)")) }
+                .simultaneousGesture(TapGesture().onEnded { add(control) })
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { add(control) }
+            }
+        }
+    }
+
+    private func add(_ control: MusicControlButton) {
+        withAnimation(SettingsMotion.select) {
+            updateSlot(control, at: musicControlSlots.firstIndex(of: .none) ?? 0)
+        }
+    }
+
+    private func slotPreview(for slot: MusicControlButton, index: Int) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 9)
+                .fill(Color.white.opacity(targetedSlot == index ? 0.2 : 0))
             if slot != .none {
                 Image(systemName: slot.iconName)
-                    .font(.system(size: slot.prefersLargeScale ? 18 : 15, weight: .medium))
+                    .font(.system(size: slot.prefersLargeScale ? 20 : 15, weight: .medium))
                     .foregroundStyle(previewIconColor(for: slot))
-                    .frame(width: 28, height: 28)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
             } else {
-                RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                    .foregroundStyle(Color.secondary.opacity(0.3))
-                    .frame(width: 32, height: 32)
+                RoundedRectangle(cornerRadius: 7)
+                    .strokeBorder(Color.white.opacity(0.28), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    .frame(width: 28, height: 28)
             }
         }
-        .cornerRadius(8)
-        .contentShape(RoundedRectangle(cornerRadius: 8))
+        .frame(width: 46, height: 46)
+        .contentShape(RoundedRectangle(cornerRadius: 9))
+    }
+
+    private func targeted(_ index: Int) -> Binding<Bool> {
+        Binding { targetedSlot == index } set: { over in
+            if over { targetedSlot = index } else if targetedSlot == index { targetedSlot = nil }
+        }
     }
 
     private func previewIconColor(for slot: MusicControlButton) -> Color {
@@ -248,13 +159,6 @@ struct MusicSlotConfigurationView: View {
         guard target > musicControlSlots.count else { return }
         let missing = target - musicControlSlots.count
         musicControlSlots.append(contentsOf: Array(repeating: .none, count: missing))
-    }
-
-    private func slotBinding(for index: Int) -> Binding<MusicControlButton> {
-        Binding(
-            get: { slotValue(at: index) },
-            set: { newValue in updateSlot(newValue, at: index) }
-        )
     }
 
     private func slotValue(at index: Int) -> MusicControlButton {

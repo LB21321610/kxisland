@@ -2,13 +2,15 @@
 //  ClaudeSettingsView.swift
 //  boringNotch
 //
-//  kxisland: "AI" pane in Settings (Claude Code and Codex).
+//  kxisland: Settings > AI (Claude Code and Codex): Connection, In the notch,
+//  Usage and Alerts.
 //
 
 import OpenIslandCore
 import SwiftUI
 
 struct ClaudeSettingsView: View {
+    let tab: SettingsSubpage
     @ObservedObject private var setup = ClaudeHookSetup.shared
     @ObservedObject private var codexSetup = CodexHookSetup.shared
     @State private var confirmCodexInstall = false
@@ -43,330 +45,300 @@ struct ClaudeSettingsView: View {
     private let trustTicker = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        Form {
-            Section {
-                LabeledContent("Bridge") {
-                    Text(model.isBridgeReady ? String(localized: "Connected") : (model.bridgeError ?? String(localized: "Not connected")))
-                        .foregroundStyle(model.isBridgeReady ? .green : .secondary)
-                }
-                LabeledContent("Sessions") {
-                    Text("\(model.sessions.count) tracked · \(model.runningCount) running · \(model.attentionCount) waiting")
-                        .foregroundStyle(.secondary)
-                }
-            } header: {
-                Text("Status")
-            }
-
-            Section {
-                Toggle(isOn: $chatSendEnabled) {
-                    Text("Send messages to Claude desktop app sessions from the notch")
-                    Text("Unstable; not recommended. It works by driving the Claude desktop app's window: it switches sessions in the app's sidebar behind your other windows, and if the window is closed it pops it open for a moment. It depends on the desktop app's internal layout and private macOS calls, so an update to either can break it. If a send fails, the text is copied to the clipboard; it is never sent to another session. Viewing conversations in the notch works without this.")
-                }
-                LabeledContent {
-                    HStack {
-                        Text(accessibilityTrusted ? String(localized: "Allowed") : String(localized: "Not allowed"))
-                            .foregroundStyle(accessibilityTrusted ? .green : .secondary)
-                        if !accessibilityTrusted {
-                            Button("Allow") {
-                                Task {
-                                    _ = await XPCHelperClient.shared.ensureAccessibilityAuthorization(promptIfNeeded: true)
-                                    accessibilityTrusted = ClaudeDesktopComposer.isTrusted
-                                }
-                            }
-                        }
-                    }
-                } label: {
-                    Text("Accessibility")
-                    Text("Only used to type messages from the notch into Claude desktop app sessions. If sending still fails after you allow it, restart kxisland. Updates may need it allowed again.")
-                }
-                .onReceive(trustTicker) { _ in accessibilityTrusted = ClaudeDesktopComposer.isTrusted }
-                .disabled(!chatSendEnabled)
-            } header: {
-                Text("Experimental")
-            }
-
-            Section {
-                Toggle("Show Claude indicator in the closed notch", isOn: $liveActivityEnabled)
-                    .onChange(of: liveActivityEnabled) { _, _ in
-                        model.objectWillChange.send()
-                    }
-                Toggle("Open the notch when Claude asks for permission or a reply", isOn: $popoutRequests)
-                Picker(selection: $completionStyle) {
-                    ForEach(ClaudeCompletionStyle.allCases) { choice in
-                        Text(choice.title).tag(choice)
-                    }
-                } label: {
-                    Text("When Claude finishes")
-                    Text("Nothing shows while the session's own terminal or app is in front. Click the line to open the Claude tab.")
-                }
-                Stepper("Hide it after \(completionSeconds) s", value: $completionSeconds, in: 2...30)
-                    .disabled(completionStyle == .off)
-            } header: {
-                Text("Notch")
-            }
-
-            Section {
-                Toggle("Show usage in the closed notch", isOn: $quotaEnabled)
-                Picker("Closed notch shows", selection: $closedProvider) {
-                    ForEach(QuotaProviderChoice.allCases) { choice in
-                        Text(choice.title).tag(choice)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .disabled(!quotaEnabled)
-                Picker("Usage tab shows", selection: $tabProvider) {
-                    ForEach(QuotaProviderChoice.allCases) { choice in
-                        Text(choice.title).tag(choice)
-                    }
-                }
-                .pickerStyle(.segmented)
-                Picker(selection: $quotaStyle) {
-                    ForEach(ClaudeQuotaGaugeStyle.allCases) { choice in
-                        Text(choice.title).tag(choice)
-                    }
-                } label: {
-                    Text("Style")
-                    Text("Rings are as wide as the album art, so the closed notch covers less of the menu bar. Bars also show the window (5H / 7D).")
-                }
-                .pickerStyle(.segmented)
-                .disabled(!quotaEnabled)
-                Toggle("Also show usage when the notch is idle", isOn: $quotaShowWhenIdle)
-                    .disabled(!quotaEnabled)
-                Picker("Window", selection: $quotaWindow) {
-                    ForEach(ClaudeQuotaWindowChoice.allCases) { choice in
-                        Text(choice.title).tag(choice)
-                    }
-                }
-                .disabled(!quotaEnabled)
-                Picker("Show", selection: $quotaValue) {
-                    ForEach(ClaudeQuotaValueChoice.allCases) { choice in
-                        Text(choice.title).tag(choice)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .disabled(!quotaEnabled)
-                Picker("Colours", selection: $quotaPalette) {
-                    ForEach(ClaudeQuotaPaletteChoice.allCases) { choice in
-                        HStack(spacing: 6) {
-                            Text(choice.title)
-                            ClaudeQuotaPaletteSwatch(palette: ClaudeQuotaPalette.of(choice))
-                        }
-                        .tag(choice)
-                    }
-                }
-                .pickerStyle(.radioGroup)
-                .disabled(!quotaEnabled)
-                Picker("Refresh every", selection: $quotaRefreshSeconds) {
-                    ForEach(ClaudeQuotaSettings.refreshChoices, id: \.self) { seconds in
-                        Text(Self.refreshTitle(seconds)).tag(seconds)
-                    }
-                }
-                .disabled(!quotaEnabled)
-                Toggle("Read usage from your Claude account", isOn: $quotaUseAccount)
-                    .disabled(!quotaEnabled)
-                Toggle(isOn: $quotaUseClaudeCode) {
-                    Text("Read usage through Claude Code when the Keychain can't be used")
-                    Text("Claude Code rewrites its Keychain item each time it renews the login, which takes away kxisland's access. kxisland then starts Claude Code in the background for a few seconds and reads its /usage panel, at most every 15 minutes (Refresh now reads at once). This also renews an expired login. Nothing is sent to the model.")
-                }
-                .disabled(!quotaEnabled || !quotaUseAccount)
-                if quotaUseAccount {
-                    LabeledContent("Account") {
-                        TimelineView(.periodic(from: .now, by: 30)) { context in
-                            Text(Self.accountSummary(quota.accountStatus, checkedAt: quota.accountCheckedAt, now: context.date))
-                                .foregroundStyle(quota.accountStatus == .ok || quota.accountStatus == .viaClaudeCode || quota.accountStatus == .viaClaudeCodeRateLimited ? Color.green : Color.secondary)
-                        }
-                    }
-                }
-                LabeledContent("Current") {
-                    TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text(Self.quotaSummary(quota.snapshot, source: quota.snapshotSource, remaining: quotaValue == .remaining, now: context.date))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Picker(selection: $claudePlan) {
-                    ForEach(ClaudePlanChoice.allCases) { choice in
-                        Text(choice == .auto ? Self.automaticPlanTitle(quota.detectedPlan) : choice.title).tag(choice)
-                    }
-                } label: {
-                    Text("Claude plan")
-                    Text("For the plan suggestion in the Usage tab (Quota record). Automatic reads it from Claude Code's login. Suggestions only: nothing is bought or changed.")
-                }
-                LabeledContent("Prices") {
-                    TimelineView(.periodic(from: .now, by: 60)) { context in
-                        Text(ClaudePricingStatusText.text(cost.pricingStatus, now: context.date))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Button("Refresh now") {
-                    quota.reloadNow(reason: "settings button", userInitiated: true)
-                }
-                .disabled(!quotaEnabled)
-            } header: {
-                Text("Usage bar")
-            } footer: {
-                Text("With account reading on, the notch asks Anthropic for your plan usage (the same numbers as /usage in Claude Code) using Claude Code's login in your Keychain, at most once a minute. The first time, click Refresh now and allow Keychain access. When the Keychain can't be used, the usage can be read through Claude Code instead. The Claude Code status line is used too; whichever is newer wins.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
-                Toggle(isOn: $lowUsageAlert) {
-                    Text("Alert at \(Int(ClaudeQuotaAlertSettings.lowThreshold))% used (no sound)")
-                    Text("A short line slides out under the camera, and the gauge for that window flashes if it is in the closed notch; its label turns orange. Once per window.")
-                }
-                Toggle(isOn: $criticalUsageAlert) {
-                    Text("Alert again at \(Int(ClaudeQuotaAlertSettings.criticalThreshold))% used (no sound)")
-                    Text("The same line, in red. Once per window.")
-                }
-                Toggle(isOn: $usedUpSound) {
-                    Text("Play a sound when usage runs out")
-                    Text("Plays once when a window is used up, with the same line. A rate-limited usage read does not count.")
-                }
-                Toggle(isOn: $resetNotice) {
-                    Text("Say when the 5-hour quota resets")
-                    Text("When a 5-hour window you used reaches its reset time, a line says the quota has reset. Not shown if the Mac was asleep then.")
-                }
-                Toggle(isOn: $planNotice) {
-                    Text("Suggest a plan change (at most once a week)")
-                    Text("When the Claude plan suggestion (Usage tab > Quota record, two weeks of records or more) turns into an upgrade or a downgrade, a line says so, at most once in 7 days; the same suggestion is not repeated. Suggestions only: nothing is bought or changed.")
-                }
-                Button("Play sound") {
-                    ClaudeQuotaAlertModel.shared.playSound()
-                }
-            } header: {
-                Text("Usage alerts")
-            } footer: {
-                Text("Alerts cover Claude and Codex, every window. While an alert is on, usage is read even when the usage bar is off or shows only one tool.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
-                LabeledContent("Hooks") {
-                    Text(setup.isInstalled ? "Installed" : "Not installed")
-                        .foregroundStyle(setup.isInstalled ? .green : .secondary)
-                }
-                LabeledContent("Settings file") {
-                    Text(setup.settingsURL.path)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                }
-                LabeledContent("Helper") {
-                    Text(setup.managedHooksBinaryURL.path)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                }
-                HStack {
-                    Button(setup.isInstalled ? "Reinstall hooks" : "Install hooks") {
-                        confirmInstall = true
-                    }
-                    .disabled(setup.bundledHooksBinaryURL == nil)
-                    Button("Uninstall hooks") {
-                        setup.uninstall()
-                    }
-                    .disabled(!setup.isInstalled)
-                    Spacer()
-                    Button("Refresh") {
-                        setup.refresh()
-                    }
-                }
-                if let message = setup.lastMessage {
-                    Text(message).font(.caption).foregroundStyle(.secondary)
-                }
-                if let error = setup.lastError {
-                    Text(error).font(.caption).foregroundStyle(.red)
-                }
-            } header: {
-                Text("Claude Code hooks")
-            } footer: {
-                Text("Installing edits ~/.claude/settings.json so Claude Code reports to the notch. A backup named settings.json.kxisland-backup-<time> is saved first. Quit Open Island while this app runs; both use the same bridge socket.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
-                LabeledContent("Hooks") {
-                    if codexSetup.isInstalled, let untrusted = codexSetup.untrustedCount, untrusted > 0 {
-                        Text("Installed · not trusted in Codex yet")
-                            .foregroundStyle(.orange)
-                    } else {
-                        Text(codexSetup.isInstalled ? "Installed" : "Not installed")
-                            .foregroundStyle(codexSetup.isInstalled ? .green : .secondary)
-                    }
-                }
-                if codexSetup.isInstalled, let untrusted = codexSetup.untrustedCount, untrusted > 0 {
-                    Text("kxisland could not trust its \(untrusted) hooks in Codex. Trust them yourself: in the Codex app, open Settings > Hooks; in the command line, Codex asks when it starts (\"Hooks need review\"). They run OpenIslandHooks. Then click Refresh.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                LabeledContent("Hooks file") {
-                    Text(codexSetup.codexDirectory.appendingPathComponent("hooks.json").path)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                }
-                HStack {
-                    Button(codexSetup.isInstalled ? "Reinstall hooks" : "Install hooks") {
-                        confirmCodexInstall = true
-                    }
-                    .disabled(setup.bundledHooksBinaryURL == nil)
-                    Button("Uninstall hooks") {
-                        codexSetup.uninstall()
-                    }
-                    .disabled(!codexSetup.isInstalled)
-                    Spacer()
-                    Button("Refresh") {
-                        codexSetup.refresh()
-                    }
-                }
-                if let message = codexSetup.lastMessage {
-                    Text(message).font(.caption).foregroundStyle(.secondary)
-                }
-                if let error = codexSetup.lastError {
-                    Text(error).font(.caption).foregroundStyle(.red)
-                }
-                Toggle(isOn: $useCodexAccount) {
-                    Text("Read Codex usage from your Codex account")
-                    Text("Starts Codex in the background for about a second (no session, nothing sent to the model) and asks for your rate limits with Codex's own login, at most every 5 minutes while Codex usage is shown. Without it, the numbers come from Codex's session logs and only change when Codex answers.")
-                }
-                LabeledContent("Current") {
-                    TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text(closedProvider.showsCodex || tabProvider.showsCodex || lowUsageAlert || usedUpSound
-                             ? Self.codexSummary(quota.codexSnapshot, source: quota.codexSource, failure: useCodexAccount ? quota.codexAccountFailure : nil, now: context.date)
-                             : String(localized: "Not read: choose Codex or Both above to show it"))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            } header: {
-                Text("Codex")
-            } footer: {
-                Text("Codex hooks show Codex sessions (the command line and the desktop app) in the Claude tab, with permission and finished cards. Installing adds kxisland's entries to ~/.codex/hooks.json and keeps every other hook there; each file it changes is copied to <file>.backup.<time> first.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+        switch tab {
+        case .aiNotch: notch
+        case .aiUsage: usage
+        case .aiAlerts: alerts
+        default: connection
         }
-        .formStyle(.grouped)
-        .navigationTitle("AI")
+    }
+
+    // MARK: Connection
+
+    @ViewBuilder
+    private var connection: some View {
+        SettingsSection("Status") {
+            SettingsValue(
+                key: "Bridge",
+                value: Text(verbatim: model.isBridgeReady ? String(localized: "Connected") : (model.bridgeError ?? String(localized: "Not connected"))),
+                tint: model.isBridgeReady ? .green : .secondary
+            )
+            SettingsValue(key: "Sessions", value: Text("\(model.sessions.count) tracked · \(model.runningCount) running · \(model.attentionCount) waiting"))
+        }
         .onAppear {
             setup.refresh()
             codexSetup.refresh()
         }
-        .confirmationDialog(
-            "Install Codex hooks?",
-            isPresented: $confirmCodexInstall
-        ) {
+
+        SettingsSection("Claude Code hooks", info: "Installing edits ~/.claude/settings.json so Claude Code reports to the notch. A backup named settings.json.kxisland-backup-<time> is saved first. Quit Open Island while this app runs; both use the same bridge socket.") {
+            SettingsValue(
+                key: "Hooks",
+                value: Text(setup.isInstalled ? "Installed" : "Not installed"),
+                tint: setup.isInstalled ? .green : .secondary
+            )
+            pathRow("Settings file", setup.settingsURL.path)
+            pathRow("Helper", setup.managedHooksBinaryURL.path)
+            hookButtons(
+                isInstalled: setup.isInstalled,
+                install: { confirmInstall = true },
+                uninstall: { setup.uninstall() },
+                refresh: { setup.refresh() }
+            )
+            if let message = setup.lastMessage { SettingsNote(verbatim: message) }
+            if let error = setup.lastError { SettingsNote(verbatim: error, tint: .red) }
+        }
+        .confirmationDialog("Install Claude Code hooks?", isPresented: $confirmInstall) {
+            Button("Install") { setup.install() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This edits ~/.claude/settings.json after saving a backup.")
+        }
+
+        SettingsSection("Codex hooks", info: "Codex hooks show Codex sessions (the command line and the desktop app) in the Claude tab, with permission and finished cards. Installing adds kxisland's entries to ~/.codex/hooks.json and keeps every other hook there; each file it changes is copied to <file>.backup.<time> first.") {
+            if codexSetup.isInstalled, let untrusted = codexSetup.untrustedCount, untrusted > 0 {
+                SettingsValue(key: "Codex hooks status", title: "Hooks", value: Text("Installed · not trusted in Codex yet"), tint: .orange)
+                SettingsNote("kxisland could not trust its \(untrusted) hooks in Codex. Trust them yourself: in the Codex app, open Settings > Hooks; in the command line, Codex asks when it starts (\"Hooks need review\"). They run OpenIslandHooks. Then click Refresh.")
+            } else {
+                SettingsValue(
+                    key: "Codex hooks status", title: "Hooks",
+                    value: Text(codexSetup.isInstalled ? "Installed" : "Not installed"),
+                    tint: codexSetup.isInstalled ? .green : .secondary
+                )
+            }
+            pathRow("Hooks file", codexSetup.codexDirectory.appendingPathComponent("hooks.json").path)
+            hookButtons(
+                isInstalled: codexSetup.isInstalled,
+                install: { confirmCodexInstall = true },
+                uninstall: { codexSetup.uninstall() },
+                refresh: { codexSetup.refresh() }
+            )
+            if let message = codexSetup.lastMessage { SettingsNote(verbatim: message) }
+            if let error = codexSetup.lastError { SettingsNote(verbatim: error, tint: .red) }
+        }
+        .confirmationDialog("Install Codex hooks?", isPresented: $confirmCodexInstall) {
             Button("Install") { codexSetup.install() }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This edits ~/.codex/hooks.json (and turns on hooks in ~/.codex/config.toml if they are off) after saving backups, then marks kxisland's own hooks as trusted in Codex so they run without asking. Other hooks are not changed.")
         }
-        .confirmationDialog(
-            "Install Claude Code hooks?",
-            isPresented: $confirmInstall
-        ) {
-            Button("Install") { setup.install() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This edits ~/.claude/settings.json after saving a backup.")
+
+        SettingsSection("Experimental") {
+            SettingsToggle(
+                "Send messages to Claude desktop app sessions from the notch", isOn: $chatSendEnabled,
+                detail: "Unstable; not recommended.",
+                info: "Unstable; not recommended. It works by driving the Claude desktop app's window: it switches sessions in the app's sidebar behind your other windows, and if the window is closed it pops it open for a moment. It depends on the desktop app's internal layout and private macOS calls, so an update to either can break it. If a send fails, the text is copied to the clipboard; it is never sent to another session. Viewing conversations in the notch works without this."
+            )
+            SettingsRow(
+                "Accessibility",
+                info: "Only used to type messages from the notch into Claude desktop app sessions. If sending still fails after you allow it, restart kxisland. Updates may need it allowed again."
+            ) {
+                HStack {
+                    Text(accessibilityTrusted ? String(localized: "Allowed") : String(localized: "Not allowed"))
+                        .font(.system(size: 12))
+                        .foregroundStyle(accessibilityTrusted ? .green : .secondary)
+                    if !accessibilityTrusted {
+                        Button("Allow") {
+                            Task {
+                                _ = await XPCHelperClient.shared.ensureAccessibilityAuthorization(promptIfNeeded: true)
+                                accessibilityTrusted = ClaudeDesktopComposer.isTrusted
+                            }
+                        }
+                    }
+                }
+            }
+            .onReceive(trustTicker) { _ in
+                let trusted = ClaudeDesktopComposer.isTrusted
+                if trusted != accessibilityTrusted { accessibilityTrusted = trusted }
+            }
+            .disabled(!chatSendEnabled)
+        }
+    }
+
+    private func pathRow(_ key: String, _ path: String) -> some View {
+        SettingsRow(key) {
+            Text(verbatim: (path as NSString).abbreviatingWithTildeInPath)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+                .help(Text(verbatim: path))
+        }
+    }
+
+    private func hookButtons(isInstalled: Bool, install: @escaping () -> Void, uninstall: @escaping () -> Void, refresh: @escaping () -> Void) -> some View {
+        HStack {
+            Button("Refresh", action: refresh)
+            Spacer()
+            Button("Uninstall hooks", action: uninstall)
+                .disabled(!isInstalled)
+            Button(isInstalled ? "Reinstall hooks" : "Install hooks", action: install)
+                .disabled(setup.bundledHooksBinaryURL == nil)
+        }
+        .padding(.vertical, 9)
+    }
+
+    // MARK: In the notch
+
+    @ViewBuilder
+    private var notch: some View {
+        SettingsSection("While Claude works") {
+            SettingsToggle("Show Claude indicator in the closed notch", isOn: $liveActivityEnabled)
+                .onChange(of: liveActivityEnabled) { _, _ in model.objectWillChange.send() }
+            SettingsToggle("Open the notch when Claude asks for permission or a reply", isOn: $popoutRequests)
+        }
+        SettingsSection("When Claude finishes", info: "Nothing shows while the session's own terminal or app is in front. Click the line to open the Claude tab.") {
+            SettingsRow("Show") {
+                SettingsChoice(selection: $completionStyle, options: ClaudeCompletionStyle.allCases) { Text($0.title) }
+            }
+            SettingsRow("Hide it after", title: Text("Hide it after \(completionSeconds) s")) {
+                Stepper("Hide it after \(completionSeconds) s", value: $completionSeconds, in: 2...30)
+                    .labelsHidden()
+            }
+            .disabled(completionStyle == .off)
+        }
+    }
+
+    // MARK: Usage
+
+    @ViewBuilder
+    private var usage: some View {
+        SettingsSection("In the closed notch") {
+            SettingsToggle("Show usage in the closed notch", isOn: $quotaEnabled)
+            Group {
+                SettingsToggle("Also show usage when the notch is idle", isOn: $quotaShowWhenIdle)
+                SettingsRow("Closed notch shows", title: Text("Tool")) {
+                    SettingsChoice(selection: $closedProvider, options: QuotaProviderChoice.allCases) { Text($0.title) }
+                }
+                SettingsRow("Style", info: "Rings are as wide as the album art, so the closed notch covers less of the menu bar. Bars also show the window (5H / 7D).") {
+                    SettingsChoice(selection: $quotaStyle, options: ClaudeQuotaGaugeStyle.allCases) { Text($0.title) }
+                }
+                SettingsRow("Window") {
+                    SettingsMenu(label: "Window", selection: $quotaWindow) {
+                        ForEach(ClaudeQuotaWindowChoice.allCases) { Text($0.title).tag($0) }
+                    }
+                }
+                SettingsRow("Show", title: Text("Number")) {
+                    SettingsChoice(selection: $quotaValue, options: ClaudeQuotaValueChoice.allCases) { Text($0.title) }
+                }
+                SettingsRow("Colours") {
+                    SettingsChoice(selection: $quotaPalette, options: ClaudeQuotaPaletteChoice.allCases) { choice in
+                        HStack(spacing: 6) {
+                            ClaudeQuotaPaletteSwatch(palette: ClaudeQuotaPalette.of(choice))
+                            Text(choice.title)
+                        }
+                    }
+                }
+            }
+            .disabled(!quotaEnabled)
+        }
+
+        SettingsSection("In the Usage tab") {
+            SettingsRow("Usage tab shows", title: Text("Tool")) {
+                SettingsChoice(selection: $tabProvider, options: QuotaProviderChoice.allCases) { Text($0.title) }
+            }
+            SettingsRow("Claude plan", info: "For the plan suggestion in the Usage tab (Quota record). Automatic reads it from Claude Code's login. Suggestions only: nothing is bought or changed.") {
+                SettingsMenu(label: "Claude plan", selection: $claudePlan) {
+                    ForEach(ClaudePlanChoice.allCases) { choice in
+                        Text(choice == .auto ? Self.automaticPlanTitle(quota.detectedPlan) : choice.title).tag(choice)
+                    }
+                }
+            }
+            SettingsRow("Prices") {
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    status(ClaudePricingStatusText.text(cost.pricingStatus, now: context.date))
+                }
+            }
+        }
+
+        SettingsSection("Where Claude's numbers come from", info: "With account reading on, the notch asks Anthropic for your plan usage (the same numbers as /usage in Claude Code) using Claude Code's login in your Keychain, at most once a minute. The first time, click Refresh now and allow Keychain access. When the Keychain can't be used, the usage can be read through Claude Code instead. The Claude Code status line is used too; whichever is newer wins.") {
+            SettingsRow("Current") {
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    status(Self.quotaSummary(quota.snapshot, source: quota.snapshotSource, remaining: quotaValue == .remaining, now: context.date))
+                }
+            }
+            Group {
+                SettingsToggle("Read usage from your Claude account", isOn: $quotaUseAccount)
+                if quotaUseAccount {
+                    SettingsRow("Account") {
+                        TimelineView(.periodic(from: .now, by: 30)) { context in
+                            status(
+                                Self.accountSummary(quota.accountStatus, checkedAt: quota.accountCheckedAt, now: context.date),
+                                tint: quota.accountStatus == .ok || quota.accountStatus == .viaClaudeCode || quota.accountStatus == .viaClaudeCodeRateLimited ? .green : .secondary
+                            )
+                        }
+                    }
+                }
+                SettingsToggle(
+                    "Read usage through Claude Code when the Keychain can't be used", isOn: $quotaUseClaudeCode,
+                    info: "Claude Code rewrites its Keychain item each time it renews the login, which takes away kxisland's access. kxisland then starts Claude Code in the background for a few seconds and reads its /usage panel, at most every 15 minutes (Refresh now reads at once). This also renews an expired login. Nothing is sent to the model."
+                )
+                .disabled(!quotaUseAccount)
+                SettingsRow("Refresh every") {
+                    HStack(spacing: 10) {
+                        Button("Refresh now") { quota.reloadNow(reason: "settings button", userInitiated: true) }
+                        SettingsMenu(label: "Refresh every", selection: $quotaRefreshSeconds) {
+                            ForEach(ClaudeQuotaSettings.refreshChoices, id: \.self) { Text(Self.refreshTitle($0)).tag($0) }
+                        }
+                    }
+                }
+            }
+            .disabled(!quotaEnabled)
+        }
+
+        SettingsSection("Where Codex's numbers come from") {
+            SettingsRow("Current Codex usage", title: Text("Current")) {
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    status(closedProvider.showsCodex || tabProvider.showsCodex || lowUsageAlert || usedUpSound
+                        ? Self.codexSummary(quota.codexSnapshot, source: quota.codexSource, failure: useCodexAccount ? quota.codexAccountFailure : nil, now: context.date)
+                        : String(localized: "Not read: choose Codex or Both above to show it"))
+                }
+            }
+            SettingsToggle(
+                "Read Codex usage from your Codex account", isOn: $useCodexAccount,
+                info: "Starts Codex in the background for about a second (no session, nothing sent to the model) and asks for your rate limits with Codex's own login, at most every 5 minutes while Codex usage is shown. Without it, the numbers come from Codex's session logs and only change when Codex answers."
+            )
+        }
+    }
+
+    private func status(_ text: String, tint: Color = .secondary) -> some View {
+        Text(verbatim: text)
+            .font(.system(size: 12))
+            .foregroundStyle(tint)
+            .multilineTextAlignment(.trailing)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 380, alignment: .trailing)
+    }
+
+    // MARK: Alerts
+
+    @ViewBuilder
+    private var alerts: some View {
+        SettingsSection("Usage alerts", info: "Alerts cover Claude and Codex, every window. While an alert is on, usage is read even when the usage bar is off or shows only one tool.") {
+            SettingsToggle(
+                "Low usage", title: Text("Alert at \(Int(ClaudeQuotaAlertSettings.lowThreshold))% used (no sound)"), isOn: $lowUsageAlert,
+                info: "A short line slides out under the camera, and the gauge for that window flashes if it is in the closed notch; its label turns orange. Once per window."
+            )
+            SettingsToggle(
+                "Almost used up", title: Text("Alert again at \(Int(ClaudeQuotaAlertSettings.criticalThreshold))% used (no sound)"), isOn: $criticalUsageAlert,
+                info: "The same line, in red. Once per window."
+            )
+            SettingsRow("Play a sound when usage runs out", info: "Plays once when a window is used up, with the same line. A rate-limited usage read does not count.") {
+                HStack(spacing: 12) {
+                    Button("Play sound") { ClaudeQuotaAlertModel.shared.playSound() }
+                        .controlSize(.small)
+                    Toggle(isOn: $usedUpSound) { Text("Play a sound when usage runs out") }
+                        .settingsSwitch()
+                }
+            }
+            SettingsToggle(
+                "Say when the 5-hour quota resets", isOn: $resetNotice,
+                info: "When a 5-hour window you used reaches its reset time, a line says the quota has reset. Not shown if the Mac was asleep then."
+            )
+            SettingsToggle(
+                "Suggest a plan change (at most once a week)", isOn: $planNotice,
+                info: "When the Claude plan suggestion (Usage tab > Quota record, two weeks of records or more) turns into an upgrade or a downgrade, a line says so, at most once in 7 days; the same suggestion is not repeated. Suggestions only: nothing is bought or changed."
+            )
         }
     }
 
