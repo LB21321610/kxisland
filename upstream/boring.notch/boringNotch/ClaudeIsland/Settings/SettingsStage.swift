@@ -50,6 +50,7 @@ struct SettingsStage: View {
     @AppStorage(ClaudeQuotaAlertSettings.criticalEnabledKey) private var criticalAlert = true
     @AppStorage(WeatherAlertSettings.enabledKey) private var weatherAlerts = false
     @AppStorage(DeviceBatterySettings.popOnConnectKey) private var popOnConnect = true
+    @AppStorage(SportsSettings.showsClosedKey) private var closedScores = true
 
     @State private var demo: Demo = .rest
     @State private var demoRun = 0
@@ -151,6 +152,8 @@ struct SettingsStage: View {
         case .weather:
             guard sub == .weatherAlerts else { return .open(430, 128) }
             return weatherAlerts ? .line() : .closed
+        case .sports:
+            return closedScores ? Outline(width: 344, height: 34) : .closed
         case .shelf:
             return shelfOn ? .open(430, 128) : .closed
         case .battery:
@@ -256,6 +259,8 @@ struct SettingsStage: View {
             } else {
                 StageWeather()
             }
+        case .sports:
+            if closedScores { StageSports() }
         case .shelf:
             if shelfOn { StageShelf() }
         case .battery:
@@ -350,6 +355,7 @@ struct SettingsStage: View {
         case .weather:
             guard sub == .weatherAlerts else { return "stage.caption.weather" }
             return weatherAlerts ? "stage.caption.rain" : "stage.caption.rainOff"
+        case .sports: return closedScores ? "stage.caption.sports" : "stage.caption.sportsOff"
         case .shelf: return shelfOn ? "stage.caption.shelf" : "stage.caption.shelfOff"
         case .battery:
             if sub == .batteryDevices { return popOnConnect ? "stage.caption.device" : "stage.caption.deviceOff" }

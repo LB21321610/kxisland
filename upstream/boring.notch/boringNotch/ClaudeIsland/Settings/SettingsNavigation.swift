@@ -12,7 +12,7 @@ import SwiftUI
 enum SettingsPage: String, CaseIterable, Identifiable {
     case start
     case behaviour, look
-    case ai, music, calendar, weather, shelf, battery, sound
+    case ai, music, calendar, weather, sports, shelf, battery, sound
     case phone, app, about
 
     var id: String { rawValue }
@@ -27,6 +27,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .music: return "Music"
         case .calendar: return "Calendar"
         case .weather: return "Weather"
+        case .sports: return "Scores"
         case .shelf: return "Shelf"
         case .battery: return "Battery and devices"
         case .sound: return "Volume and brightness"
@@ -46,6 +47,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .music: return "settings.summary.music"
         case .calendar: return "settings.summary.calendar"
         case .weather: return "settings.summary.weather"
+        case .sports: return "settings.summary.sports"
         case .shelf: return "settings.summary.shelf"
         case .battery: return "settings.summary.battery"
         case .sound: return "settings.summary.sound"
@@ -64,6 +66,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .music: return "music.note"
         case .calendar: return "calendar"
         case .weather: return "cloud.sun"
+        case .sports: return "sportscourt"
         case .shelf: return "tray"
         case .battery: return "battery.75percent"
         case .sound: return "speaker.wave.2"
@@ -93,6 +96,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case "Media": return (.music, nil)
         case "Calendar": return (.calendar, nil)
         case "Weather": return (.weather, nil)
+        case "Scores": return (.sports, nil)
         case "HUD": return (.sound, nil)
         case "Battery": return (.battery, .batteryMac)
         case "Devices": return (.battery, .batteryDevices)
@@ -151,7 +155,7 @@ struct SettingsPageGroup: Identifiable {
     static let all: [SettingsPageGroup] = [
         .init(title: nil, pages: [.start]),
         .init(title: "The notch", pages: [.behaviour, .look]),
-        .init(title: "What it shows", pages: [.ai, .music, .calendar, .weather, .shelf, .battery, .sound]),
+        .init(title: "What it shows", pages: [.ai, .music, .calendar, .weather, .sports, .shelf, .battery, .sound]),
         .init(title: "Everything else", pages: [.phone, .app, .about]),
     ]
 }
@@ -286,7 +290,7 @@ struct SettingsSearchEntry: Identifiable {
         .init("Show notch on lock screen", .behaviour, nil, "锁屏"),
         .init("Hide from screen recording", .behaviour, nil, "录屏 截图 共享屏幕 screenshot"),
 
-        .init("Top row of the open notch", .look, nil, "标签 顺序 排序 隐藏 图标 主页 暂存架 暂存器 claude 用量 天气 tabs order reorder hide icons home shelf usage weather"),
+        .init("Top row of the open notch", .look, nil, "标签 顺序 排序 隐藏 图标 主页 暂存架 暂存器 claude 用量 天气 比分 tabs order reorder hide icons home shelf usage weather scores"),
         .init("Device battery", .look, nil, "设备 电量 图标 顶栏 icon airpods iphone"),
         .init("Mirror", .look, nil, "镜子 摄像头 图标 顶栏 icon camera"),
         .init("Settings gear", .look, nil, "齿轮 设置 图标 顶栏 icon"),
@@ -358,6 +362,13 @@ struct SettingsSearchEntry: Identifiable {
         .init("Heads-up", .weather, .weatherAlerts, "提前"),
         .init("Official alerts", .weather, .weatherAlerts, "官方 预警"),
         .init("Quiet hours", .weather, .weatherAlerts, "勿扰 夜间"),
+
+        .init("Scores tab in the open notch", .sports, nil, "体育 比分 标签 sports tab"),
+        .init("Show scores while the notch is closed", .sports, nil, "体育 比分 收起 比赛 sports game closed"),
+        .init("Score alerts", .sports, nil, "体育 比分 提醒 进球 得分 终场 sports goal final"),
+        .init("Leagues", .sports, nil, "体育 联赛 nba nfl mlb nhl 英超 欧冠 中超 f1 网球 高尔夫 sports soccer football"),
+        .init("Your teams", .sports, nil, "体育 主队 球队 顺序 sports follow favourite favorite"),
+        .init("Scores from", .sports, nil, "体育 数据来源 espn"),
 
         .init("Enable shelf", .shelf, nil, "文件 拖放 files"),
         .init("Open shelf by default if items are present", .shelf, nil, "默认"),

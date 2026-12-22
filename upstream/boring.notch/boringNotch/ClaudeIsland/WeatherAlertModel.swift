@@ -476,6 +476,10 @@ final class WeatherAlertModel: ObservableObject {
 
     // MARK: - Showing
 
+    /// A line is waiting and quiet hours do not hold it back: score lines let
+    /// it go first.
+    var hasWaitingLine: Bool { !queue.isEmpty && !WeatherAlertSettings.isQuiet() }
+
     /// Something else is using the row under the camera (HUD, song title,
     /// device or usage line), the notch is open or hidden, or quiet hours.
     private var blockReason: String? {
@@ -484,7 +488,9 @@ final class WeatherAlertModel: ObservableObject {
         if coordinator.helloAnimationRunning { return "hello" }
         // A waiting device line goes first: it is dropped after 10 s, a weather line never is.
         if DeviceBatteryModel.shared.banner != nil || DeviceBatteryModel.shared.hasWaitingBanner { return "device" }
-        if ClaudeQuotaAlertModel.shared.current != nil { return "quota" }
+        if ClaudeQuotaAlertModel.shared.current != nil || ClaudeQuotaAlertModel.shared.hasWaitingLine { return "quota" }
+        if SportsAlertModel.shared.current != nil { return "sports" }
+        if ClaudeCompletionLineModel.shared.current != nil { return "completion" }
         if let vm = ClaudeNotchRegistry.shared.selectedViewModel, vm.hideOnClosed || vm.notchState == .open { return "notch" }
         if WeatherAlertSettings.isQuiet() { return "quiet" }
         return nil

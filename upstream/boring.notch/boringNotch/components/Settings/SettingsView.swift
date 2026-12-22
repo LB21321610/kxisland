@@ -339,6 +339,7 @@ private struct SettingsPageView: View {
         case .music: MusicSettings(tab: sub ?? .musicPlayback)
         case .calendar: CalendarSettings()
         case .weather: WeatherSettingsView(tab: sub ?? .weatherPlace)
+        case .sports: SportsSettingsView() // kxisland
         case .shelf: ShelfSettings()
         case .battery:
             if sub == .batteryDevices { DeviceBatterySettingsView() } else { MacBatterySettings() }

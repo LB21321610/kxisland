@@ -144,7 +144,8 @@ final class ClaudeCompletionLineModel: ObservableObject {
         }
         if DeviceBatteryModel.shared.banner != nil
             || ClaudeQuotaAlertModel.shared.current != nil
-            || WeatherAlertModel.shared.current != nil {
+            || WeatherAlertModel.shared.current != nil
+            || SportsAlertModel.shared.current != nil || SportsAlertModel.shared.hasWaitingLine {
             return true
         }
         if let vm = ClaudeNotchRegistry.shared.selectedViewModel, vm.hideOnClosed || vm.notchState == .open {

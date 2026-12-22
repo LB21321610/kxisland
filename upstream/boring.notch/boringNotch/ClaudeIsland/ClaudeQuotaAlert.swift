@@ -467,6 +467,9 @@ final class ClaudeQuotaAlertModel: ObservableObject {
 
     // MARK: - Showing
 
+    /// kxisland: a line is waiting (weather and score lines let it go first).
+    var hasWaitingLine: Bool { !queue.isEmpty }
+
     /// Something else is using the row under the camera (HUD, song title,
     /// device line) or the whole first row (the Mac's charging notice), or
     /// the notch is open / hidden, or the first-launch animation runs (the
@@ -477,8 +480,10 @@ final class ClaudeQuotaAlertModel: ObservableObject {
             return true
         }
         if coordinator.helloAnimationRunning { return true }
-        if DeviceBatteryModel.shared.banner != nil { return true }
+        if DeviceBatteryModel.shared.banner != nil || DeviceBatteryModel.shared.hasWaitingBanner { return true } // devices go first
         if WeatherAlertModel.shared.current != nil { return true } // weather alert line showing
+        if SportsAlertModel.shared.current != nil { return true } // score line showing
+        if ClaudeCompletionLineModel.shared.current != nil { return true } // "finished" line showing: not covered
         if let vm = ClaudeNotchRegistry.shared.selectedViewModel, vm.hideOnClosed || vm.notchState == .open {
             return true
         }

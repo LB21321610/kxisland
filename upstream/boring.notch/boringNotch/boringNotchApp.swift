@@ -305,6 +305,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         _ = NotchTabsModel.shared // kxisland: follows the tab settings from the start
         WeatherModel.shared.start() // kxisland
         WeatherAlertModel.shared.start() // kxisland
+        SportsModel.shared.start() // kxisland
         DeviceBatteryModel.shared.start() // kxisland
         PhoneCompanionModel.shared.start() // kxisland
         ClaudePopoutController.shared.start()

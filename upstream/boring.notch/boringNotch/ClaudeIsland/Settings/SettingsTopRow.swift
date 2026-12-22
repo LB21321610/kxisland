@@ -15,7 +15,7 @@ struct TopRowSettings: View {
     @AppStorage(DeviceBatterySettings.showInHeaderKey) private var showDevices = true
 
     var body: some View {
-        SettingsSection("Top row of the open notch", info: "Home always stays: the notch goes back to it when it closes. With the Claude tab hidden, requests, questions and finished cards still open by themselves. Hiding Usage or Weather hides only the tab; usage in the closed notch and weather alerts keep their own switches. The Shelf switch is the one from the Shelf page and turns off the whole shelf.") {
+        SettingsSection("Top row of the open notch", info: "Home always stays: the notch goes back to it when it closes. With the Claude tab hidden, requests, questions and finished cards still open by themselves. Hiding Usage, Weather or Scores hides only the tab; usage and scores in the closed notch, and the alerts, keep their own switches. The Shelf switch is the one from the Shelf page and turns off the whole shelf.") {
             SettingsNote("Tabs on the left. Drag to reorder, or use the arrows.")
             TopRowTabList()
             SettingsNote("Icons on the right.")

@@ -416,6 +416,9 @@ final class DeviceBatteryModel: ObservableObject {
             || coordinator.helloAnimationRunning
             || ClaudeQuotaAlertModel.shared.current != nil // usage alert line (or flash) showing
             || WeatherAlertModel.shared.current != nil // weather alert line showing
+            || SportsAlertModel.shared.current != nil // score line showing
+            // "Finished" line showing: not covered, unless it stays so long that this one would be dropped.
+            || (ClaudeCompletionLineModel.shared.current != nil && ClaudePopoutSettings.completionSeconds < 8)
     }
 
     private func pumpBanner() {

@@ -46,6 +46,7 @@
 //  "tabs:state|hide:<tab>|show:<tab>|move:<tab>:<place from 0>|reset|line|remember:1|0"
 //  exercise the choice of tabs ("line" clicks the "finished" line).
 //  "icons:<devices|mirror|gear|battery>=1|0" switches a header icon.
+//  "sports:..." plays saved games and drives the scores (see handleSports, SportsReplay).
 //  "phone:dump|pair|allow|deny|remove|age:<days>" exercise the phone second screen.
 //
 
@@ -121,6 +122,7 @@ enum ClaudeIslandDebugControl {
             case "claude": BoringViewCoordinator.shared.currentView = .claude
             case "usage": BoringViewCoordinator.shared.currentView = .usage
             case "weather": BoringViewCoordinator.shared.currentView = .weather
+            case "sports": BoringViewCoordinator.shared.currentView = .sports
             case "devices": BoringViewCoordinator.shared.currentView = .devices
             default: BoringViewCoordinator.shared.currentView = .home
             }
@@ -292,6 +294,10 @@ enum ClaudeIslandDebugControl {
             handleWeather(String(command.dropFirst("weather:".count)))
             return
         }
+        if command.hasPrefix("sports:") {
+            handleSports(String(command.dropFirst("sports:".count)))
+            return
+        }
         if command.hasPrefix("phone:") {
             handlePhone(String(command.dropFirst("phone:".count)))
             return
@@ -363,7 +369,7 @@ enum ClaudeIslandDebugControl {
         case "hide": if let tab { model.setShown(tab, false) }
         case "show": if let tab { model.setShown(tab, true) }
         case "move": if let tab, let index = parts.last.flatMap(Int.init) { model.move(tab, to: index) }
-        case "reset": [NotchTabSettings.orderKey, NotchTabSettings.hiddenKey].forEach(UserDefaults.standard.removeObject(forKey:))
+        case "reset": [NotchTabSettings.orderKey, NotchTabSettings.hiddenKey, NotchTabSettings.shownKey].forEach(UserDefaults.standard.removeObject(forKey:))
         case "remember": BoringViewCoordinator.shared.openLastTabByDefault = parts.last == "1"
         case "line": if let vm = ClaudeNotchRegistry.shared.selectedViewModel { ClaudeCompletionLineModel.shared.open(in: vm) }
         default: break
@@ -550,7 +556,7 @@ enum ClaudeIslandDebugControl {
                        ClaudeQuotaSettings.debugRateLimitedKey, ClaudeQuotaSettings.debugSecurityToolFailsKey,
                        ClaudeQuotaSettings.styleKey, ClaudeCompletionSettings.styleKey,
                        ClaudePopoutSettings.completionEnabledKey]
-            + WeatherAlertSettings.allKeys + PhoneCompanionSettings.allKeys + [PhoneCompanionModel.debugDryRunKey]
+            + WeatherAlertSettings.allKeys + SportsSettings.allKeys + PhoneCompanionSettings.allKeys + [PhoneCompanionModel.debugDryRunKey]
         let parts = assignment.split(separator: "=", maxSplits: 1).map(String.init)
         guard let key = parts.first, allowed.contains(key) else {
             ClaudeIslandModel.logger.notice("debug quota:set refused \(assignment, privacy: .public)")
@@ -666,6 +672,51 @@ enum ClaudeIslandDebugControl {
             model.debugSetAge(minutes: minutes)
         } else {
             ClaudeIslandModel.logger.notice("debug weather: unknown \(command, privacy: .public)")
+        }
+    }
+
+    /// `sports:dump`, `sports:leagues:<ids>` (comma-separated; empty clears),
+    /// `sports:follow:<league>|<team id>|<abbreviation>|<name>`, `sports:unfollow`
+    /// (all), `sports:toggle:<game id>` (the "Show in notch" button),
+    /// `sports:open:<game id>` (its detail; empty goes back), `sports:refresh`,
+    /// `sports:sleep` / `sports:wake`, `sports:music:on|off` (pretend music plays), `sports:line` (click the line under the
+    /// camera), `sports:news:<start|score|period|final>:<game id>` (as if it had
+    /// just happened), `sports:find:league|team:<text>` (type into Settings),
+    /// `sports:reset` (all score settings) and the replay's own (SportsReplay).
+    private static func handleSports(_ command: String) {
+        let model = SportsModel.shared
+        if SportsReplay.shared.handle(command) { return }
+        let argument = command.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).dropFirst().first.map(String.init) ?? ""
+        switch command.prefix(while: { $0 != ":" }) {
+        case "dump":
+            model.debugDump()
+            ClaudeIslandModel.logger.notice("sports: dump alerts \(SportsAlertModel.shared.debugState, privacy: .public)")
+        case "leagues": UserDefaults.standard.set(argument, forKey: SportsSettings.leaguesKey)
+        case "follow":
+            let parts = argument.split(separator: "|").map(String.init)
+            guard parts.count == 4 else { return }
+            model.setTeam(SportsTeam(leagueID: parts[0], teamID: parts[1], abbreviation: parts[2], name: parts[3]), true)
+        case "unfollow": model.teams.forEach { model.setTeam($0, false) }
+        case "toggle": if let game = model.debugGame(argument) { model.toggleClosed(game) }
+        case "open": model.open(argument.isEmpty ? nil : model.debugGame(argument))
+        case "refresh": model.refresh()
+        case "music": // looks like music playing; nothing is played
+            MusicManager.shared.isPlaying = argument == "on"
+            MusicManager.shared.isPlayerIdle = argument != "on"
+        case "sleep": model.debugSleep(true)
+        case "wake": model.debugSleep(false)
+        case "line": if let vm = ClaudeNotchRegistry.shared.selectedViewModel { SportsAlertModel.shared.open(in: vm) }
+        case "news":
+            let parts = argument.split(separator: ":", maxSplits: 1).map(String.init)
+            guard parts.count == 2, let game = model.debugGame(parts[1]) else { return }
+            let kinds: [String: SportsNews.Kind] = ["start": .start, "score": .score(side: 0), "period": .periodEnd(max(1, game.period)), "final": .final]
+            if let kind = kinds[parts[0]] { SportsAlertModel.shared.tell(SportsNews(kind: kind, game: game)) }
+        case "find":
+            let parts = argument.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+            guard parts.count == 2 else { return }
+            NotificationCenter.default.post(name: Notification.Name(parts[0] == "team" ? "kxisland.debugSportsTeamSearch" : "kxisland.debugSportsLeagueSearch"), object: parts[1])
+        case "reset": SportsSettings.allKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
+        default: ClaudeIslandModel.logger.notice("debug sports: unknown \(command, privacy: .public)")
         }
     }
 

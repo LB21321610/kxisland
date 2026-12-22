@@ -1,0 +1,1740 @@
+[
+{
+"id":"basketball/nba",
+"name":"National Basketball Association",
+"short":"NBA",
+"zh":"NBA",
+"common":true
+},
+{
+"id":"football/nfl",
+"name":"National Football League",
+"short":"NFL",
+"zh":"NFL（美式橄榄球）",
+"common":true
+},
+{
+"id":"baseball/mlb",
+"name":"Major League Baseball",
+"short":"MLB",
+"zh":"MLB（美国职棒）",
+"common":true
+},
+{
+"id":"hockey/nhl",
+"name":"National Hockey League",
+"short":"NHL",
+"zh":"NHL（北美冰球）",
+"common":true
+},
+{
+"id":"soccer/eng.1",
+"name":"English Premier League",
+"short":"EPL",
+"zh":"英超",
+"common":true,
+"number":"700"
+},
+{
+"id":"soccer/uefa.champions",
+"name":"UEFA Champions League",
+"short":"UCL",
+"zh":"欧冠",
+"common":true,
+"number":"775"
+},
+{
+"id":"soccer/esp.1",
+"name":"Spanish LALIGA",
+"short":"LaLiga",
+"zh":"西甲",
+"common":true,
+"number":"740"
+},
+{
+"id":"soccer/ita.1",
+"name":"Italian Serie A",
+"short":"Serie A",
+"zh":"意甲",
+"common":true,
+"number":"730"
+},
+{
+"id":"soccer/ger.1",
+"name":"German Bundesliga",
+"short":"Bundesliga",
+"zh":"德甲",
+"common":true,
+"number":"720"
+},
+{
+"id":"soccer/fra.1",
+"name":"French Ligue 1",
+"short":"Ligue 1",
+"zh":"法甲",
+"common":true,
+"number":"710"
+},
+{
+"id":"soccer/usa.1",
+"name":"Major League Soccer",
+"short":"MLS",
+"zh":"美职联",
+"common":true,
+"number":"770"
+},
+{
+"id":"soccer/chn.1",
+"name":"Chinese Super League",
+"short":"CSL",
+"zh":"中超",
+"common":true,
+"number":"8376"
+},
+{
+"id":"racing/f1",
+"name":"Formula 1",
+"short":"F1",
+"zh":"F1 赛车",
+"common":true,
+"kind":"ranking"
+},
+{
+"id":"tennis/atp",
+"name":"ATP",
+"short":"ATP",
+"zh":"ATP 男子网球",
+"common":true,
+"kind":"tennis"
+},
+{
+"id":"tennis/wta",
+"name":"WTA",
+"short":"WTA",
+"zh":"WTA 女子网球",
+"common":true,
+"kind":"tennis"
+},
+{
+"id":"mma/ufc",
+"name":"Ultimate Fighting Championship",
+"short":"UFC",
+"zh":"UFC",
+"common":true,
+"kind":"fights"
+},
+{
+"id":"golf/pga",
+"name":"PGA Tour",
+"short":"PGA",
+"zh":"PGA 高尔夫",
+"common":true,
+"kind":"ranking"
+},
+{
+"id":"basketball/wnba",
+"name":"Women's National Basketball Association",
+"short":"WNBA",
+"zh":"WNBA",
+"common":true
+},
+{
+"id":"basketball/mens-college-basketball",
+"name":"NCAA Men's Basketball",
+"short":"NCAAM",
+"zh":"NCAA 男篮",
+"common":true,
+"group":"50"
+},
+{
+"id":"basketball/womens-college-basketball",
+"name":"NCAA Women's Basketball",
+"short":"NCAAW",
+"zh":"NCAA 女篮",
+"common":true,
+"group":"50"
+},
+{
+"id":"football/college-football",
+"name":"NCAA Football",
+"short":"NCAAF",
+"zh":"NCAA 大学橄榄球",
+"common":true
+},
+{
+"id":"soccer/fifa.world",
+"name":"FIFA World Cup",
+"short":"World Cup",
+"zh":"世界杯",
+"common":true,
+"number":"606"
+},
+{
+"id":"soccer/uefa.europa",
+"name":"UEFA Europa League",
+"short":"UEL",
+"zh":"欧联杯",
+"common":true,
+"number":"776"
+},
+{
+"id":"soccer/uefa.europa.conf",
+"name":"UEFA Conference League",
+"short":"UECL",
+"zh":"欧协联",
+"common":true,
+"number":"20296"
+},
+{
+"id":"soccer/uefa.nations",
+"name":"UEFA Nations League",
+"short":"Nations League",
+"zh":"欧国联",
+"common":true,
+"number":"2395"
+},
+{
+"id":"soccer/uefa.euroq",
+"name":"UEFA European Championship Qualifying",
+"short":"EURO Q",
+"zh":"欧洲杯预选赛",
+"common":true,
+"number":"3947"
+},
+{
+"id":"soccer/uefa.wchampions",
+"name":"UEFA Women's Champions League",
+"short":"UWCL",
+"zh":"女足欧冠",
+"common":true,
+"number":"19483"
+},
+{
+"id":"soccer/fifa.wwc",
+"name":"FIFA Women's World Cup",
+"short":"Women's WC",
+"zh":"女足世界杯",
+"common":true,
+"number":"795"
+},
+{
+"id":"soccer/fifa.friendly",
+"name":"International Friendly",
+"short":"Friendly",
+"zh":"国际友谊赛",
+"common":true,
+"number":"3922"
+},
+{
+"id":"soccer/eng.2",
+"name":"English League Championship",
+"short":"EFL Champ.",
+"zh":"英冠",
+"common":true,
+"number":"3914"
+},
+{
+"id":"soccer/eng.fa",
+"name":"English FA Cup",
+"short":"FA Cup",
+"zh":"英格兰足总杯",
+"common":true,
+"number":"3918"
+},
+{
+"id":"soccer/eng.league_cup",
+"name":"English Carabao Cup",
+"short":"Carabao Cup",
+"zh":"英格兰联赛杯",
+"common":true,
+"number":"3920"
+},
+{
+"id":"soccer/esp.copa_del_rey",
+"name":"Spanish Copa del Rey",
+"short":"Copa del Rey",
+"zh":"西班牙国王杯",
+"common":true,
+"number":"3951"
+},
+{
+"id":"soccer/ita.coppa_italia",
+"name":"Coppa Italia",
+"short":"Coppa Italia",
+"zh":"意大利杯",
+"common":true,
+"number":"3956"
+},
+{
+"id":"soccer/ger.dfb_pokal",
+"name":"German Cup",
+"short":"DFB-Pokal",
+"zh":"德国杯",
+"common":true,
+"number":"3954"
+},
+{
+"id":"soccer/fra.coupe_de_france",
+"name":"Coupe de France",
+"short":"Coupe",
+"zh":"法国杯",
+"common":true,
+"number":"3952"
+},
+{
+"id":"soccer/eng.w.1",
+"name":"English Women's Super League",
+"short":"WSL",
+"zh":"英格兰女超",
+"common":true,
+"number":"8097"
+},
+{
+"id":"soccer/afc.champions",
+"name":"AFC Champions League Elite",
+"short":"ACL Elite",
+"zh":"亚冠精英联赛",
+"common":true,
+"number":"3902"
+},
+{
+"id":"soccer/afc.asian.cup",
+"name":"AFC Asian Cup",
+"short":"Asian Cup",
+"zh":"亚洲杯",
+"common":true,
+"number":"20219"
+},
+{
+"id":"soccer/jpn.1",
+"name":"Japanese J.League",
+"short":"J1",
+"zh":"日本 J1 联赛",
+"common":true,
+"number":"750"
+},
+{
+"id":"soccer/ksa.1",
+"name":"Saudi Pro League",
+"short":"Saudi PL",
+"zh":"沙特联赛",
+"common":true,
+"number":"21231"
+},
+{
+"id":"soccer/ned.1",
+"name":"Dutch Eredivisie",
+"short":"Eredivisie",
+"zh":"荷甲",
+"common":true,
+"number":"725"
+},
+{
+"id":"soccer/por.1",
+"name":"Portuguese Primeira Liga",
+"short":"Liga PT",
+"zh":"葡超",
+"common":true,
+"number":"715"
+},
+{
+"id":"soccer/tur.1",
+"name":"Turkish Super Lig",
+"short":"Süper Lig",
+"zh":"土超",
+"common":true,
+"number":"3946"
+},
+{
+"id":"soccer/sco.1",
+"name":"Scottish Premiership",
+"short":"SPFL",
+"zh":"苏超",
+"common":true,
+"number":"735"
+},
+{
+"id":"soccer/bel.1",
+"name":"Belgian Pro League",
+"short":"Pro League",
+"zh":"比甲",
+"common":true,
+"number":"3901"
+},
+{
+"id":"soccer/mex.1",
+"name":"Mexican Liga BBVA MX",
+"short":"Liga MX",
+"zh":"墨西哥联赛",
+"common":true,
+"number":"760"
+},
+{
+"id":"soccer/bra.1",
+"name":"Brazilian Serie A",
+"short":"Brasileirão",
+"zh":"巴甲",
+"common":true,
+"number":"630"
+},
+{
+"id":"soccer/arg.1",
+"name":"Argentine Liga Profesional de Fútbol",
+"short":"Argentina LPF",
+"zh":"阿甲",
+"common":true,
+"number":"745"
+},
+{
+"id":"soccer/conmebol.libertadores",
+"name":"CONMEBOL Libertadores",
+"short":"Libertadores",
+"zh":"解放者杯",
+"common":true,
+"number":"783"
+},
+{
+"id":"soccer/concacaf.champions",
+"name":"Concacaf Champions Cup",
+"short":"CCC",
+"zh":"中北美冠军杯",
+"common":true,
+"number":"5699"
+},
+{
+"id":"soccer/aus.1",
+"name":"Australian A-League Men",
+"short":"A-League",
+"zh":"澳超",
+"common":true,
+"number":"3906"
+},
+{
+"id":"soccer/usa.nwsl",
+"name":"National Women's Soccer League",
+"short":"NWSL",
+"zh":"美国女足联赛",
+"common":true,
+"number":"8301"
+},
+{
+"id":"soccer/can.w.nsl",
+"name":"Northern Super League",
+"short":"NSL",
+"zh":"加拿大女足超级联赛",
+"common":true,
+"number":"23286"
+},
+{
+"id":"hockey/pwhl",
+"name":"Professional Women's Hockey League",
+"short":"PWHL",
+"zh":"PWHL 女子冰球",
+"common":true
+},
+{
+"id":"hockey/mens-college-hockey",
+"name":"NCAA Men's Ice Hockey",
+"short":"NCAA Hockey",
+"zh":"NCAA 男子冰球",
+"common":true
+},
+{
+"id":"basketball/nba-development",
+"name":"NBA G League",
+"short":"G League",
+"zh":"NBA 发展联盟",
+"common":true
+},
+{
+"id":"basketball/nbl",
+"name":"National Basketball League",
+"short":"NBL",
+"zh":"澳大利亚 NBL",
+"common":true
+},
+{
+"id":"basketball/fiba",
+"name":"FIBA World Cup",
+"short":"FIBA",
+"zh":"国际篮联世界杯",
+"common":true
+},
+{
+"id":"baseball/world-baseball-classic",
+"name":"World Baseball Classic",
+"short":"WBC",
+"zh":"世界棒球经典赛",
+"common":true
+},
+{
+"id":"rugby/180659",
+"name":"Six Nations",
+"short":"Six Nations",
+"zh":"六国橄榄球赛",
+"common":true,
+"number":"8323"
+},
+{
+"id":"rugby/164205",
+"name":"Rugby World Cup",
+"short":"Rugby WC",
+"zh":"橄榄球世界杯",
+"common":true,
+"number":"8337"
+},
+{
+"id":"rugby/242041",
+"name":"Super Rugby Pacific",
+"short":"Super Rugby",
+"zh":"超级橄榄球",
+"common":true,
+"number":"8326"
+},
+{
+"id":"rugby/267979",
+"name":"Gallagher Prem",
+"short":"Prem Rugby",
+"zh":"英格兰橄榄球超级联赛",
+"common":true,
+"number":"8007"
+},
+{
+"id":"rugby/270559",
+"name":"French Top 14",
+"short":"Top 14",
+"zh":"法国橄榄球 Top 14",
+"common":true,
+"number":"8005"
+},
+{
+"id":"rugby/270557",
+"name":"United Rugby Championship",
+"short":"URC",
+"zh":"联合橄榄球锦标赛",
+"common":true,
+"number":"8331"
+},
+{
+"id":"rugby-league/3",
+"name":"National Rugby League",
+"short":"NRL",
+"zh":"NRL（澳洲橄榄球联盟）",
+"common":true
+},
+{
+"id":"australian-football/afl",
+"name":"AFL",
+"short":"AFL",
+"zh":"AFL（澳式橄榄球）",
+"common":true
+},
+{
+"id":"lacrosse/nll",
+"name":"National Lacrosse League",
+"short":"NLL",
+"zh":"NLL 室内长曲棍球",
+"common":true
+},
+{
+"id":"lacrosse/pll",
+"name":"Premier Lacrosse League",
+"short":"PLL",
+"zh":"PLL 长曲棍球",
+"common":true
+},
+{
+"id":"volleyball/womens-college-volleyball",
+"name":"NCAA Women's Volleyball",
+"short":"NCAA WVB",
+"zh":"NCAA 女排",
+"common":true
+},
+{
+"id":"volleyball/mens-college-volleyball",
+"name":"NCAA Men's Volleyball",
+"short":"NCAA MVB",
+"zh":"NCAA 男排",
+"common":true
+},
+{
+"id":"golf/lpga",
+"name":"LPGA Tour",
+"short":"LPGA",
+"zh":"LPGA 女子高尔夫",
+"common":true,
+"kind":"ranking"
+},
+{
+"id":"golf/eur",
+"name":"DP World Tour",
+"short":"DP World",
+"zh":"欧巡赛高尔夫",
+"common":true,
+"kind":"ranking"
+},
+{
+"id":"golf/liv",
+"name":"LIV Golf",
+"short":"LIV",
+"zh":"LIV 高尔夫",
+"common":true,
+"kind":"ranking"
+},
+{
+"id":"racing/nascar-premier",
+"name":"NASCAR Cup Series",
+"short":"NASCAR Cup",
+"zh":"NASCAR 杯赛",
+"common":true,
+"kind":"ranking"
+},
+{
+"id":"racing/irl",
+"name":"IndyCar Series",
+"short":"IndyCar",
+"zh":"IndyCar",
+"common":true,
+"kind":"ranking"
+},
+{
+"id":"cricket/8044",
+"name":"Big Bash League",
+"short":"BBL",
+"zh":"板球大狂欢联赛",
+"common":true
+},
+{
+"id":"cricket/8604",
+"name":"ICC Men's T20 World Cup",
+"short":"T20 WC",
+"zh":"T20 板球世界杯",
+"common":true
+},
+{
+"id":"cricket/8039",
+"name":"ICC Cricket World Cup",
+"short":"Cricket WC",
+"zh":"板球世界杯",
+"common":true
+},
+{
+"id":"baseball/caribbean-series",
+"name":"Caribbean Series",
+"short":"CBWS"
+},
+{
+"id":"baseball/llb",
+"name":"Little League Baseball",
+"short":"Little League Baseball"
+},
+{
+"id":"baseball/lls",
+"name":"Little League Softball",
+"short":"Little League Softball"
+},
+{
+"id":"baseball/college-baseball",
+"name":"NCAA Baseball",
+"short":"CBASE"
+},
+{
+"id":"baseball/college-softball",
+"name":"NCAA Softball",
+"short":"CSOFT"
+},
+{
+"id":"basketball/nba-summer-las-vegas",
+"name":"Las Vegas Summer League",
+"short":"NBALV"
+},
+{
+"id":"basketball/nba-summer-california",
+"name":"NBA California Classic Summer League",
+"short":"NBACC"
+},
+{
+"id":"basketball/nba-summer-utah",
+"name":"Salt Lake City Summer League",
+"short":"NBAUT"
+},
+{
+"id":"cricket/8623",
+"name":"Caribbean Premier League",
+"short":"CPL"
+},
+{
+"id":"cricket/8052",
+"name":"County Championship Division One",
+"short":"County Ch."
+},
+{
+"id":"cricket/8674",
+"name":"ICC Women's Championship",
+"short":"Women's Ch."
+},
+{
+"id":"cricket/8634",
+"name":"ICC Women's T20 World Cup",
+"short":"Women's T20 WC"
+},
+{
+"id":"cricket/19430",
+"name":"ICC World Test Championship",
+"short":"WTC"
+},
+{
+"id":"cricket/8050",
+"name":"Ranji Trophy",
+"short":"Ranji"
+},
+{
+"id":"cricket/8043",
+"name":"Sheffield Shield",
+"short":"Shield"
+},
+{
+"id":"cricket/8053",
+"name":"Twenty20 Cup (England)",
+"short":"T20 Blast"
+},
+{
+"id":"field-hockey/womens-college-field-hockey",
+"name":"NCAA Women's Field Hockey",
+"short":"CFHOC"
+},
+{
+"id":"football/ufl",
+"name":"United Football League",
+"short":"UFL"
+},
+{
+"id":"golf/ntw",
+"name":"Korn Ferry Tour",
+"short":"Korn Ferry",
+"kind":"ranking"
+},
+{
+"id":"golf/champions-tour",
+"name":"PGA Tour Champions",
+"short":"SGA",
+"kind":"ranking"
+},
+{
+"id":"golf/tgl",
+"name":"TGL (indoor golf)",
+"short":"TGL"
+},
+{
+"id":"golf/wtgl",
+"name":"WTGL (indoor golf)",
+"short":"WTGL"
+},
+{
+"id":"hockey/womens-college-hockey",
+"name":"NCAA Women's Hockey",
+"short":"CWHOC"
+},
+{
+"id":"hockey/olympics-mens-ice-hockey",
+"name":"Olympics Men's Ice Hockey",
+"short":"Men's Ice Hockey"
+},
+{
+"id":"hockey/olympics-womens-ice-hockey",
+"name":"Olympics Women's Ice Hockey",
+"short":"Women's Ice Hockey"
+},
+{
+"id":"lacrosse/mens-college-lacrosse",
+"name":"NCAA Men's Lacrosse",
+"short":"NCAAM Lacrosse"
+},
+{
+"id":"lacrosse/womens-college-lacrosse",
+"name":"NCAA Women's Lacrosse",
+"short":"NCAAW Lacrosse"
+},
+{
+"id":"mma/absolute",
+"name":"Absolute Championship Berkut",
+"short":"ACB",
+"kind":"fights"
+},
+{
+"id":"mma/cage-warriors",
+"name":"Cage Warriors Fighting Championship",
+"short":"CWFC",
+"kind":"fights"
+},
+{
+"id":"mma/lfa",
+"name":"Legacy Fighting Alliance",
+"short":"LFA",
+"kind":"fights"
+},
+{
+"id":"mma/mvp",
+"name":"MVP MMA",
+"short":"MVP",
+"kind":"fights"
+},
+{
+"id":"mma/ofc",
+"name":"One Fighting Championship",
+"short":"OFC",
+"kind":"fights"
+},
+{
+"id":"mma/other",
+"name":"Other MMA events",
+"short":"OTHER",
+"kind":"fights"
+},
+{
+"id":"mma/pfl",
+"name":"Professional Fighters League",
+"short":"PFL",
+"kind":"fights"
+},
+{
+"id":"racing/nascar-secondary",
+"name":"NASCAR O'Reilly Auto Parts Series",
+"short":"NASCAR O'Reilly Auto Parts Series",
+"kind":"ranking"
+},
+{
+"id":"racing/nascar-truck",
+"name":"NASCAR Truck Series",
+"short":"NASCAR-TRUCK",
+"kind":"ranking"
+},
+{
+"id":"rugby/272073",
+"name":"European Rugby Challenge Cup",
+"short":"European Rugby Challenge Cup",
+"number":"8010"
+},
+{
+"id":"rugby/271937",
+"name":"European Rugby Champions Cup",
+"short":"European Rugby Champions Cup",
+"number":"8329"
+},
+{
+"id":"rugby/289234",
+"name":"International Test Match",
+"short":"International Test Match",
+"number":"10659"
+},
+{
+"id":"rugby/289262",
+"name":"Major League Rugby",
+"short":"Major League Rugby",
+"number":"19114"
+},
+{
+"id":"rugby/270563",
+"name":"National Provincial Championship (New Zealand)",
+"short":"National Provence Championship",
+"number":"8004"
+},
+{
+"id":"rugby/17567",
+"name":"Nations Championship",
+"short":"Nations Championship",
+"number":"24400"
+},
+{
+"id":"rugby/2009",
+"name":"URBA Primera A (Argentina)",
+"short":"URBA Primera A",
+"number":"4001"
+},
+{
+"id":"rugby/289279",
+"name":"URBA Top 14",
+"short":"URBA Top 14",
+"number":"20113"
+},
+{
+"id":"soccer/afc.cupq",
+"name":"AFC Asian Cup Qualifiers",
+"short":"AFC Cup Qualifying",
+"number":"5662"
+},
+{
+"id":"soccer/afc.champions_qual",
+"name":"AFC Champions League Elite Qualifying",
+"short":"AFC Champions League Elite Qualifying",
+"number":"24452"
+},
+{
+"id":"soccer/afc.cup",
+"name":"AFC Champions League Two",
+"short":"AFC Champions League Two",
+"number":"2466"
+},
+{
+"id":"soccer/afc.cup_qual",
+"name":"AFC Champions League Two Qualifying",
+"short":"AFC Champions League Two Qualifying",
+"number":"24455"
+},
+{
+"id":"soccer/afc.w.asian.cup",
+"name":"AFC Women's Asian Cup",
+"short":"AFC Women's Asian Cup",
+"number":"23537"
+},
+{
+"id":"soccer/aff.championship",
+"name":"ASEAN Championship",
+"short":"ASEAN Champ",
+"number":"5672"
+},
+{
+"id":"soccer/caf.nations",
+"name":"Africa Cup of Nations",
+"short":"Africa Cup of Nations",
+"number":"3908"
+},
+{
+"id":"soccer/caf.nations_qual",
+"name":"Africa Cup of Nations Qualifying",
+"short":"AFCON Qualifying",
+"number":"8315"
+},
+{
+"id":"soccer/global.gulf_cup",
+"name":"Arabian Gulf Cup",
+"short":"Arabian Gulf Cup",
+"number":"23107"
+},
+{
+"id":"soccer/arg.2",
+"name":"Argentine Nacional B",
+"short":"Argentine Nacional B",
+"number":"3903"
+},
+{
+"id":"soccer/arg.3",
+"name":"Argentine Primera B",
+"short":"Argentine Primera B",
+"number":"3904"
+},
+{
+"id":"soccer/arg.supercopa",
+"name":"Argentine Supercopa",
+"short":"Argentine Supercopa",
+"number":"8346"
+},
+{
+"id":"soccer/arg.supercopa.internacional",
+"name":"Argentine Supercopa Internacional",
+"short":"Supercopa Internacional",
+"number":"23348"
+},
+{
+"id":"soccer/arg.trofeo_de_la_campeones",
+"name":"Argentine Trofeo de Campeones",
+"short":"Argentine Trofeo de Campeones",
+"number":"19705"
+},
+{
+"id":"soccer/aus.w.1",
+"name":"Australian A-League Women",
+"short":"A-League Women",
+"number":"18992"
+},
+{
+"id":"soccer/aut.1",
+"name":"Austrian Bundesliga",
+"short":"Austrian Bundesliga",
+"number":"3907"
+},
+{
+"id":"soccer/bel.promotion.relegation",
+"name":"Belgian Pro League Promotion/Relegation Playoffs",
+"short":"Belgian Pro League Pro/Rel",
+"number":"20116"
+},
+{
+"id":"soccer/bol.1",
+"name":"Bolivian Liga Profesional",
+"short":"Bolivian Liga Profesional",
+"number":"620"
+},
+{
+"id":"soccer/bol.ply.rel",
+"name":"Bolivian Liga Profesional Promotion/Relegation Playoffs",
+"short":"Bolivian Liga Pro/Rel",
+"number":"20525"
+},
+{
+"id":"soccer/bra.camp.carioca",
+"name":"Brazilian Campeonato Carioca",
+"short":"Brazil Carioca",
+"number":"2265"
+},
+{
+"id":"soccer/bra.camp.gaucho",
+"name":"Brazilian Campeonato Gaucho",
+"short":"Brazil Gaucho",
+"number":"2272"
+},
+{
+"id":"soccer/bra.camp.mineiro",
+"name":"Brazilian Campeonato Mineiro",
+"short":"Brazil Mineiro",
+"number":"10872"
+},
+{
+"id":"soccer/bra.camp.paulista",
+"name":"Brazilian Campeonato Paulista",
+"short":"Brazil Paulista",
+"number":"8207"
+},
+{
+"id":"soccer/bra.2",
+"name":"Brazilian Serie B",
+"short":"Brazil Serie B",
+"number":"4007"
+},
+{
+"id":"soccer/bra.supercopa_do_brazil",
+"name":"Brazilian Supercopa Rei",
+"short":"Supercopa Rei",
+"number":"19721"
+},
+{
+"id":"soccer/caf.champions",
+"name":"CAF Champions League",
+"short":"CAF Champions League",
+"number":"2391"
+},
+{
+"id":"soccer/caf.confed",
+"name":"CAF Confederation Cup",
+"short":"CAF Confederation Cup",
+"number":"18000"
+},
+{
+"id":"soccer/conmebol.recopa",
+"name":"CONMEBOL Recopa",
+"short":"CONMEBOL Recopa",
+"number":"8333"
+},
+{
+"id":"soccer/conmebol.sudamericana",
+"name":"CONMEBOL Sudamericana",
+"short":"CONMEBOL Sudamericana",
+"number":"5454"
+},
+{
+"id":"soccer/global.finalissima",
+"name":"CONMEBOL-UEFA Cup of Champions",
+"short":"Men's Finalissima",
+"number":"20704"
+},
+{
+"id":"soccer/global.u20.intercontinental_cup",
+"name":"CONMEBOL-UEFA U20 Intercontinental Cup",
+"short":"U20 Intercontinental Cup",
+"number":"22781"
+},
+{
+"id":"soccer/campeones.cup",
+"name":"Campeones Cup",
+"short":"Campeones Cup",
+"number":"18771"
+},
+{
+"id":"soccer/chi.1",
+"name":"Chilean Primera División",
+"short":"Chilean Primera",
+"number":"640"
+},
+{
+"id":"soccer/chi.super_cup",
+"name":"Chilean Supercopa",
+"short":"Chilean Supercopa",
+"number":"8364"
+},
+{
+"id":"soccer/club.friendly",
+"name":"Club Friendly",
+"short":"Club Friendly",
+"number":"19834"
+},
+{
+"id":"soccer/col.1",
+"name":"Colombian Primera A",
+"short":"Colombian Primera A",
+"number":"650"
+},
+{
+"id":"soccer/col.superliga",
+"name":"Colombian Superliga",
+"short":"Colombian Superliga",
+"number":"19112"
+},
+{
+"id":"soccer/concacaf.central.american.cup",
+"name":"Concacaf Central American Cup",
+"short":"Concacaf Central American Cup",
+"number":"22947"
+},
+{
+"id":"soccer/concacaf.nations.league",
+"name":"Concacaf Nations League",
+"short":"Concacaf Nations League",
+"number":"19267"
+},
+{
+"id":"soccer/concacaf.w.champions_cup",
+"name":"Concacaf W Champions Cup",
+"short":"W Champions Cup",
+"number":"22946"
+},
+{
+"id":"soccer/concacaf.womens.championship",
+"name":"Concacaf W Championship",
+"short":"Concacaf W Championship",
+"number":"18969"
+},
+{
+"id":"soccer/arg.copa",
+"name":"Copa Argentina",
+"short":"Copa Argentina",
+"number":"8107"
+},
+{
+"id":"soccer/bol.copa",
+"name":"Copa Bolivia",
+"short":"Copa Bolivia",
+"number":"23284"
+},
+{
+"id":"soccer/chi.copa_chi",
+"name":"Copa Chile",
+"short":"Copa Chile",
+"number":"8312"
+},
+{
+"id":"soccer/col.copa",
+"name":"Copa Colombia",
+"short":"Copa Colombia",
+"number":"8313"
+},
+{
+"id":"soccer/bra.copa_do_brazil",
+"name":"Copa do Brasil",
+"short":"Copa do Brazil",
+"number":"8306"
+},
+{
+"id":"soccer/crc.1",
+"name":"Costa Rican Primera Division",
+"short":"Liga FPD",
+"number":"4005"
+},
+{
+"id":"soccer/den.1",
+"name":"Danish Superliga",
+"short":"Danish Superliga",
+"number":"3913"
+},
+{
+"id":"soccer/ned.playoff.relegation",
+"name":"Dutch Eredivisie Promotion/Relegation Playoffs",
+"short":"Eredivisie Pro/Rel",
+"number":"8305"
+},
+{
+"id":"soccer/ned.supercup",
+"name":"Dutch Johan Cruyff Shield",
+"short":"Johan Cruyff Shield",
+"number":"10749"
+},
+{
+"id":"soccer/ned.cup",
+"name":"Dutch KNVB Beker",
+"short":"KNVB Beker",
+"number":"3957"
+},
+{
+"id":"soccer/ned.w.knvb_cup",
+"name":"Dutch KNVB Beker Vrouwen",
+"short":"Dutch Vrouwen KNVB Beker",
+"number":"20115"
+},
+{
+"id":"soccer/ned.2",
+"name":"Dutch Keuken Kampioen Divisie",
+"short":"Keuken Kampioen Divisie",
+"number":"3933"
+},
+{
+"id":"soccer/ned.3.promotion.relegation",
+"name":"Dutch Tweede Divisie Promotion/Relegation Playoffs",
+"short":"Dutch Playoffs 3/4",
+"number":"20798"
+},
+{
+"id":"soccer/ned.w.1",
+"name":"Dutch Vrouwen Eredivisie",
+"short":"Dutch Vrouwen Eredivisie",
+"number":"19945"
+},
+{
+"id":"soccer/friendly.emirates_cup",
+"name":"Emirates Cup",
+"short":"Emirates Cup",
+"number":"11108"
+},
+{
+"id":"soccer/eng.trophy",
+"name":"English EFL Trophy",
+"short":"EFL Trophy",
+"number":"18481"
+},
+{
+"id":"soccer/eng.charity",
+"name":"English FA Community Shield",
+"short":"Community Shield",
+"number":"5329"
+},
+{
+"id":"soccer/eng.fa_qual",
+"name":"English FA Cup Qualifying",
+"short":"English FA Cup Qualifying",
+"number":"23480"
+},
+{
+"id":"soccer/eng.3",
+"name":"English League One",
+"short":"EFL League One",
+"number":"3915"
+},
+{
+"id":"soccer/eng.4",
+"name":"English League Two",
+"short":"EFL League Two",
+"number":"3916"
+},
+{
+"id":"soccer/eng.5",
+"name":"English National League",
+"short":"National League",
+"number":"3917"
+},
+{
+"id":"soccer/eng.w.league_cup",
+"name":"English WSL Players Cup",
+"short":"WSL Players Cup",
+"number":"23390"
+},
+{
+"id":"soccer/eng.w.fa",
+"name":"English Women's FA Cup",
+"short":"Women's FA Cup",
+"number":"20226"
+},
+{
+"id":"soccer/eng.w.promotion.relegation",
+"name":"English Women's Super League Promotion/Relegation Playoff",
+"short":"Women's Super League Pro/Rel",
+"number":"24405"
+},
+{
+"id":"soccer/fifa.intercontinental_cup",
+"name":"FIFA Intercontinental Cup",
+"short":"FIFA Intercontinental Cup",
+"number":"22902"
+},
+{
+"id":"soccer/fifa.wworld.u17",
+"name":"FIFA Under-17 Women's World Cup",
+"short":"FIFA U-17 Women's World Cup",
+"number":"20865"
+},
+{
+"id":"soccer/fifa.world.u17",
+"name":"FIFA Under-17 World Cup",
+"short":"FIFA U-17 World Cup",
+"number":"5697"
+},
+{
+"id":"soccer/fifa.w.champions_cup",
+"name":"FIFA Women's Champions Cup",
+"short":"Women's Champions Cup",
+"number":"24081"
+},
+{
+"id":"soccer/fifa.wwcq.ply",
+"name":"FIFA Women's World Cup Qualifying - Playoff Tournament",
+"short":"WWCQ - Playoff Tournament",
+"number":"21211"
+},
+{
+"id":"soccer/fifa.wworldq.uefa",
+"name":"FIFA Women's World Cup Qualifying - UEFA",
+"short":"WWCQ - UEFA",
+"number":"20649"
+},
+{
+"id":"soccer/fifa.wcq.ply",
+"name":"FIFA World Cup Qualifying - Playoff Tournament",
+"short":"WCQ - Playoff Tournament",
+"number":"23449"
+},
+{
+"id":"soccer/fifa.worldq.uefa",
+"name":"FIFA World Cup Qualifying - UEFA",
+"short":"WCQ - UEFA",
+"number":"786"
+},
+{
+"id":"soccer/fra.1.promotion.relegation",
+"name":"French Ligue 1 Promotion/Relegation Playoffs",
+"short":"Ligue 1 Pro/Rel",
+"number":"20159"
+},
+{
+"id":"soccer/fra.2",
+"name":"French Ligue 2",
+"short":"Ligue 2",
+"number":"3926"
+},
+{
+"id":"soccer/fra.w.1",
+"name":"French Première Ligue",
+"short":"Première Ligue",
+"number":"20955"
+},
+{
+"id":"soccer/fra.super_cup",
+"name":"French Trophee des Champions",
+"short":"Trophee des Champions",
+"number":"8357"
+},
+{
+"id":"soccer/ger.2",
+"name":"German 2. Bundesliga",
+"short":"2. Bundesliga",
+"number":"3927"
+},
+{
+"id":"soccer/ger.2.promotion.relegation",
+"name":"German Bundesliga 2. Promotion/Relegation Playoffs",
+"short":"2. Bundesliga Pro/Rel",
+"number":"19871"
+},
+{
+"id":"soccer/ger.playoff.relegation",
+"name":"German Bundesliga Promotion/Relegation Playoff",
+"short":"Bundesliga Pro/Rel",
+"number":"8304"
+},
+{
+"id":"soccer/ger.super_cup",
+"name":"German Supercup",
+"short":"German SuperCup",
+"number":"8101"
+},
+{
+"id":"soccer/gre.1",
+"name":"Greek Super League",
+"short":"Greek Super League",
+"number":"3955"
+},
+{
+"id":"soccer/gua.1",
+"name":"Guatemalan Liga Nacional",
+"short":"Guatemalan Liga Nacional",
+"number":"3928"
+},
+{
+"id":"soccer/fifa.shebelieves",
+"name":"HerLENS Cup",
+"short":"HerLENS Cup",
+"number":"19728"
+},
+{
+"id":"soccer/hon.1",
+"name":"Honduran Liga Nacional",
+"short":"Honduran Liga Nacional",
+"number":"3929"
+},
+{
+"id":"soccer/ind.2",
+"name":"Indian Football League",
+"short":"Indian Football League",
+"number":"18505"
+},
+{
+"id":"soccer/ind.1",
+"name":"Indian Super League",
+"short":"Indian Super League",
+"number":"8316"
+},
+{
+"id":"soccer/ita.2",
+"name":"Italian Serie B",
+"short":"Italian Serie B",
+"number":"3931"
+},
+{
+"id":"soccer/ita.super_cup",
+"name":"Italian Supercoppa",
+"short":"Italian Supercoppa",
+"number":"8103"
+},
+{
+"id":"soccer/concacaf.leagues.cup",
+"name":"Leagues Cup",
+"short":"Leagues Cup",
+"number":"19425"
+},
+{
+"id":"soccer/uru.1",
+"name":"Liga AUF Uruguaya",
+"short":"Liga AUF Uruguaya",
+"number":"680"
+},
+{
+"id":"soccer/ecu.1",
+"name":"LigaPro Ecuador",
+"short":"LigaPro Ecuador",
+"number":"660"
+},
+{
+"id":"soccer/mex.campeon",
+"name":"Mexican Campeon de Campeones",
+"short":"Campeon de Campeones",
+"number":"17893"
+},
+{
+"id":"soccer/mex.w.1",
+"name":"Mexican Liga BBVA MX Femenil",
+"short":"Liga MX Femenil",
+"number":"23541"
+},
+{
+"id":"soccer/mex.2",
+"name":"Mexican Liga de Expansión MX",
+"short":"Liga de Expansión MX",
+"number":"3932"
+},
+{
+"id":"soccer/usa.ncaa.m.1",
+"name":"NCAA Men's Soccer",
+"short":"CMSOC",
+"number":"5487"
+},
+{
+"id":"soccer/usa.ncaa.w.1",
+"name":"NCAA Women's Soccer",
+"short":"CWSOC",
+"number":"5499"
+},
+{
+"id":"soccer/usa.nwsl.cup",
+"name":"NWSL Challenge Cup",
+"short":"NWSL Challenge Cup",
+"number":"19868"
+},
+{
+"id":"soccer/nonfifa",
+"name":"Non-FIFA Friendly",
+"short":"Non-FIFA Friendly",
+"number":"19725"
+},
+{
+"id":"soccer/nor.1",
+"name":"Norwegian Eliteserien",
+"short":"Norwegian Eliteserien",
+"number":"3960"
+},
+{
+"id":"soccer/nor.1.promotion.relegation",
+"name":"Norwegian Eliteserien Promotion/Relegation Playoffs",
+"short":"Norwegian Eliteserien Pro/Rel",
+"number":"19989"
+},
+{
+"id":"soccer/par.1",
+"name":"Paraguayan Primera División",
+"short":"Paraguayan Primera",
+"number":"3934"
+},
+{
+"id":"soccer/par.1.supercopa",
+"name":"Paraguayan Supercopa",
+"short":"Paraguayan Supercopa",
+"number":"20526"
+},
+{
+"id":"soccer/per.1",
+"name":"Peruvian Liga 1",
+"short":"Peru Liga 1",
+"number":"670"
+},
+{
+"id":"soccer/por.1.promotion.relegation",
+"name":"Portuguese Primeira Liga Promotion/Relegation Playoffs",
+"short":"Portuguese Liga Pro/Rel",
+"number":"20186"
+},
+{
+"id":"soccer/rus.1",
+"name":"Russian Premier League",
+"short":"Russian Premier League",
+"number":"3939"
+},
+{
+"id":"soccer/rus.1.promotion.relegation",
+"name":"Russian Premier League Relegation/Promotion Playoffs",
+"short":"Russian Premier League Pro/Rel",
+"number":"20731"
+},
+{
+"id":"soccer/afc.saff.championship",
+"name":"SAFF Championship",
+"short":"SAFF Championship",
+"number":"18914"
+},
+{
+"id":"soccer/slv.1",
+"name":"Salvadoran Primera Division",
+"short":"Salvadoran Primera",
+"number":"3943"
+},
+{
+"id":"soccer/ksa.kings.cup",
+"name":"Saudi King's Cup",
+"short":"Saudi King's Cup",
+"number":"22057"
+},
+{
+"id":"soccer/sco.2",
+"name":"Scottish Championship",
+"short":"SPFL Championship",
+"number":"3940"
+},
+{
+"id":"soccer/sco.2.promotion.relegation",
+"name":"Scottish Championship Promotion/Relegation Playoffs",
+"short":"SPFL Championship Pro/Rel",
+"number":"20134"
+},
+{
+"id":"soccer/sco.tennents",
+"name":"Scottish Cup",
+"short":"Scottish Cup",
+"number":"3959"
+},
+{
+"id":"soccer/sco.tennents_qual",
+"name":"Scottish Cup Qualifying",
+"short":"Scottish Cup Qualifying",
+"number":"24457"
+},
+{
+"id":"soccer/sco.challenge",
+"name":"Scottish League Challenge Cup",
+"short":"SPFL Challenge Cup",
+"number":"5331"
+},
+{
+"id":"soccer/sco.cis",
+"name":"Scottish League Cup",
+"short":"SLC",
+"number":"5330"
+},
+{
+"id":"soccer/sco.1.promotion.relegation",
+"name":"Scottish Premiership Promotion/Relegation Playoffs",
+"short":"SPFL Premiership Pro/Rel",
+"number":"20133"
+},
+{
+"id":"soccer/rsa.1",
+"name":"South African Premiership",
+"short":"South African Premiership",
+"number":"3937"
+},
+{
+"id":"soccer/esp.copa_de_la_reina",
+"name":"Spanish Copa de la Reina",
+"short":"Copa de la Reina",
+"number":"20381"
+},
+{
+"id":"soccer/esp.2",
+"name":"Spanish LALIGA 2",
+"short":"LALIGA 2",
+"number":"3921"
+},
+{
+"id":"soccer/esp.w.1",
+"name":"Spanish Liga F",
+"short":"Liga F",
+"number":"20956"
+},
+{
+"id":"soccer/esp.super_cup",
+"name":"Spanish Supercopa",
+"short":"Spanish Supercopa",
+"number":"8102"
+},
+{
+"id":"soccer/swe.1",
+"name":"Swedish Allsvenskan",
+"short":"Swedish Allsvenskan",
+"number":"3945"
+},
+{
+"id":"soccer/swe.1.promotion.relegation",
+"name":"Swedish Allsvenskan Promotion/Relegation Playoffs",
+"short":"Swedish Allsvenskan Pro/Rel",
+"number":"19968"
+},
+{
+"id":"soccer/por.taca.portugal",
+"name":"Taca de Portugal",
+"short":"Taca de Portugal",
+"number":"20922"
+},
+{
+"id":"soccer/esp.joan_gamper",
+"name":"Trofeo Joan Gamper",
+"short":"Trofeo Joan Gamper",
+"number":"17929"
+},
+{
+"id":"soccer/usa.open",
+"name":"U.S. Open Cup",
+"short":"U.S. Open Cup",
+"number":"5337"
+},
+{
+"id":"soccer/uefa.champions_qual",
+"name":"UEFA Champions League Qualifying",
+"short":"UEFA Champions League Qualifying",
+"number":"19874"
+},
+{
+"id":"soccer/uefa.europa.conf_qual",
+"name":"UEFA Conference League Qualifying",
+"short":"UEFA Conference League Qualifying",
+"number":"20221"
+},
+{
+"id":"soccer/uefa.europa_qual",
+"name":"UEFA Europa League Qualifying",
+"short":"UEFA Europa League Qualfiying",
+"number":"19887"
+},
+{
+"id":"soccer/uefa.euro.u19",
+"name":"UEFA European Under-19 Championship",
+"short":"EURO Under-19",
+"number":"5698"
+},
+{
+"id":"soccer/uefa.euro_u21",
+"name":"UEFA European Under-21 Championship",
+"short":"EURO Under-21",
+"number":"5693"
+},
+{
+"id":"soccer/uefa.euro_u21_qual",
+"name":"UEFA European Under-21 Championship Qualifying",
+"short":"EURO U-21 Qualifying",
+"number":"20114"
+},
+{
+"id":"soccer/uefa.super_cup",
+"name":"UEFA Super Cup",
+"short":"UEFA Super Cup",
+"number":"5462"
+},
+{
+"id":"soccer/uefa.wchampions_qual",
+"name":"UEFA Women's Champions League Qualifying",
+"short":"UEFA Women's Champions League Qualifying",
+"number":"24458"
+},
+{
+"id":"soccer/uefa.w.europa",
+"name":"UEFA Women's Europa Cup",
+"short":"Women's Europa Cup",
+"number":"24079"
+},
+{
+"id":"soccer/uefa.w.nations",
+"name":"UEFA Women's Nations League",
+"short":"Women's Nations League",
+"number":"23088"
+},
+{
+"id":"soccer/usa.usl.1",
+"name":"USL Championship",
+"short":"USL Championship",
+"number":"4002"
+},
+{
+"id":"soccer/usa.usl.l1.cup",
+"name":"USL Cup",
+"short":"USL Cup",
+"number":"22059"
+},
+{
+"id":"soccer/usa.usl.l1",
+"name":"USL League One",
+"short":"USL League One",
+"number":"19915"
+},
+{
+"id":"soccer/usa.w.usl.1",
+"name":"USL Super League",
+"short":"USL Super League",
+"number":"23633"
+},
+{
+"id":"soccer/fifa.friendly_u21",
+"name":"Under-21 International Friendly",
+"short":"Men's U-21 Friendly",
+"number":"20132"
+},
+{
+"id":"soccer/ven.1",
+"name":"Venezuelan Primera División",
+"short":"Liga FUTVE",
+"number":"3949"
+},
+{
+"id":"soccer/caf.w.nations",
+"name":"Women's Africa Cup of Nations",
+"short":"Women's Africa Cup of Nations",
+"number":"23523"
+},
+{
+"id":"soccer/fifa.friendly.w",
+"name":"Women's International Friendly",
+"short":"Women's International Friendly",
+"number":"3923"
+},
+{
+"id":"water-polo/mens-college-water-polo",
+"name":"NCAA Men's Water Polo",
+"short":"NCAAM Water Polo"
+},
+{
+"id":"water-polo/womens-college-water-polo",
+"name":"NCAA Women's Water Polo",
+"short":"NCAAW Water Polo"
+}
+]

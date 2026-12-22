@@ -1182,6 +1182,16 @@
         }
       }
     },
+    "%lld in progress" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 场进行中"
+          }
+        }
+      }
+    },
     "%lld min" : {
       "localizations" : {
         "en" : {
@@ -1214,6 +1224,16 @@
         }
       }
     },
+    "%lld more; type more to narrow them down." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还有 %lld 个，多输入几个字缩小范围。"
+          }
+        }
+      }
+    },
     "%lld questions" : {
       "localizations" : {
         "en" : {
@@ -1242,6 +1262,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 秒"
+          }
+        }
+      }
+    },
+    "%lld today" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天 %lld 场"
           }
         }
       }
@@ -1422,6 +1452,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 小时"
+          }
+        }
+      }
+    },
+    "%lldOT" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 加时"
           }
         }
       }
@@ -1643,6 +1683,16 @@
         }
       }
     },
+    "1st half" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上半场"
+          }
+        }
+      }
+    },
     "2. In Safari tap Share > Add to Home Screen." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1656,6 +1706,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "2. 在 Safari 里点 分享 > 添加到主屏幕。"
+          }
+        }
+      }
+    },
+    "2nd half" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下半场"
           }
         }
       }
@@ -5589,6 +5649,16 @@
         }
       }
     },
+    "Bot %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 局下"
+          }
+        }
+      }
+    },
     "Both" : {
       "localizations" : {
         "en" : {
@@ -5666,6 +5736,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "内置价格表"
+          }
+        }
+      }
+    },
+    "Can't read the details right now" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时读不到详情"
+          }
+        }
+      }
+    },
+    "Can't read the scores right now" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时读不到比分"
+          }
+        }
+      }
+    },
+    "Cancelled" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
           }
         }
       }
@@ -7014,6 +7114,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择要通过 %@ 分享的文件"
+          }
+        }
+      }
+    },
+    "Choose leagues or teams to see their scores here" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选好联赛或主队后，这里会显示比分"
           }
         }
       }
@@ -9464,6 +9574,16 @@
         }
       }
     },
+    "Couldn't read the team lists" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读不到球队列表"
+          }
+        }
+      }
+    },
     "Create PDF" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10446,6 +10566,16 @@
         }
       }
     },
+    "Delayed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "延误"
+          }
+        }
+      }
+    },
     "Deny" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11363,6 +11493,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "拖放文件到这里"
+          }
+        }
+      }
+    },
+    "Earlier cards" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前面的卡片"
           }
         }
       }
@@ -12470,6 +12610,26 @@
         }
       }
     },
+    "End %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 局末"
+          }
+        }
+      }
+    },
+    "End of %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@结束"
+          }
+        }
+      }
+    },
     "Enhance your experience with HUDs" : {
       "localizations" : {
         "ar" : {
@@ -13086,6 +13246,16 @@
         }
       }
     },
+    "Extra time" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加时"
+          }
+        }
+      }
+    },
     "Extra usage" : {
       "localizations" : {
         "en" : {
@@ -13416,6 +13586,16 @@
         }
       }
     },
+    "Final" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "终场"
+          }
+        }
+      }
+    },
     "Finish" : {
       "localizations" : {
         "ar" : {
@@ -13615,6 +13795,16 @@
         }
       }
     },
+    "For your teams and the pinned game: start, goals and scores, breaks and the final score." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主队的比赛和固定的那场：开赛、得分、每节结束和终场。"
+          }
+        }
+      }
+    },
     "Forecast alerts are hourly model forecasts, a heads-up only." : {
       "localizations" : {
         "en" : {
@@ -13775,6 +13965,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "来自加拿大环境部（Environment Canada）和美国国家气象局（NWS），只覆盖加拿大和美国的地点。每次天气更新会多问一次。"
+          }
+        }
+      }
+    },
+    "From ESPN's web interface, a little behind the game." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来自 ESPN 的网页接口，比现场稍慢。"
           }
         }
       }
@@ -14396,6 +14596,16 @@
         }
       }
     },
+    "Goal" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "进球"
+          }
+        }
+      }
+    },
     "Got it!" : {
       "localizations" : {
         "ar" : {
@@ -14608,6 +14818,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "阵风 %1$lld km/h · 到 %2$@"
+          }
+        }
+      }
+    },
+    "Halftime" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中场"
+          }
+        }
+      }
+    },
+    "Home always stays: the notch goes back to it when it closes. With the Claude tab hidden, requests, questions and finished cards still open by themselves. Hiding Usage, Weather or Scores hides only the tab; usage and scores in the closed notch, and the alerts, keep their own switches. The Shelf switch is the one from the Shelf page and turns off the whole shelf." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主页关不掉，因为刘海收起后会回到主页。关掉 Claude 标签后，权限请求、提问和完成卡片照样会自动弹出。关掉“用量”“天气”或“比分”只是隐藏标签，收起刘海上的额度和比分，以及各种提醒，仍由各自的开关决定。暂存器的开关就是“暂存器”页里的那个，关掉后整个暂存器都停用。"
           }
         }
       }
@@ -15761,23 +15991,6 @@
         }
       }
     },
-    "Home always stays: the notch goes back to it when it closes. With the Claude tab hidden, requests, questions and finished cards still open by themselves. Hiding Usage or Weather hides only the tab; usage in the closed notch and weather alerts keep their own switches. The Shelf switch is the one from the Shelf page and turns off the whole shelf." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Home always stays: the notch goes back to it when it closes. With the Claude tab hidden, requests, questions and finished cards still open by themselves. Hiding Usage or Weather hides only the tab; usage in the closed notch and weather alerts keep their own switches. The Shelf switch is the one from the Shelf page and turns off the whole shelf."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主页关不掉，因为刘海收起后会回到主页。关掉 Claude 标签后，权限请求、提问和完成卡片照样会自动弹出。关掉“用量”或“天气”只是隐藏标签，收起刘海上的额度和天气预警仍由各自的开关决定。暂存器的开关就是“暂存器”页里的那个，关掉后整个暂存器都停用。"
-          }
-        }
-      }
-    },
     "Hooks" : {
       "localizations" : {
         "en" : {
@@ -16042,6 +16255,16 @@
         }
       }
     },
+    "In basketball, volleyball and other sports with many points, only the start, the end of each period and the final score. Baseball innings, tennis, MMA, racing and golf have no alerts for now. If the game is already in the closed notch, its score lights up; otherwise a line slides out under the camera." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "篮球、排球等得分密集的运动只提醒开赛、每节结束和终场。棒球不报每局结束；网球、MMA、赛车和高尔夫暂时没有提醒。比分正显示在收起的刘海里时会在原位亮一下，否则从摄像头下面滑出一行。"
+          }
+        }
+      }
+    },
     "In progress" : {
       "localizations" : {
         "ar" : {
@@ -16238,6 +16461,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "内嵌"
+          }
+        }
+      }
+    },
+    "Inning %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 局"
+          }
+        }
+      }
+    },
+    "Innings %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 局"
           }
         }
       }
@@ -16519,6 +16762,16 @@
         }
       }
     },
+    "Its place among the tabs is set under Appearance." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标签的顺序在“外观”页调整。"
+          }
+        }
+      }
+    },
     "Just now" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16532,6 +16785,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刚刚"
+          }
+        }
+      }
+    },
+    "Key moments" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关键事件"
           }
         }
       }
@@ -16565,6 +16828,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "语言"
+          }
+        }
+      }
+    },
+    "Lap %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 圈"
           }
         }
       }
@@ -16647,6 +16920,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "稍后"
+          }
+        }
+      }
+    },
+    "Latest plays" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新动态"
           }
         }
       }
@@ -16767,6 +17050,23 @@
         }
       }
     },
+    "Leagues" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leagues"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "联赛"
+          }
+        }
+      }
+    },
     "Left" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16876,6 +17176,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "摄像头下面一行字"
+          }
+        }
+      }
+    },
+    "Loading" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在加载"
           }
         }
       }
@@ -18872,6 +19182,16 @@
         }
       }
     },
+    "Mid %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 局中"
+          }
+        }
+      }
+    },
     "Mirror" : {
       "localizations" : {
         "ar" : {
@@ -19188,6 +19508,16 @@
         }
       }
     },
+    "More cards" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "后面的卡片"
+          }
+        }
+      }
+    },
     "Mostly clear" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19418,6 +19748,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已静音"
+          }
+        }
+      }
+    },
+    "NBA, 英超, Formula 1…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NBA、英超、F1…"
           }
         }
       }
@@ -20566,6 +20906,16 @@
         }
       }
     },
+    "No games today" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天没有比赛"
+          }
+        }
+      }
+    },
     "No iPhone found nearby." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20596,6 +20946,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有提供图片"
+          }
+        }
+      }
+    },
+    "No leagues found" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有找到联赛"
           }
         }
       }
@@ -20731,6 +21091,16 @@
         }
       }
     },
+    "No teams found" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有找到球队"
+          }
+        }
+      }
+    },
     "None" : {
       "localizations" : {
         "en" : {
@@ -20743,6 +21113,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未选择"
+          }
+        }
+      }
+    },
+    "Not a public interface; kxisland has no connection with ESPN. Scores run a little behind the game." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非公开接口，kxisland 和 ESPN 没有关系。比分比现场稍慢。"
           }
         }
       }
@@ -21949,6 +22329,16 @@
         }
       }
     },
+    "Open on ESPN" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 ESPN 打开"
+          }
+        }
+      }
+    },
     "Open Phone" : {
       "localizations" : {
         "en" : {
@@ -22561,6 +22951,16 @@
         }
       }
     },
+    "OT" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加时"
+          }
+        }
+      }
+    },
     "Other…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22607,6 +23007,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "阴"
+          }
+        }
+      }
+    },
+    "P%lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 节"
           }
         }
       }
@@ -22675,6 +23085,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已暂停"
+          }
+        }
+      }
+    },
+    "Penalties" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点球"
           }
         }
       }
@@ -23112,6 +23532,16 @@
         }
       }
     },
+    "Postponed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "延期"
+          }
+        }
+      }
+    },
     "Preferred display" : {
       "localizations" : {
         "ar" : {
@@ -23391,6 +23821,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "把 iPhone 解锁后放在 Mac 旁边，离得最近的排在最上面。如果 iPhone 弹出配对请求，点同意。"
+          }
+        }
+      }
+    },
+    "Q%lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 节"
           }
         }
       }
@@ -24296,6 +24736,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "官方 · 红色 %@"
+          }
+        }
+      }
+    },
+    "Red card" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "红牌"
           }
         }
       }
@@ -25961,6 +26411,94 @@
         }
       }
     },
+    "Score" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "得分"
+          }
+        }
+      }
+    },
+    "Score alerts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Score alerts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比分提醒"
+          }
+        }
+      }
+    },
+    "Scores" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scores"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比分"
+          }
+        }
+      }
+    },
+    "Scores come from the web interface behind ESPN's own pages. It is not a public service, so it can change or stop without notice. Only the leagues, teams and games you chose are asked for, with no account and nothing about you." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比分来自 ESPN 网页自己用的接口。它不是公开服务，可能随时改变或停用。只请求你选的联赛、球队和比赛，不需要账号，也不带任何关于你的信息。"
+          }
+        }
+      }
+    },
+    "Scores from" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scores from"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比分来自"
+          }
+        }
+      }
+    },
+    "Scores tab in the open notch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scores tab in the open notch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在展开的刘海里显示比分标签"
+          }
+        }
+      }
+    },
     "Search Again" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -26006,6 +26544,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜索城市"
+          }
+        }
+      }
+    },
+    "Search for a league" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索联赛"
+          }
+        }
+      }
+    },
+    "Search for a team" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索球队"
+          }
+        }
+      }
+    },
+    "Search to find the rest of the %lld leagues." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一共 %lld 个联赛，其余的可以搜索。"
+          }
+        }
+      }
+    },
+    "Searches the leagues chosen above, or the best known ones if none is. Team names are in English." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在上面选中的联赛里搜索；没选联赛时搜索常见的几个。队名只有英文。"
           }
         }
       }
@@ -26355,6 +26933,16 @@
         }
       }
     },
+    "Set %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 局"
+          }
+        }
+      }
+    },
     "Settings" : {
       "localizations" : {
         "ar" : {
@@ -26488,6 +27076,23 @@
         }
       }
     },
+    "settings.summary.sports" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your leagues and teams, in the open notch and next to the camera."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你关注的联赛和主队：展开时看比分页，收起时看摄像头两边。"
+          }
+        }
+      }
+    },
     "Share…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -26601,6 +27206,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "暂存器"
+          }
+        }
+      }
+    },
+    "Shootout" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点球大战"
           }
         }
       }
@@ -27300,6 +27915,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在访达中显示"
+          }
+        }
+      }
+    },
+    "Show in notch" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在刘海显示"
           }
         }
       }
@@ -28104,6 +28729,23 @@
         }
       }
     },
+    "Show scores while the notch is closed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show scores while the notch is closed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起时显示比赛比分"
+          }
+        }
+      }
+    },
     "Show settings icon in notch" : {
       "localizations" : {
         "ar" : {
@@ -28304,6 +28946,16 @@
         }
       }
     },
+    "Show this game in the closed notch" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在收起的刘海里显示这一场"
+          }
+        }
+      }
+    },
     "Show usage in the closed notch" : {
       "localizations" : {
         "en" : {
@@ -28350,6 +29002,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "阵雨"
+          }
+        }
+      }
+    },
+    "Showing in notch" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在刘海显示"
           }
         }
       }
@@ -29034,6 +29696,70 @@
         }
       }
     },
+    "sports.golf.round" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Round %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 轮"
+          }
+        }
+      }
+    },
+    "sports.mma.round" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "R%lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 回合"
+          }
+        }
+      }
+    },
+    "sports.tennis.set" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 盘"
+          }
+        }
+      }
+    },
+    "sports.today" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        }
+      }
+    },
     "Spotify" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -29151,6 +29877,50 @@
         }
       }
     },
+    "stage.caption.sports" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A score while the notch is closed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起的刘海里显示比分。"
+          }
+        }
+      }
+    },
+    "stage.caption.sportsOff" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No scores while the notch is closed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起的刘海里不显示比分。"
+          }
+        }
+      }
+    },
+    "Started" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开赛"
+          }
+        }
+      }
+    },
     "Starting…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -29212,6 +29982,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "状态栏 · %@"
+          }
+        }
+      }
+    },
+    "Stop showing this game in the closed notch" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起的刘海里不再显示这一场"
           }
         }
       }
@@ -29977,6 +30757,26 @@
         }
       }
     },
+    "The score takes the place of the album art and audio bars and gives it back ten minutes after the game. Music keeps playing. One game shows at a time: a pinned one first, then your teams in the order below. The pin on one of your teams' games also takes that game out of the closed notch." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比分占用封面和音频条的位置，终场约十分钟后还回去，音乐照常播放。一次只显示一场：先是你固定的那场，然后按下面主队的顺序。在主队的比赛上再点一次图钉，这一场就不显示。"
+          }
+        }
+      }
+    },
+    "Their games come first in the Scores tab, show in the closed notch once they start and bring alerts, cup games included. If two of them play at the same time, the one higher in the list is shown." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主队的比赛（包括杯赛）在比分页排在最前，开始后显示在收起的刘海里，并会提醒。两支主队同时比赛时，显示列表里靠前的那支。"
+          }
+        }
+      }
+    },
     "This One" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30168,6 +30968,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "专辑封面随鼠标倾斜，并带反光"
+          }
+        }
+      }
+    },
+    "Time TBD" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时间未定"
           }
         }
       }
@@ -30616,6 +31426,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示快速预览："
+          }
+        }
+      }
+    },
+    "Top %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 局上"
           }
         }
       }
@@ -32931,6 +33751,16 @@
         }
       }
     },
+    "Winner" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "胜者"
+          }
+        }
+      }
+    },
     "With account reading on, the notch asks Anthropic for your plan usage (the same numbers as /usage in Claude Code) using Claude Code's login in your Keychain, at most once a minute. The first time, click Refresh now and allow Keychain access. When the Keychain can't be used, the usage can be read through Claude Code instead. The Claude Code status line is used too; whichever is newer wins." : {
       "localizations" : {
         "en" : {
@@ -32976,6 +33806,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "官方 · 黄色 %@"
+          }
+        }
+      }
+    },
+    "Yellow card" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黄牌"
           }
         }
       }
@@ -33192,6 +34032,33 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你在 Claude 里的草稿已复制。"
+          }
+        }
+      }
+    },
+    "Your teams" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your teams"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主队"
+          }
+        }
+      }
+    },
+    "Your teams' games once they start, or any game you pin in the Scores tab." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主队的比赛开始后自动显示；也可以在比分页固定任何一场。"
           }
         }
       }

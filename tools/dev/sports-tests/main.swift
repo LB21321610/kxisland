@@ -1,0 +1,321 @@
+// Tests of the score logic (see run.sh). Samples are real ESPN answers from
+// 2026-12-22, cut down to a few games and the fields that are read.
+
+import Foundation
+
+let samples = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+let catalog = try! JSONDecoder().decode([SportsLeague].self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2])))
+var passed = 0
+var failed: [String] = []
+
+func check(_ name: String, _ condition: Bool, _ got: @autoclosure () -> Any = "") {
+    if condition { passed += 1 } else { failed.append(name); print("FAIL \(name) \(got())") }
+}
+
+func equal<T: Equatable>(_ name: String, _ a: T, _ b: T) { check(name, a == b, "got \(a), wanted \(b)") }
+
+func data(_ name: String) -> Data { try! Data(contentsOf: samples.appendingPathComponent(name)) }
+func league(_ id: String) -> SportsLeague { catalog.first { $0.id == id } ?? SportsLeague(id: id, name: id, short: id) }
+func games(_ name: String, _ id: String) -> [SportsGame] {
+    do { return try SportsESPNParser.games(data(name), league: league(id)) } catch { failed.append("\(name) unreadable"); return [] }
+}
+func date(_ text: String) -> Date { SportsESPNParser.date(text)! }
+let toronto = TimeZone(identifier: "America/Toronto")!
+let shanghai = TimeZone(identifier: "Asia/Shanghai")!
+
+/// A made-up change to a real game.
+func with(_ game: SportsGame, _ change: (inout SportsGame) -> Void) -> SportsGame { var game = game; change(&game); return game }
+func score(_ game: SportsGame, _ a: Int, _ b: Int, _ state: SportsGame.State = .live, period: Int = 1, pause: SportsGame.Pause? = nil) -> SportsGame {
+    with(game) { $0.sides[0].score = "\(a)"; $0.sides[1].score = "\(b)"; $0.state = state; $0.period = period; $0.pause = pause }
+}
+
+// MARK: Catalogue
+
+check("league list is complete", catalog.count > 250)
+equal("league IDs are unique", Set(catalog.map(\.id)).count, catalog.count)
+check("common leagues come first", catalog.prefix(12).allSatisfy { $0.common == true })
+check("common leagues have Chinese names", catalog.filter { $0.common == true }.allSatisfy { $0.zh != nil })
+check("no CBA, no CFL", !catalog.contains { $0.id.hasSuffix("/cba") || $0.id == "football/cfl" })
+check("college basketball asks for every game", league("basketball/mens-college-basketball").group == "50")
+
+// MARK: Reading
+
+let nba = games("nba-scheduled.json", "basketball/nba")
+equal("NBA games", nba.count, 3)
+equal("NBA visitors first", nba[0].sides.map(\.abbreviation), ["TOR", "WSH"])
+equal("NBA scheduled", nba[0].state, .scheduled)
+equal("no score before the start", nba[0].sides[0].score, nil)
+equal("NBA start", nba[0].start, date("2026-12-23T00:00Z"))
+equal("NBA periods", nba[0].regulation, 4)
+equal("game ID", nba[0].id, "basketball/nba#401910169")
+check("link to ESPN", nba[0].link?.host == "www.espn.com")
+
+let nfl = games("nfl-week.json", "football/nfl")
+equal("NFL final", nfl[0].state, .final)
+equal("NFL score", nfl[0].sides.map(\.score), ["31", "21"])
+equal("NFL quarters", nfl[0].sides[0].periods.map(\.text), ["14", "7", "7", "3"])
+equal("NFL leader", nfl[0].leader, 0)
+
+let soccer = games("soccer-final.json", "soccer/eng.1")[0]
+equal("soccer hosts first", soccer.sides.map(\.abbreviation), ["CHE", "AVL"])
+equal("soccer FT", soccer.state, .final)
+equal("soccer final text", SportsText.final(soccer), "Final")
+
+let penalties = games("soccer-penalties.json", "soccer/concacaf.champions")[0]
+equal("penalties text", SportsText.final(penalties), "Final · Penalties")
+check("shootout score", penalties.sides.allSatisfy { $0.shootout != nil })
+check("level after 120 minutes, still a leader", penalties.sides[0].score == penalties.sides[1].score && penalties.leader != nil)
+
+func only(_ name: String) -> SportsGame {
+    let id = (try! JSONSerialization.jsonObject(with: data(name)) as! [String: Any])["league"] as! String
+    return games(name, id)[0]
+}
+equal("overtime", SportsText.final(only("overtime.json")), "Final · OT")
+equal("second overtime", SportsText.final(only("overtime2.json")), "Final · 2OT")
+equal("extra time", SportsText.final(only("extra-time.json")), "Final · Extra time")
+equal("postponed", only("postponed.json").state, .postponed)
+equal("cancelled", only("cancelled.json").state, .cancelled)
+// Football between quarters: the state still says "in progress".
+let quarterOver = games("football-period-end.json", "football/college-football")[0]
+check("end of a quarter seen in the wording", quarterOver.isLive && quarterOver.pause == .endOfPeriod && quarterOver.period == 1)
+check("overtime column", { let game = only("overtime.json"); return SportsText.column(game.regulation ?? 4, of: game) == "OT" }())
+
+let volleyball = games("volleyball.json", "volleyball/womens-college-volleyball")[0]
+equal("sets won", volleyball.sides.map(\.score), ["1", "3"])
+equal("points per set", volleyball.sides[1].periods.map(\.text), ["25", "25", "19", "25"])
+
+let cricket = games("cricket-live.json", "cricket/8674")[0]
+equal("cricket live", cricket.state, .live)
+check("cricket score without overs", cricket.sides.contains { $0.score == "378/5" } && cricket.sides.allSatisfy { !($0.score ?? "").contains("(") }, cricket.sides)
+equal("no leader while cricket runs", cricket.leader, nil)
+check("cricket winner written as text", !cricket.sides.contains(where: \.isWinner))
+equal("one empty event is an empty day", games("empty-event.json", "cricket/8048").count, 0)
+
+let tennis = games("tennis.json", "tennis/wta")
+equal("tennis matches", tennis.count, 42)
+check("tennis grouped by tournament", Set(tennis.map(\.groupID)).count == 1 && tennis[0].title == "Open BLS de Limoges")
+check("tennis score is sets won", tennis.contains { $0.sides.map(\.score) == ["2", "1"] })
+check("doubles have two names", tennis.contains { $0.sides[0].abbreviation.contains("/") })
+let bouts = games("mma.json", "mma/pfl")
+check("bouts have names and no score", bouts.count > 5 && bouts.allSatisfy { $0.sides.allSatisfy { !$0.abbreviation.isEmpty && $0.score == nil } })
+check("bouts have winners", bouts.contains { $0.leader != nil })
+let f1 = games("f1.json", "racing/f1")
+check("F1 shows the race", f1.count == 1 && f1[0].note == "Race" && f1[0].entries.first?.familyName == "Verstappen" && f1[0].period == 58, f1)
+let golf = games("golf.json", "golf/pga")[0]
+check("golf order and score", golf.entries.first?.value == "-14" && golf.entries.count == 20 && golf.period == 4)
+check("ticket shop is not a link", games("nascar.json", "racing/nascar-premier")[0].link == nil)
+check("indoor golf is two teams", games("tgl.json", "golf/tgl").first?.sides.map(\.abbreviation) == ["BOS", "MC"])
+
+let everything = (try? SportsESPNParser.games(data("soccer-all.json"), league: SportsCatalog.everything("soccer"))) ?? []
+check("page of all competitions: each game in its own", everything.count == 6 && Set(everything.map(\.leagueID)).count > 2 && everything.contains { $0.leagueID == "soccer/ita.super_cup" }, everything.map(\.leagueID))
+check("numbers are known for soccer and rugby", catalog.filter { SportsLeague.sharesTeams($0.sport) }.allSatisfy { $0.number != nil })
+
+// Missing and changed fields.
+func broken(_ change: (inout [String: Any], inout [String: Any]) -> Void) -> Result<[SportsGame], Error> {
+    var root = try! JSONSerialization.jsonObject(with: data("nba-scheduled.json")) as! [String: Any]
+    var events = root["events"] as! [[String: Any]]
+    var competitions = events[0]["competitions"] as! [[String: Any]]
+    change(&events[0], &competitions[0])
+    if events[0]["competitions"] != nil { events[0]["competitions"] = competitions }
+    root["events"] = events
+    let changed = try! JSONSerialization.data(withJSONObject: root)
+    return Result { try SportsESPNParser.games(changed, league: league("basketball/nba")) }
+}
+func count(_ result: Result<[SportsGame], Error>) -> Int { (try? result.get().count) ?? -1 }
+equal("no status: that game is left out", count(broken { $0["status"] = nil; $1["status"] = nil }), 2)
+equal("no competitors: left out", count(broken { $1["competitors"] = nil }), 2)
+equal("one competitor: left out", count(broken { $1["competitors"] = [($1["competitors"] as! [Any])[0]] }), 2)
+equal("no date: left out", count(broken { $0["date"] = nil; $1["date"] = nil }), 2)
+equal("unknown state: left out", count(broken { $1["status"] = ["type": ["state": "new"]] }), 2)
+equal("wrong types: left out", count(broken { $1["competitors"] = "none"; $0["links"] = 3 }), 2)
+let bare = try? broken { _, competition in
+    competition["competitors"] = (competition["competitors"] as! [[String: Any]]).map { side in
+        var side = side
+        side["team"] = ["displayName": "Some Team"]
+        side["score"] = nil
+        return side
+    }
+    competition["format"] = nil
+    competition["status"] = ["type": ["state": "in"]]
+}.get()
+check("no abbreviation, colour, clock or score still shows", bare?.first?.sides[0].abbreviation == "SOM" && SportsText.status(bare![0], now: Date(), timeZone: toronto) == "In progress")
+for text in ["", "[]", "{}", "{\"events\":{}}", "{\"code\":404}", "<html>", "{\"events\":[{\"id\":\"1\",\"competitions\":[{}]}]}"] {
+    check("unreadable: \(text.prefix(20))", (try? SportsESPNParser.games(Data(text.utf8), league: league("basketball/nba"))) == nil)
+}
+equal("no games is not an error", try? SportsESPNParser.games(Data("{\"events\":[]}".utf8), league: league("basketball/nba")).count, 0)
+
+// Colours.
+check("black gives way to the second colour", SportsColour.visible("000000", "fdb71a") == 0xFDB71A)
+check("two blacks are grey", SportsColour.visible("000000", "000000") == 0x9A9A9A)
+check("dark blue is lifted, not replaced", { let c = SportsColour.visible("003e7e", "ffffff")!; return SportsColour.luma(c) >= 0.27 && c & 255 > c >> 16 }())
+check("# in front, missing, nonsense", SportsColour.visible("#5086ce", nil) == 0x5086CE && SportsColour.visible(nil, nil) == nil && SportsColour.visible("xyz", "") == nil)
+check("every colour is visible", (nba + nfl).flatMap(\.sides).allSatisfy { $0.colour.map { SportsColour.luma($0) >= 0.2 } ?? true })
+
+// Teams.
+equal("teams", try? SportsESPNParser.teams(data("teams.json"), league: league("basketball/nba")).count, 8)
+equal("next game, cup or league", (try? SportsESPNParser.nextGame(data("team-next.json"), league: league("soccer/eng.1")))??.leagueID, "soccer/eng.1")
+check("last week's game is not the next one", (try? SportsESPNParser.nextGame(data("team-next-is-last.json"), league: league("football/nfl"))) == .some(nil))
+equal("the schedule has it", (try? SportsESPNParser.scheduledGame(data("team-schedule.json"), league: league("football/nfl")))??.start, date("2026-12-25T21:30Z"))
+
+// Details.
+func detail(_ name: String, _ game: SportsGame) -> SportsDetail { (try? SportsESPNParser.detail(data(name), game: game)) ?? SportsDetail() }
+let goals = detail("detail-soccer.json", soccer)
+check("soccer: goals and cards only", goals.plays.filter { $0.mark == .score }.count == 2 && goals.plays.contains { $0.mark == .redCard } && goals.plays.count == 9, goals.plays.map(\.text))
+check("soccer: newest first, with minute and scorer", goals.plays.last?.time == "9'" && goals.plays.last?.side == 1 && goals.plays.last?.text.hasPrefix("Alysson") == true, goals.plays.last as Any)
+equal("soccer halves", goals.periods.map { $0.map(\.text) }, [["0", "0"], ["2", "0"]])
+check("NFL scoring plays", detail("detail-nfl.json", nfl[0]).plays.count == 8 && detail("detail-nfl.json", nfl[0]).plays.last?.score == "7–0")
+let hockey = games("nhl-final.json", "hockey/nhl")[0]
+check("hockey goals only", detail("detail-nhl.json", hockey).plays.count == 3 && detail("detail-nhl.json", hockey).plays.last?.time == "P2 7:31", detail("detail-nhl.json", hockey).plays.map(\.time))
+let rugby = games("rugby-final.json", "rugby/17567")[0]
+check("rugby tries", detail("detail-rugby.json", rugby).plays.count > 5 && detail("detail-rugby.json", rugby).plays.last?.text == "Jamie Dobie · try", detail("detail-rugby.json", rugby).plays.last as Any)
+let basketball = games("nba-final.json", "basketball/nba")[0]
+check("basketball: latest plays", detail("detail-nba.json", basketball).isLatestOnly && !detail("detail-nba.json", basketball).plays.isEmpty)
+check("detail without anything", (try? SportsESPNParser.detail(Data("{\"header\":{\"competitions\":[{}]}}".utf8), game: soccer)) == SportsDetail())
+check("detail unreadable", (try? SportsESPNParser.detail(Data("{}".utf8), game: soccer)) == nil)
+
+// MARK: Days and times
+
+let noon = date("2026-12-22T17:00Z") // 12:00 in Toronto, 01:00 on the 23rd in Shanghai
+equal("source days in Toronto", SportsCalendar.feedDays(now: noon, timeZone: toronto), ["20261222"])
+equal("late games just after midnight", SportsCalendar.feedDays(now: date("2026-12-22T06:00Z"), timeZone: toronto), ["20261221", "20261222"])
+equal("two source days for Shanghai", SportsCalendar.feedDays(now: noon, timeZone: shanghai), ["20261222", "20261223"])
+check("tonight's NBA is today in Toronto", SportsRules.isToday(nba[0], now: noon, timeZone: toronto))
+check("and the 23rd in Shanghai", SportsRules.isToday(nba[0], now: noon, timeZone: shanghai) && !SportsRules.isToday(nba[0], now: date("2026-12-22T12:00Z"), timeZone: shanghai))
+equal("local time", SportsText.start(nba[0], now: noon, timeZone: toronto), "19:00")
+equal("local time in Shanghai", SportsText.start(nba[0], now: noon, timeZone: shanghai), "08:00")
+let mlb = games("mlb-next-season.json", "baseball/mlb")
+check("next season is not today", mlb.allSatisfy { !SportsRules.isToday($0, now: noon, timeZone: toronto) })
+check("last month is not today", games("csl-off-season.json", "soccer/chn.1").allSatisfy { !SportsRules.isToday($0, now: noon, timeZone: toronto) })
+check("no invented time", !mlb[0].hasTime && SportsText.start(mlb[0], now: noon, timeZone: toronto) == "Feb 19 Time TBD", SportsText.start(mlb[0], now: noon, timeZone: toronto))
+equal("nor the day before further west", SportsText.start(mlb[0], now: noon, timeZone: TimeZone(identifier: "America/Vancouver")!), "Feb 19 Time TBD")
+let late = with(basketball) { $0.start = date("2026-12-22T03:30Z"); $0.state = .live }
+check("a game past midnight is still today", SportsRules.isToday(late, now: date("2026-12-22T06:30Z"), timeZone: toronto))
+check("and for a while once it is over", SportsRules.isToday(with(late) { $0.state = .final }, now: date("2026-12-22T06:30Z"), timeZone: toronto))
+check("not the next noon", !SportsRules.isToday(with(late) { $0.state = .final }, now: noon, timeZone: toronto))
+
+// MARK: Status text
+
+func text(_ game: SportsGame) -> String { SportsText.status(game, now: noon, timeZone: toronto) }
+let live = with(score(nba[0], 98, 102, period: 3)) { $0.clock = "5:20" }
+equal("quarter and clock", text(live), "Q3 5:20")
+equal("overtime clock", text(with(live) { $0.period = 6 }), "2OT 5:20")
+equal("halftime", text(with(live) { $0.pause = .halftime; $0.period = 2 }), "Halftime")
+equal("end of a quarter", text(with(live) { $0.pause = .endOfPeriod }), "End of Q3")
+equal("soccer minute", text(with(score(soccer, 1, 0)) { $0.clock = "67'" }), "67'")
+equal("baseball", text(with(score(mlb[1], 1, 0, period: 3)) { $0.detail = "Bot 3rd"; $0.clock = "0:00" }), "Bot 3")
+equal("volleyball has no clock", text(with(score(volleyball, 1, 1, period: 3)) { $0.clock = "0:00" }), "Set 3")
+
+// MARK: Order
+
+let raptors = SportsTeam(leagueID: "basketball/nba", teamID: "28", abbreviation: "TOR", name: "Toronto Raptors")
+let warriors = SportsTeam(leagueID: "basketball/nba", teamID: "9", abbreviation: "GS", name: "Golden State Warriors")
+let mixed = [nfl[0], nba[0], nba[2], score(nba[1], 10, 12)]
+equal("live, coming, over", SportsRules.sorted(mixed, teams: []).map(\.id), [nba[1], nba[0], nba[2], nfl[0]].map(\.id))
+equal("teams first, in their order", SportsRules.sorted(mixed, teams: [warriors, raptors]).map(\.id), [nba[2], nba[0], nba[1], nfl[0]].map(\.id))
+check("same ID in another league is another team", !SportsTeam(leagueID: "basketball/mens-college-basketball", teamID: "28", abbreviation: "", name: "").plays(in: nba[0]))
+check("a club in a cup is the same club", SportsTeam(leagueID: "soccer/eng.1", teamID: "363", abbreviation: "CHE", name: "Chelsea").plays(in: with(soccer) { _ in }) && SportsTeam(leagueID: "soccer/uefa.champions", teamID: "363", abbreviation: "CHE", name: "Chelsea").plays(in: soccer))
+
+// MARK: Closed notch
+
+func closed(_ games: [SportsGame], pick: SportsGame? = nil, teams: [SportsTeam] = [], hidden: Set<String> = [], finished: [String: Date] = [:], now: Date = noon) -> String? {
+    SportsRules.closedGame(games, pick: pick?.id, teams: teams, hidden: hidden, finishedAt: finished, now: now)?.id
+}
+let torLive = score(nba[0], 98, 102, period: 4), detLive = score(nba[1], 50, 48, period: 2), gsLive = score(nba[2], 3, 0)
+equal("nothing followed, nothing shown", closed([torLive, detLive]), nil)
+equal("team's game once it runs", closed([torLive, detLive], teams: [raptors]), torLive.id)
+equal("not before", closed([nba[0]], teams: [raptors]), nil)
+equal("picked game first", closed([torLive, detLive], pick: detLive, teams: [raptors]), detLive.id)
+equal("picked but not started: the team's game", closed([torLive, nba[1]], pick: nba[1], teams: [raptors]), torLive.id)
+equal("order of the teams", closed([torLive, gsLive], teams: [warriors, raptors]), gsLive.id)
+equal("this one hidden, the next team's shows", closed([torLive, gsLive], teams: [raptors, warriors], hidden: [torLive.id]), gsLive.id)
+let torFinal = score(nba[0], 110, 112, .final, period: 4)
+equal("nine minutes after the end", closed([torFinal], teams: [raptors], finished: [torFinal.id: noon.addingTimeInterval(-540)]), torFinal.id)
+equal("eleven minutes after", closed([torFinal], teams: [raptors], finished: [torFinal.id: noon.addingTimeInterval(-660)]), nil)
+equal("an end nobody saw", closed([torFinal], teams: [raptors]), nil)
+equal("called off", closed([with(torLive) { $0.state = .cancelled }], pick: torLive), nil)
+equal("a race with a lap", closed([with(f1[0]) { $0.state = .live }], pick: f1[0]), f1[0].id)
+equal("a race without one", closed([with(f1[0]) { $0.state = .live; $0.period = 0 }], pick: f1[0]), nil)
+func choice(_ game: SportsGame, pick: SportsGame? = nil, teams: [SportsTeam] = [], hidden: Set<String> = [], shown: SportsGame? = nil) -> SportsRules.ClosedChoice {
+    SportsRules.closedChoice(game, pick: pick, teams: teams, hidden: hidden, shown: shown?.id)
+}
+equal("button off", choice(torLive), .off)
+equal("button on when picked", choice(torLive, pick: torLive), .on)
+equal("button on for a team's game", choice(nba[0], teams: [raptors]), .on)
+equal("button off when hidden", choice(nba[0], teams: [raptors], hidden: [nba[0].id]), .off)
+equal("button off while another one shows", choice(gsLive, teams: [raptors, warriors], shown: torLive), .off)
+
+// MARK: Asking again
+
+func wait(_ games: [SportsGame], bytes: Int = 60_000, onScreen: Bool = false) -> Int { Int(SportsRules.delay(games, bytes: bytes, isOnScreen: onScreen, now: noon)) }
+func starting(in seconds: TimeInterval) -> SportsGame { with(nba[0]) { $0.start = noon.addingTimeInterval(seconds) } }
+equal("live: 10 s", wait([torLive, nba[1]]), 10)
+equal("live, large answer: 30 s", wait([torLive], bytes: 1_500_000), 30)
+equal("a minute before the start", wait([starting(in: 2 * 3600)]), 7140)
+equal("on screen, half an hour at most", wait([starting(in: 2 * 3600)], onScreen: true), 1800)
+equal("due any moment", wait([starting(in: 20)]), 20)
+equal("late by ten minutes", wait([starting(in: -600)]), 20)
+equal("late by an hour", wait([starting(in: -3600)]), 300)
+equal("all over: hours", wait([torFinal]), 10800)
+equal("no games: hours", wait([]), 10800)
+equal("rain delay: a minute", wait([with(torLive) { $0.pause = .delayed }]), 60)
+equal("no time yet: half an hour", wait([mlb[0]]), 1800)
+equal("failures wait longer", (1...6).map { Int(SportsRules.retryDelay(failures: $0, limited: false)) }, [20, 40, 80, 160, 300, 300])
+equal("without a connection, keep trying", SportsRules.failures(4, after: .offline("")), 1)
+equal("other failures add up", SportsRules.failures(4, after: .network("timed out")), 5)
+equal("told to slow down", Int(SportsRules.retryDelay(failures: 1, limited: true)), 300)
+
+// MARK: News
+
+func news(_ frames: [SportsGame], from marks: SportsMarks = SportsMarks(), every seconds: TimeInterval = 10) -> [SportsNews.Kind] {
+    var marks = marks
+    return zip(frames, frames.dropFirst()).enumerated().compactMap { index, pair in
+        marks.news(from: pair.0, to: pair.1, now: noon.addingTimeInterval(Double(index) * seconds))?.kind
+    }
+}
+let before = with(soccer) { $0.state = .scheduled; $0.period = 0; $0.sides[0].score = nil; $0.sides[1].score = nil }
+equal("a whole soccer game", news([before, score(soccer, 0, 0), score(soccer, 0, 1), score(soccer, 0, 1, pause: .halftime), score(soccer, 0, 1, period: 2), score(soccer, 1, 1, period: 2), score(soccer, 1, 1, .final, period: 2)]),
+      [.start, .score(side: 1), .periodEnd(1), .score(side: 0), .final])
+equal("two goals between looks are one", news([score(soccer, 0, 0), score(soccer, 1, 1)]), [.score(side: nil)])
+equal("goal and halftime are one", news([score(soccer, 0, 0), score(soccer, 1, 0, pause: .halftime)]), [.periodEnd(1)])
+equal("goal and final whistle are one", news([score(soccer, 0, 0, period: 2), score(soccer, 1, 0, .final, period: 2)]), [.final])
+equal("taken back: nothing", news([score(soccer, 1, 0), score(soccer, 0, 0)]), [])
+equal("the source repeats itself", news([score(soccer, 0, 0), score(soccer, 1, 0), score(soccer, 0, 0), score(soccer, 1, 0)]), [.score(side: 0)])
+equal("a new goal after one taken back", news([score(soccer, 0, 0), score(soccer, 1, 0), score(soccer, 0, 0), score(soccer, 0, 0), score(soccer, 1, 0)], every: 60), [.score(side: 0), .score(side: 0)])
+let nbaBefore = nba[0]
+equal("basketball: start, ends, final", news([nbaBefore, score(nba[0], 2, 0), score(nba[0], 30, 28, pause: .endOfPeriod), score(nba[0], 33, 28, period: 2), score(nba[0], 60, 55, period: 2, pause: .halftime), score(nba[0], 62, 55, period: 3), score(nba[0], 90, 85, period: 4), score(nba[0], 100, 98, .final, period: 4)]),
+      [.start, .periodEnd(1), .periodEnd(2), .periodEnd(3), .final])
+equal("overtime", news([score(nba[0], 100, 100, period: 4), score(nba[0], 100, 100, period: 4, pause: .endOfPeriod), score(nba[0], 102, 100, period: 5), score(nba[0], 110, 104, .final, period: 5)]), [.periodEnd(4), .final])
+equal("baseball: no innings", news([score(mlb[1], 0, 0), score(mlb[1], 0, 0, period: 2), score(mlb[1], 1, 0, period: 2)]), [.score(side: 0)])
+equal("end of a quarter in the wording is told at once", news([with(quarterOver) { $0.pause = nil }, quarterOver, with(quarterOver) { $0.pause = nil; $0.period = 2 }]), [.periodEnd(1)])
+equal("the last period with a winner is the final", news([score(nba[0], 98, 100, period: 4), score(nba[0], 98, 100, period: 4, pause: .endOfPeriod), score(nba[0], 98, 100, .final, period: 4)]), [.final])
+equal("volleyball: sets, not points", news([score(volleyball, 0, 0), score(volleyball, 0, 1, period: 2), score(volleyball, 1, 1, period: 3)]), [.periodEnd(1), .periodEnd(2)])
+equal("postponed or stopped: nothing", news([before, with(before) { $0.state = .postponed }]), [])
+equal("found running: no start", news([score(soccer, 1, 0, period: 2), score(soccer, 1, 0, period: 2)]), [])
+var kept = SportsMarks()
+_ = kept.news(from: before, to: score(soccer, 0, 0), now: noon)
+equal("not again after a relaunch", news([before, score(soccer, 0, 0)], from: SportsMarks(kept.entries)), [])
+kept.prune(noon.addingTimeInterval(4 * 86400))
+check("old marks go", kept.entries.isEmpty)
+
+// MARK: Real frames
+
+let frames = ((try? FileManager.default.contentsOfDirectory(atPath: samples.appendingPathComponent("live").path)) ?? []).filter { $0.hasSuffix(".json") }.sorted()
+if !frames.isEmpty {
+    var looks: [String: SportsGame] = [:]
+    var marks = SportsMarks()
+    var told: [String: [SportsNews.Kind]] = [:]
+    for (index, name) in frames.enumerated() {
+        for game in games("live/\(name)", name.hasPrefix("nhl") ? "hockey/nhl" : "basketball/mens-college-basketball") {
+            if let old = looks[game.id], let news = marks.news(from: old, to: game, now: noon.addingTimeInterval(Double(index) * 20)) { told[game.id, default: []].append(news.kind) }
+            looks[game.id] = game
+        }
+    }
+    for (id, kinds) in told.sorted(by: { $0.key < $1.key }) { print("  recorded \(id): \(kinds.map { "\($0)" }.joined(separator: ", "))") }
+    check("recorded games bring news", !told.isEmpty)
+    // ESPN says "End of 2nd half" half a minute before "Final": told once.
+    equal("a real game: halftime and final", told["basketball/mens-college-basketball#401919013"] ?? [], [.periodEnd(1), .final])
+    check("nothing twice", told.values.allSatisfy { kinds in kinds.filter { $0 == .start }.count <= 1 && kinds.filter { $0 == .final }.count <= 1 })
+}
+
+print("\(passed) passed, \(failed.count) failed")
+exit(failed.isEmpty ? 0 : 1)

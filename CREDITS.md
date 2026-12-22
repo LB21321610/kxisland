@@ -72,6 +72,12 @@ The Weather tab uses [Weather data by Open-Meteo.com](https://open-meteo.com/) (
 
 天气标签页的数据来自 Open-Meteo（预报和城市搜索接口，CC BY 4.0 许可，免费版仅限非商业用途）。显示时数字做了四舍五入，第一个小时显示当前实况。城市搜索的数据来自 GeoNames（CC BY 4.0）。标签页和设置页在数据旁边放了 Open-Meteo 的链接。
 
+## ESPN
+
+The Scores tab reads scores, schedules and team lists from the interface that ESPN's own website uses (`site.api.espn.com`). It is not a public or documented API: it can change or stop working at any time. kxisland is not affiliated with, endorsed by or sponsored by ESPN. The app ships no ESPN logos, team logos or saved scores; league and team names belong to their owners. The Scores settings page names the source, and a game's details link to its page on ESPN.
+
+比分标签页的比分、赛程和球队名单来自 ESPN 网站自己使用的接口（`site.api.espn.com`）。它不是公开接口，也没有正式文档，随时可能改动或停用。kxisland 与 ESPN 没有任何关联，也没有得到 ESPN 的认可或赞助。app 不附带 ESPN 或球队的标志，也不附带比分数据；联赛和球队名称归各自所有者所有。比分设置页写明了数据来源，比赛详情里有链接可以打开 ESPN 上的对应页面。
+
 ## noble-ciphers and noble-hashes
 
 The phone second screen's page encrypts with [@noble/ciphers](https://github.com/paulmillr/noble-ciphers) 2.5.0 (ChaCha20-Poly1305) and [@noble/hashes](https://github.com/paulmillr/noble-hashes) 2.5.0 (SHA-256, HMAC, HKDF) by Paul Miller (MIT). The needed modules are bundled unchanged into `ClaudeIsland/PhoneCompanionWeb/phone-noble.js` by `tools/dev/bundle-noble.py` (from the npm tarballs).

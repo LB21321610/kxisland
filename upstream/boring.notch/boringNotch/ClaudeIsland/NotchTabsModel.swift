@@ -21,6 +21,7 @@ extension NotchTab {
         case .claude: return .claude
         case .usage: return .usage
         case .weather: return .weather
+        case .sports: return .sports
         }
     }
 
@@ -32,6 +33,7 @@ extension NotchTab {
         case .claude: return "Claude"
         case .usage: return "Usage"
         case .weather: return "Weather"
+        case .sports: return "Scores"
         }
     }
 
@@ -42,6 +44,7 @@ extension NotchTab {
         case .claude: return "sparkle"
         case .usage: return "gauge.with.dots.needle.67percent"
         case .weather: return "cloud.sun.fill"
+        case .sports: return "sportscourt.fill"
         }
     }
 }
@@ -49,10 +52,13 @@ extension NotchTab {
 enum NotchTabSettings {
     static let orderKey = "kxisland.notchTabs.order"
     static let hiddenKey = "kxisland.notchTabs.hidden"
+    /// Tabs that start hidden (Scores) and were turned on.
+    static let shownKey = "kxisland.notchTabs.shown"
 
     static var layout: NotchTabLayout {
         let defaults = UserDefaults.standard
         return NotchTabLayout(order: defaults.string(forKey: orderKey), hidden: defaults.string(forKey: hiddenKey),
+                              shown: defaults.string(forKey: shownKey),
                               shelfIsOn: Defaults[.boringShelf])
     }
 }
@@ -91,6 +97,7 @@ final class NotchTabsModel: ObservableObject {
             var layout = NotchTabSettings.layout
             layout.setShown(tab, shown)
             UserDefaults.standard.set(layout.hiddenText, forKey: NotchTabSettings.hiddenKey)
+            UserDefaults.standard.set(layout.shownText, forKey: NotchTabSettings.shownKey)
         }
         settingsDidChange()
     }

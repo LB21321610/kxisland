@@ -13,28 +13,34 @@
 import Foundation
 
 enum NotchTab: String, CaseIterable, Identifiable {
-    case home, shelf, claude, usage, weather
+    case home, shelf, claude, usage, weather, sports
 
     var id: String { rawValue }
 
     /// Home stays: the notch goes back to it when it closes.
     var canHide: Bool { self != .home }
+
+    /// Off until the user turns it on, for new and updated installs alike.
+    var startsHidden: Bool { self == .sports }
 }
 
 /// Order and hidden tabs are saved apart, both as IDs. A tab the saved order
 /// does not know (added by an update) therefore shows, at the end; IDs this
-/// version does not know (saved by a newer one) are kept as they are.
+/// version does not know (saved by a newer one) are kept as they are. Tabs
+/// that start hidden are saved the other way round: only once turned on.
 struct NotchTabLayout: Equatable {
     /// Every known tab once, plus unknown IDs in their saved places.
     private var orderIDs: [String]
     private var hiddenIDs: Set<String>
+    private var shownIDs: Set<String>
     /// The shelf has its own switch, which also turns off dropping files.
     private let shelfIsOn: Bool
 
-    init(order: String?, hidden: String?, shelfIsOn: Bool) {
+    init(order: String?, hidden: String?, shown: String? = nil, shelfIsOn: Bool) {
         var seen = Set<String>()
         orderIDs = (Self.ids(order) + NotchTab.allCases.map(\.rawValue)).filter { seen.insert($0).inserted }
         hiddenIDs = Set(Self.ids(hidden))
+        shownIDs = Set(Self.ids(shown))
         self.shelfIsOn = shelfIsOn
     }
 
@@ -44,6 +50,7 @@ struct NotchTabLayout: Equatable {
 
     var orderText: String { orderIDs.joined(separator: ",") }
     var hiddenText: String { hiddenIDs.sorted().joined(separator: ",") }
+    var shownText: String { shownIDs.sorted().joined(separator: ",") }
 
     /// Every tab, hidden ones in their place.
     var order: [NotchTab] { orderIDs.compactMap(NotchTab.init(rawValue:)) }
@@ -53,14 +60,18 @@ struct NotchTabLayout: Equatable {
         switch tab {
         case .home: return true
         case .shelf: return shelfIsOn
-        default: return !hiddenIDs.contains(tab.rawValue)
+        default: return tab.startsHidden ? shownIDs.contains(tab.rawValue) : !hiddenIDs.contains(tab.rawValue)
         }
     }
 
     /// Home and the shelf are not decided here (see `isShown`).
     mutating func setShown(_ tab: NotchTab, _ shown: Bool) {
         guard tab.canHide, tab != .shelf else { return }
-        if shown { hiddenIDs.remove(tab.rawValue) } else { hiddenIDs.insert(tab.rawValue) }
+        if tab.startsHidden {
+            if shown { shownIDs.insert(tab.rawValue) } else { shownIDs.remove(tab.rawValue) }
+        } else {
+            if shown { hiddenIDs.remove(tab.rawValue) } else { hiddenIDs.insert(tab.rawValue) }
+        }
     }
 
     /// `index` counts in `order`; out of range means first or last.

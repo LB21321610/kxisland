@@ -26,6 +26,8 @@ struct ContentView: View {
     @ObservedObject var quotaAlerts = ClaudeQuotaAlertModel.shared // kxisland
     @ObservedObject var weatherAlerts = WeatherAlertModel.shared // kxisland
     @ObservedObject var completionLine = ClaudeCompletionLineModel.shared // kxisland
+    @ObservedObject var sportsScore = SportsClosedModel.shared // kxisland
+    @ObservedObject var sportsAlerts = SportsAlertModel.shared // kxisland
     @State private var hoverTask: Task<Void, Never>?
     @State private var isHovering: Bool = false
     @State private var anyDropDebounceTask: Task<Void, Never>?
@@ -73,6 +75,11 @@ struct ContentView: View {
             if quotaModel.isGaugeVisible {
                 chinWidth += 2 * ClaudeQuotaGaugeMetrics.slotWidth(side: max(0, vm.effectiveClosedNotchHeight - 12))
             }
+        } else if showsSportsScore, let shown = sportsScore.shown { // kxisland: same place in the order as in NotchLayout
+            chinWidth += 2 * SportsClosedLayout(shown, now: Date()).halfWidth + 20
+            if quotaModel.isGaugeVisible {
+                chinWidth += 2 * ClaudeQuotaGaugeMetrics.slotWidth(side: max(0, vm.effectiveClosedNotchHeight - 12))
+            }
         } else if (!coordinator.expandingView.show || coordinator.expandingView.type == .music)
             && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle)
             && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed
@@ -104,15 +111,20 @@ struct ContentView: View {
     /// kxisland: whether the closed notch shows the Claude indicator.
     /// `attention: true` checks the "needs you" state (above the idle states),
     /// `attention: false` the running state (below music). While music shows,
-    /// neither does: the album art carries a Claude badge instead.
+    /// neither does: the album art carries a Claude badge instead. A score has
+    /// no room to say "needs you", so it does make way for that state.
     private func showsClaudeActivity(attention: Bool) -> Bool {
         guard vm.notchState == .closed, !vm.hideOnClosed, !coordinator.expandingView.show,
               let mode = claudeModel.closedActivityMode else { return false }
         switch mode {
-        case .attention: return attention && !showsMusicActivity
+        case .attention: return attention && (!showsMusicActivity || sportsScore.isShowing(in: vm, ignoringClaude: true))
         case .running: return !attention
         }
     }
+
+    /// kxisland: a score is shown in the closed notch, above music and below
+    /// "Claude needs you" (SportsClosedModel decides, for the alerts too).
+    private var showsSportsScore: Bool { sportsScore.isShowing(in: vm) }
 
     /// kxisland: the music row is shown in the closed notch (same test as its branch).
     private var showsMusicActivity: Bool {
@@ -151,12 +163,20 @@ struct ContentView: View {
             && !coordinator.sneakPeek.show && !coordinator.helloAnimationRunning
     }
 
+    /// kxisland: score alert line, same row, after the weather's.
+    private var showsSportsBanner: Bool {
+        guard sportsAlerts.current != nil else { return false }
+        return vm.notchState == .closed && !vm.hideOnClosed && deviceModel.banner == nil
+            && quotaAlerts.current == nil && weatherAlerts.current == nil
+            && !coordinator.sneakPeek.show && !coordinator.helloAnimationRunning
+    }
+
     /// kxisland: "Claude finished" line, same row, last in line (shown only
     /// when no other line is).
     private var showsCompletionBanner: Bool {
         guard completionLine.current != nil else { return false }
         return vm.notchState == .closed && !vm.hideOnClosed && deviceModel.banner == nil
-            && quotaAlerts.current == nil && weatherAlerts.current == nil
+            && quotaAlerts.current == nil && weatherAlerts.current == nil && sportsAlerts.current == nil
             && !coordinator.sneakPeek.show && !coordinator.helloAnimationRunning
     }
 
@@ -211,7 +231,9 @@ struct ContentView: View {
                             .animation(DeviceBannerMotion.resize, value: deviceModel.banner?.id) // kxisland: grow / shrink with the device row
                             .animation(DeviceBannerMotion.resize, value: quotaAlerts.current?.id) // kxisland: and with the usage alert row
                             .animation(DeviceBannerMotion.resize, value: weatherAlerts.current?.id) // kxisland: and with the weather alert row
+                            .animation(DeviceBannerMotion.resize, value: sportsAlerts.current?.id) // kxisland: and with the score alert row
                             .animation(DeviceBannerMotion.resize, value: completionLine.current?.id) // kxisland: and with the Claude finished row
+                            .animation(animationSpring, value: sportsScore.shown?.game.id) // kxisland: a score comes or goes
                     }
                     .contentShape(Rectangle())
                     .onHover { hovering in
@@ -376,6 +398,9 @@ struct ContentView: View {
                       } else if showsClaudeActivity(attention: true), let mode = claudeModel.closedActivityMode {
                           ClaudeLiveActivity(mode: mode)
                               .transition(.opacity)
+                      } else if showsSportsScore, let shown = sportsScore.shown { // kxisland: above music
+                          SportsClosedActivity(shown: shown)
+                              .transition(.opacity)
                       } else if (!coordinator.expandingView.show || coordinator.expandingView.type == .music) && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle) && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed {
                           MusicLiveActivity()
                               .frame(alignment: .center)
@@ -450,6 +475,12 @@ struct ContentView: View {
                               .transition(DeviceBannerMotion.transition)
                       }
 
+                      // kxisland: score alert, same row.
+                      if showsSportsBanner, let item = sportsAlerts.current {
+                          SportsAlertBanner(item: item)
+                              .transition(DeviceBannerMotion.transition)
+                      }
+
                       // kxisland: Claude finished a turn, same row.
                       if showsCompletionBanner, let notice = completionLine.current {
                           ClaudeCompletionBanner(notice: notice)
@@ -457,7 +488,7 @@ struct ContentView: View {
                       }
                   }
               }
-              .conditionalModifier(showsDeviceBanner || showsQuotaAlertBanner || showsWeatherAlertBanner || showsCompletionBanner || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard) || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed))) { view in
+              .conditionalModifier(showsDeviceBanner || showsQuotaAlertBanner || showsWeatherAlertBanner || showsSportsBanner || showsCompletionBanner || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard) || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed))) { view in
                   view
                       .fixedSize()
               }
@@ -475,6 +506,8 @@ struct ContentView: View {
                         ClaudeUsageTabView() // kxisland
                     case .weather:
                         WeatherTabView() // kxisland
+                    case .sports:
+                        SportsTabView() // kxisland
                     case .devices:
                         DevicesTabView() // kxisland
                     }
