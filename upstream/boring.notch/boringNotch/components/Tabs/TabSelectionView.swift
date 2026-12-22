@@ -5,34 +5,18 @@
 //  Created by Hugo Persson on 2024-08-25.
 //
 
-import Defaults
 import SwiftUI
-
-struct TabModel: Identifiable {
-    let id = UUID()
-    let label: String
-    let icon: String
-    let view: NotchViews
-}
-
-let tabs = [
-    TabModel(label: "Home", icon: "house.fill", view: .home),
-    TabModel(label: "Shelf", icon: "tray.fill", view: .shelf),
-    TabModel(label: "Claude", icon: "sparkle", view: .claude), // kxisland
-    TabModel(label: "Usage", icon: "gauge.with.dots.needle.67percent", view: .usage), // kxisland
-    TabModel(label: "Weather", icon: "cloud.sun.fill", view: .weather) // kxisland
-]
 
 struct TabSelectionView: View {
     @ObservedObject var coordinator = BoringViewCoordinator.shared
-    @Default(.boringShelf) var boringShelf // kxisland
+    @ObservedObject private var model = NotchTabsModel.shared // kxisland: which tabs, in what order
     @Namespace var animation
     var body: some View {
         HStack(spacing: 0) {
-            // kxisland: no Shelf button while the shelf is disabled; the tabs after it
-            // move up one place (filtered out, not hidden, so no gap is left).
-            ForEach(tabs.filter { $0.view != .shelf || boringShelf }) { tab in
-                    TabButton(label: tab.label, icon: tab.icon, selected: coordinator.currentView == tab.view) {
+            // kxisland: tabs turned off in Settings are left out, not hidden, so the
+            // ones after them move up and no gap is left.
+            ForEach(model.layout.visible) { tab in
+                    TabButton(label: tab.title, icon: tab.symbol, selected: coordinator.currentView == tab.view) {
                         withAnimation(.smooth) {
                             coordinator.currentView = tab.view
                         }
@@ -53,7 +37,7 @@ struct TabSelectionView: View {
                     }
             }
         }
-        .animation(.smooth, value: boringShelf) // kxisland
+        .animation(.smooth, value: model.layout.visible) // kxisland
         .clipShape(Capsule())
         .padding(.trailing, 12) // kxisland: keep the tabs clear of the camera
     }

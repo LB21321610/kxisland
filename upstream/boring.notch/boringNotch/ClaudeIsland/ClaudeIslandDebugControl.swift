@@ -43,6 +43,9 @@
 //  "chat:dry:<uuid>|<text>" runs every send step but does not press Send,
 //  "chat:send:<uuid>|<text>" sends for real (test sessions only),
 //  "chat:select:<uuid>" opens the notch on that conversation.
+//  "tabs:state|hide:<tab>|show:<tab>|move:<tab>:<place from 0>|reset|line|remember:1|0"
+//  exercise the choice of tabs ("line" clicks the "finished" line).
+//  "icons:<devices|mirror|gear|battery>=1|0" switches a header icon.
 //  "phone:dump|pair|allow|deny|remove|age:<days>" exercise the phone second screen.
 //
 
@@ -120,6 +123,22 @@ enum ClaudeIslandDebugControl {
             case "weather": BoringViewCoordinator.shared.currentView = .weather
             case "devices": BoringViewCoordinator.shared.currentView = .devices
             default: BoringViewCoordinator.shared.currentView = .home
+            }
+            return
+        }
+        if command.hasPrefix("tabs:") {
+            handleTabs(command.split(separator: ":").dropFirst().map(String.init))
+            return
+        }
+        if command.hasPrefix("icons:") {
+            let parts = command.dropFirst("icons:".count).split(separator: "=").map(String.init)
+            guard parts.count == 2 else { return }
+            let on = parts[1] == "1"
+            switch parts[0] {
+            case "devices": UserDefaults.standard.set(on, forKey: DeviceBatterySettings.showInHeaderKey)
+            case "mirror": Defaults[.showMirror] = on
+            case "gear": Defaults[.settingsIconInNotch] = on
+            default: Defaults[.showBatteryIndicator] = on
             }
             return
         }
@@ -337,6 +356,22 @@ enum ClaudeIslandDebugControl {
 
     /// `settingsshot:<dir>` captures the Settings window page by page, scrolling
     /// the detail pane, as page-0.png, page-1.png, ...
+    private static func handleTabs(_ parts: [String]) {
+        let model = NotchTabsModel.shared
+        let tab = parts.dropFirst().first.flatMap(NotchTab.init(rawValue:))
+        switch parts.first {
+        case "hide": if let tab { model.setShown(tab, false) }
+        case "show": if let tab { model.setShown(tab, true) }
+        case "move": if let tab, let index = parts.last.flatMap(Int.init) { model.move(tab, to: index) }
+        case "reset": [NotchTabSettings.orderKey, NotchTabSettings.hiddenKey].forEach(UserDefaults.standard.removeObject(forKey:))
+        case "remember": BoringViewCoordinator.shared.openLastTabByDefault = parts.last == "1"
+        case "line": if let vm = ClaudeNotchRegistry.shared.selectedViewModel { ClaudeCompletionLineModel.shared.open(in: vm) }
+        default: break
+        }
+        let notch = ClaudeNotchRegistry.shared.selectedViewModel?.notchState
+        ClaudeIslandModel.logger.notice("tabs: state visible=\(model.layout.visible.map(\.rawValue).joined(separator: ","), privacy: .public) order=\(model.layout.orderText, privacy: .public) hidden=\(model.layout.hiddenText, privacy: .public) view=\(String(describing: BoringViewCoordinator.shared.currentView), privacy: .public) notch=\(String(describing: notch), privacy: .public) weatherUsed=\(WeatherSettings.isUsed, privacy: .public)")
+    }
+
     private static func settingsShot(to directory: String) {
         guard let window = SettingsWindowController.shared.window, window.isVisible,
               let content = window.contentView else { return }

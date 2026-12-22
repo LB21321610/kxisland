@@ -122,6 +122,8 @@ struct LookSettings: View {
     @State private var hasCamera = true
 
     var body: some View {
+        TopRowSettings(hasCamera: hasCamera)
+
         AccentColourSection()
 
         SettingsSection("Notch sizing") {

@@ -49,22 +49,23 @@ struct StageLine: View {
     }
 }
 
-/// The open notch's top row: tabs on the left, room for the camera, icons on the right.
+/// The open notch's top row: the tabs as they are arranged on the left, room
+/// for the camera, icons on the right.
 private struct StageHeader<Trailing: View>: View {
-    var selected = 0
+    @ObservedObject private var model = NotchTabsModel.shared
     @ViewBuilder let trailing: Trailing
-
-    private static var symbols: [String] { ["house.fill", "tray.fill", "sparkle", "chart.bar.fill", "cloud.sun.fill"] }
 
     var body: some View {
         HStack(spacing: 0) {
             HStack(spacing: 9) {
-                ForEach(Array(Self.symbols.enumerated()), id: \.offset) { index, symbol in
-                    Image(systemName: symbol)
+                ForEach(model.layout.visible) { tab in
+                    Image(systemName: tab.symbol)
                         .font(.system(size: 10))
-                        .foregroundStyle(.white.opacity(index == selected ? 0.95 : 0.4))
+                        .foregroundStyle(.white.opacity(tab == .home ? 0.95 : 0.4))
+                        .transition(.scale.combined(with: .opacity))
                 }
             }
+            .animation(SettingsMotion.select, value: model.layout.visible)
             Spacer(minLength: 0)
             HStack(spacing: 8) { trailing }
                 .font(.system(size: 11))
@@ -78,18 +79,16 @@ private struct StageHeader<Trailing: View>: View {
 // MARK: - Opening the notch
 
 struct StageTabs: View {
-    private static let tabs: [(symbol: String, name: String)] = [
-        ("music.note", "Music"), ("tray", "Shelf"), ("sparkle", "AI"), ("chart.bar", "Usage"), ("cloud.sun", "Weather"),
-    ]
+    @ObservedObject private var model = NotchTabsModel.shared
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(Self.tabs, id: \.name) { tab in
+            ForEach(model.layout.visible) { tab in
                 VStack(spacing: 7) {
                     Image(systemName: tab.symbol)
                         .font(.system(size: 18))
                         .frame(height: 22)
-                    Text(LocalizedStringKey(tab.name))
+                    Text(LocalizedStringKey(tab.title))
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(.white.opacity(0.6))
                 }
@@ -146,6 +145,9 @@ struct StagePointer: View {
 struct StageLook: View {
     @Default(.settingsIconInNotch) private var showsGear
     @Default(.showMirror) private var mirror
+    @Default(.showBatteryIndicator) private var showsBattery
+    @AppStorage(DeviceBatterySettings.showInHeaderKey) private var showsDevices = true
+    @ObservedObject private var devices = DeviceBatteryModel.shared
     @Default(.mirrorShape) private var mirrorShape
     @Default(.useCustomAccentColor) private var custom
     @Default(.customAccentColorData) private var customData
@@ -153,9 +155,13 @@ struct StageLook: View {
     var body: some View {
         VStack(spacing: 6) {
             StageHeader {
+                // As in the notch: only once a device was added.
+                if showsDevices, let device = devices.headerDevices.first {
+                    Image(systemName: DeviceBatteryStyle.symbol(for: device)).transition(.scale.combined(with: .opacity))
+                }
                 if mirror { Image(systemName: "web.camera") }
                 if showsGear { Image(systemName: "gearshape.fill").transition(.scale.combined(with: .opacity)) }
-                Image(systemName: "battery.75percent")
+                if showsBattery { Image(systemName: "battery.75percent").transition(.scale.combined(with: .opacity)) }
             }
             HStack(spacing: 12) {
                 RoundedRectangle(cornerRadius: 9)
@@ -185,6 +191,8 @@ struct StageLook: View {
         .animation(SettingsMotion.notch, value: mirror)
         .animation(SettingsMotion.notch, value: mirrorShape)
         .animation(SettingsMotion.select, value: showsGear)
+        .animation(SettingsMotion.select, value: showsBattery)
+        .animation(SettingsMotion.select, value: showsDevices)
         .id(custom ? customData : nil)
     }
 }

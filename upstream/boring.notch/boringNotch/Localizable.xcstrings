@@ -3829,6 +3829,23 @@
         }
       }
     },
+    "Always shown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Always shown"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "始终显示"
+          }
+        }
+      }
+    },
     "Answer in Codex" : {
       "localizations" : {
         "en" : {
@@ -15727,6 +15744,40 @@
         }
       }
     },
+    "Home" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主页"
+          }
+        }
+      }
+    },
+    "Home always stays: the notch goes back to it when it closes. With the Claude tab hidden, requests, questions and finished cards still open by themselves. Hiding Usage or Weather hides only the tab; usage in the closed notch and weather alerts keep their own switches. The Shelf switch is the one from the Shelf page and turns off the whole shelf." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home always stays: the notch goes back to it when it closes. With the Claude tab hidden, requests, questions and finished cards still open by themselves. Hiding Usage or Weather hides only the tab; usage in the closed notch and weather alerts keep their own switches. The Shelf switch is the one from the Shelf page and turns off the whole shelf."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主页关不掉，因为刘海收起后会回到主页。关掉 Claude 标签后，权限请求、提问和完成卡片照样会自动弹出。关掉“用量”或“天气”只是隐藏标签，收起刘海上的额度和天气预警仍由各自的开关决定。暂存器的开关就是“暂存器”页里的那个，关掉后整个暂存器都停用。"
+          }
+        }
+      }
+    },
     "Hooks" : {
       "localizations" : {
         "en" : {
@@ -15919,6 +15970,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "悬停延迟"
+          }
+        }
+      }
+    },
+    "Icons on the right." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icons on the right."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右边的图标。"
           }
         }
       }
@@ -17336,6 +17404,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "低电量提醒"
+          }
+        }
+      }
+    },
+    "Mac battery" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac battery"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 电池"
           }
         }
       }
@@ -20924,6 +21009,23 @@
         }
       }
     },
+    "Not updating: the Weather tab, weather alerts and the phone's weather page are all off. Turn any of them on to update again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not updating: the Weather tab, weather alerts and the phone's weather page are all off. Turn any of them on to update again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有在更新：天气标签、天气预警和手机上的天气页都关着。打开任何一个就会恢复更新。"
+          }
+        }
+      }
+    },
     "Not yet" : {
       "localizations" : {
         "en" : {
@@ -22556,6 +22658,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "局部多云"
+          }
+        }
+      }
+    },
+    "Paused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暂停"
           }
         }
       }
@@ -26352,6 +26471,23 @@
         }
       }
     },
+    "Settings gear" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings gear"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置齿轮"
+          }
+        }
+      }
+    },
     "Share…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -29675,6 +29811,23 @@
         }
       }
     },
+    "Tabs on the left. Drag to reorder, or use the arrows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabs on the left. Drag to reorder, or use the arrows."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左边的标签。拖动可以排序，也可以用箭头。"
+          }
+        }
+      }
+    },
     "The app restarts to switch language, then reopens Settings." : {
       "localizations" : {
         "en" : {
@@ -30463,6 +30616,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示快速预览："
+          }
+        }
+      }
+    },
+    "Top row of the open notch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top row of the open notch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展开刘海的顶栏"
           }
         }
       }

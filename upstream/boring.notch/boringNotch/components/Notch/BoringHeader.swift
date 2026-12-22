@@ -12,13 +12,17 @@ struct BoringHeader: View {
     @EnvironmentObject var vm: BoringViewModel
     @ObservedObject var batteryModel = BatteryStatusViewModel.shared
     @ObservedObject var coordinator = BoringViewCoordinator.shared
+    // kxisland: observed, so the icons follow their switches while the notch is open.
+    @Default(.showMirror) private var showMirror
+    @Default(.settingsIconInNotch) private var settingsIconInNotch
+    @Default(.showBatteryIndicator) private var showBatteryIndicator
     var body: some View {
         HStack(spacing: 0) {
             HStack {
                 // kxisland: always show the tab bar. Claude / Usage / Weather do not
                 // depend on the shelf, so hiding the bar (shelf off, or shelf empty with
-                // "Always show tabs" off) left them unreachable. TabSelectionView drops
-                // the Shelf button itself when the shelf is disabled.
+                // "Always show tabs" off) left them unreachable. TabSelectionView leaves
+                // out the tabs turned off in Settings itself.
                 TabSelectionView()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -42,7 +46,7 @@ struct BoringHeader: View {
                             .transition(.scale(scale: 0.8).combined(with: .opacity))
                     } else {
                         DeviceHeaderStrip() // kxisland: paired device battery
-                        if Defaults[.showMirror] {
+                        if showMirror {
                             Button(action: {
                                 vm.toggleCameraPreview()
                             }) {
@@ -58,7 +62,7 @@ struct BoringHeader: View {
                             }
                             .buttonStyle(PlainButtonStyle())
                         }
-                        if Defaults[.settingsIconInNotch] {
+                        if settingsIconInNotch {
                             Button(action: {
                                 DispatchQueue.main.async {
                                     SettingsWindowController.shared.showWindow()
@@ -77,7 +81,7 @@ struct BoringHeader: View {
                             }
                             .buttonStyle(PlainButtonStyle())
                         }
-                        if Defaults[.showBatteryIndicator] {
+                        if showBatteryIndicator {
                             BoringBatteryView(
                                 batteryWidth: 30,
                                 isCharging: batteryModel.isCharging,

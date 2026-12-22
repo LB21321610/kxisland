@@ -127,6 +127,15 @@ final class ClaudeCompletionLineModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.pump() }
     }
 
+    /// The line was clicked: opens the Claude view, also while its tab is off.
+    func open(in vm: BoringViewModel) {
+        dismiss()
+        BoringViewCoordinator.shared.currentView = .claude
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) {
+            vm.open()
+        }
+    }
+
     /// Another line, a HUD, the Mac's charging notice, or an open / hidden notch.
     private var isBlocked: Bool {
         let coordinator = BoringViewCoordinator.shared
@@ -210,13 +219,7 @@ struct ClaudeCompletionBanner: View {
         .frame(height: 18)
         .padding(.bottom, 10)
         .contentShape(Rectangle())
-        .onTapGesture {
-            ClaudeCompletionLineModel.shared.dismiss()
-            BoringViewCoordinator.shared.currentView = .claude
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) {
-                vm.open()
-            }
-        }
+        .onTapGesture { ClaudeCompletionLineModel.shared.open(in: vm) }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .onAppear {

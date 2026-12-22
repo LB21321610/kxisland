@@ -7,7 +7,6 @@
 //
 
 import Combine
-import Defaults
 import Foundation
 import OpenIslandCore
 import SwiftUI
@@ -247,8 +246,8 @@ final class ClaudePopoutController: ObservableObject {
         notchStateCancellable = nil
 
         let viewModel = targetViewModel
-        // The shelf may have been turned off meanwhile.
-        let restoreView = savedView == .shelf && !Defaults[.boringShelf] ? .home : savedView ?? .home
+        // Its tab may be off (turned off meanwhile, or Claude's own).
+        let restoreView = NotchTabsModel.shared.resolved(savedView ?? .home)
         let shouldClose = closeNotch && didAutoOpen
 
         presentation = nil

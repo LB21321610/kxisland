@@ -75,6 +75,9 @@ struct WeatherSettingsView: View {
         }
 
         SettingsSection("Updates") {
+            if model.isPaused {
+                SettingsNote("Not updating: the Weather tab, weather alerts and the phone's weather page are all off. Turn any of them on to update again.")
+            }
             SettingsRow("Update every") {
                 SettingsChoice(selection: $refreshMinutes, options: WeatherSettings.refreshChoices) { Text(Self.intervalTitle($0)) }
             }
@@ -88,7 +91,7 @@ struct WeatherSettingsView: View {
                     Button("Refresh now") {
                         model.refresh(reason: "settings button", trigger: .user)
                     }
-                    .disabled(!model.hasPlace)
+                    .disabled(!model.hasPlace || model.isPaused)
                 }
             }
             SettingsValue(key: "Units", value: Text(verbatim: "°C · km/h"))
@@ -110,7 +113,7 @@ struct WeatherSettingsView: View {
     private var locationText: String {
         switch model.locationStatus {
         case .off: return String(localized: "Off")
-        case .locating: return String(localized: "Locating…")
+        case .locating: return model.isPaused ? String(localized: "Paused") : String(localized: "Locating…")
         case let .located(name): return String(localized: "Located: \(name)")
         case .needsPermission: return String(localized: "Needs location permission")
         case .denied: return String(localized: "Location permission denied")

@@ -302,6 +302,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         ClaudeIslandModel.shared.start()
         ClaudeQuotaModel.shared.start()
         ClaudeCostModel.shared.start()
+        _ = NotchTabsModel.shared // kxisland: follows the tab settings from the start
         WeatherModel.shared.start() // kxisland
         WeatherAlertModel.shared.start() // kxisland
         DeviceBatteryModel.shared.start() // kxisland

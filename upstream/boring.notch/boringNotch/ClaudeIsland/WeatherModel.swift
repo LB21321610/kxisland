@@ -52,6 +52,14 @@ enum WeatherSettings {
         let value = UserDefaults.standard.integer(forKey: refreshMinutesKey)
         return refreshChoices.contains(value) ? value : defaultRefreshMinutes
     }
+
+    /// Something shows or watches the weather: its tab, the alerts, or the
+    /// phone's weather page. Nothing is fetched otherwise.
+    static var isUsed: Bool {
+        NotchTabSettings.layout.isShown(.weather)
+            || WeatherAlertSettings.isEnabled
+            || (PhoneCompanionSettings.isEnabled && PhoneCompanionSettings.pages.contains("weather"))
+    }
 }
 
 /// "Use current location", as Settings and the tab show it.
@@ -103,6 +111,8 @@ final class WeatherModel: ObservableObject {
     @Published private(set) var useLocation = WeatherSettings.useLocation
     @Published private(set) var refreshMinutes = WeatherSettings.refreshMinutes
     @Published private(set) var locationStatus: WeatherLocationStatus = .off
+    /// Nobody uses the weather (`WeatherSettings.isUsed`): no requests, no timer.
+    @Published private(set) var isPaused = false
 
     /// Last fix and its place name (memory only; a move under 5 km keeps both).
     private var lastLocation: CLLocation?
@@ -159,12 +169,35 @@ final class WeatherModel: ObservableObject {
             MainActor.assumeIsolated { WeatherModel.shared.refresh(reason: "wake", trigger: .automatic) }
         })
 
+        isPaused = !WeatherSettings.isUsed
+        if isPaused {
+            ClaudeIslandModel.logger.info("weather: paused, nothing uses it (launch)")
+        } else {
+            refreshIfDue(reason: "launch")
+        }
+    }
+
+    /// At launch and when the weather is used again: asks now unless the
+    /// forecast is recent and for the right place.
+    private func refreshIfDue(reason: String) {
         if hasPlace, placeID == currentPlaceID, let fetchedAt,
            Date().timeIntervalSince(fetchedAt) < Double(refreshMinutes * 60) {
             scheduleNext()
         } else {
-            refresh(reason: "launch", trigger: .forced)
+            refresh(reason: reason, trigger: lastAttempt == nil || placeID != currentPlaceID ? .forced : .automatic)
         }
+    }
+
+    private func pause() {
+        isPaused = true
+        timerTask?.cancel()
+        if isFetching {
+            // The answer is dropped, so the next request need not wait a minute.
+            generation += 1
+            isFetching = false
+            lastAttempt = nil
+        }
+        ClaudeIslandModel.logger.info("weather: paused, nothing uses it")
     }
 
     /// There is something to show the weather for: a city, or location
@@ -215,8 +248,21 @@ final class WeatherModel: ObservableObject {
         }
         let minutesChanged = minutes != refreshMinutes
         if minutesChanged { refreshMinutes = minutes }
-        if placeChanged {
+        let isUsed = WeatherSettings.isUsed
+        let resumes = isPaused && isUsed
+        if resumes {
+            isPaused = false
+            ClaudeIslandModel.logger.info("weather: resumed")
+        } else if !isUsed, !isPaused {
+            pause()
+        }
+        if isPaused {
+            // Another place's forecast must not come back (or raise an alert) later.
+            if placeChanged, placeID != currentPlaceID { clearForecast() }
+        } else if placeChanged {
             refresh(reason: "place changed", trigger: .forced)
+        } else if resumes {
+            refreshIfDue(reason: "resumed")
         } else if minutesChanged {
             scheduleNext()
         }
@@ -225,6 +271,10 @@ final class WeatherModel: ObservableObject {
     // MARK: - Refresh
 
     func refresh(reason: String, trigger: Trigger) {
+        guard !isPaused else {
+            ClaudeIslandModel.logger.info("weather: paused, not fetching (\(reason, privacy: .public))")
+            return
+        }
         let now = Date()
         switch trigger {
         case .automatic:
@@ -386,7 +436,7 @@ final class WeatherModel: ObservableObject {
     /// One timer: next refresh at the end of the interval, or of the back-off.
     private func scheduleNext() {
         timerTask?.cancel()
-        guard hasPlace else { return }
+        guard hasPlace, !isPaused else { return }
         let now = Date()
         var due = (fetchedAt ?? .distantPast).addingTimeInterval(Double(refreshMinutes * 60))
         if placeID != currentPlaceID { due = now }
@@ -481,7 +531,7 @@ final class WeatherModel: ObservableObject {
         let current = forecast.map { "\($0.current.temperature)°C code=\($0.current.code) day=\($0.current.isDay) feels=\($0.current.apparentTemperature ?? .nan) wind=\($0.current.windSpeed ?? .nan) hum=\($0.current.humidity ?? .nan) at=\($0.current.time)" } ?? "none"
         ClaudeIslandModel.logger.notice("weather: dump place=\(self.placeName ?? "none", privacy: .public) source=\(self.source.rawValue, privacy: .public) city=\(self.city?.fullName ?? "none", privacy: .public) useLocation=\(self.useLocation, privacy: .public) age=\(age, privacy: .public) fetching=\(self.isFetching, privacy: .public) error=\(self.lastError ?? "none", privacy: .public) backoff=\(Int(self.backoff), privacy: .public)s every=\(self.refreshMinutes, privacy: .public)min tz=\(self.forecast?.timeZoneID ?? "-", privacy: .public)")
         ClaudeIslandModel.logger.notice("weather: dump current \(current, privacy: .public)")
-        ClaudeIslandModel.logger.notice("weather: dump location status=\(String(describing: self.locationStatus), privacy: .public) auth=\(WeatherLocationProvider.shared.authorization.rawValue, privacy: .public) services=\(WeatherLocationProvider.shared.servicesEnabled, privacy: .public) hasPlace=\(self.hasPlace, privacy: .public)")
+        ClaudeIslandModel.logger.notice("weather: dump location status=\(String(describing: self.locationStatus), privacy: .public) auth=\(WeatherLocationProvider.shared.authorization.rawValue, privacy: .public) services=\(WeatherLocationProvider.shared.servicesEnabled, privacy: .public) hasPlace=\(self.hasPlace, privacy: .public) paused=\(self.isPaused, privacy: .public)")
         if let forecast {
             let formatter = DateFormatter()
             formatter.timeZone = forecast.timeZone

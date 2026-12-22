@@ -286,6 +286,11 @@ struct SettingsSearchEntry: Identifiable {
         .init("Show notch on lock screen", .behaviour, nil, "锁屏"),
         .init("Hide from screen recording", .behaviour, nil, "录屏 截图 共享屏幕 screenshot"),
 
+        .init("Top row of the open notch", .look, nil, "标签 顺序 排序 隐藏 图标 主页 暂存架 暂存器 claude 用量 天气 tabs order reorder hide icons home shelf usage weather"),
+        .init("Device battery", .look, nil, "设备 电量 图标 顶栏 icon airpods iphone"),
+        .init("Mirror", .look, nil, "镜子 摄像头 图标 顶栏 icon camera"),
+        .init("Settings gear", .look, nil, "齿轮 设置 图标 顶栏 icon"),
+        .init("Mac battery", .look, nil, "电量 电池 图标 顶栏 icon"),
         .init("Accent color", .look, nil, "颜色 colour 强调色 主题"),
         .init("Notch height on notch displays", .look, nil, "高度 大小 size"),
         .init("Notch height on non-notch displays", .look, nil, "高度 大小 size 外接"),

@@ -216,6 +216,8 @@ class BoringViewModel: NSObject, ObservableObject {
             coordinator.currentView = .shelf
         } else if !coordinator.openLastTabByDefault {
             coordinator.currentView = .home
+        } else {
+            coordinator.currentView = NotchTabsModel.shared.remembered(coordinator.currentView) // kxisland: not a tab that is off
         }
     }
 
