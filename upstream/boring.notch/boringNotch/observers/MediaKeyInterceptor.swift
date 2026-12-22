@@ -70,9 +70,15 @@ final class MediaKeyInterceptor {
             place: .headInsertEventTap,
             options: .defaultTap,
             eventsOfInterest: mask,
-            callback: { _, _, cgEvent, userInfo in
+            callback: { _, type, cgEvent, userInfo in
                 guard let userInfo else { return Unmanaged.passRetained(cgEvent) }
                 let interceptor = Unmanaged<MediaKeyInterceptor>.fromOpaque(userInfo).takeUnretainedValue()
+                // macOS turns the tap off when the main thread was busy for too
+                // long, and leaves turning it on again to us.
+                if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                    interceptor.reenableTap()
+                    return nil
+                }
                 return interceptor.handleEvent(cgEvent)
             },
             userInfo: UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
@@ -96,6 +102,12 @@ final class MediaKeyInterceptor {
         }
         runLoopSource = nil
         eventTap = nil
+    }
+    
+    /// Does nothing after `stop()`: eventTap is nil then.
+    private func reenableTap() {
+        guard let eventTap else { return }
+        CGEvent.tapEnable(tap: eventTap, enable: true)
     }
     
     // MARK: - Event Handling
