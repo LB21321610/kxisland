@@ -15,6 +15,7 @@ public final class BridgeServer: @unchecked Sendable {
     private struct PendingApproval {
         let clientID: UUID
         let hookEventName: CodexHookEventName
+        let requestID: UUID
     }
 
     private struct PendingClaudeToolContext {
@@ -83,6 +84,9 @@ public final class BridgeServer: @unchecked Sendable {
     private var pendingAgentDescriptions: [String: String] = [:]
     /// Maps toolUseID → temporary task ID for TaskCreate, so postToolUse can update with real ID.
     private var pendingTaskCreations: [String: PendingTaskCreation] = [:]
+    /// kxisland: phase each compacting Claude session returns to (PreCompact
+    /// sets it to running, SessionStart with source "compact" ends that).
+    private var phaseAfterCompaction: [String: SessionPhase] = [:]
     /// Tracks the portion of each live Claude transcript already inspected for
     /// terminal background-agent task notifications.
     private var claudeTranscriptCursors: [String: ClaudeTranscriptCursor] = [:]
@@ -205,11 +209,14 @@ public final class BridgeServer: @unchecked Sendable {
 
     /// kxisland: answers a permission request in process (the notch card),
     /// so a down observer socket cannot lose the answer. `requestID` is the id
-    /// of the PermissionRequest the card showed: when a Claude request of the
-    /// same session has replaced it since, nothing is answered.
+    /// of the PermissionRequest the card showed: when another Claude or Codex
+    /// request of the same session has replaced it since, nothing is answered.
     public func resolvePermission(sessionID: String, requestID: UUID?, resolution: PermissionResolution) {
         queue.async { [self] in
             if let pending = pendingClaudeInteractions[sessionID], let requestID, let shown = pending.requestID, shown != requestID {
+                return
+            }
+            if let pending = pendingApprovals[sessionID], let requestID, pending.requestID != requestID {
                 return
             }
             // A client id that is not connected: the acknowledgement goes nowhere.
@@ -236,6 +243,17 @@ public final class BridgeServer: @unchecked Sendable {
         send(.response(.acknowledged), to: old.clientID)
     }
 
+    /// kxisland: same for Codex, whose hook would wait an hour. After a
+    /// PermissionRequest without a decision Codex asks by itself. After a
+    /// PreToolUse it would run the command, so that one is denied.
+    private func releaseSupersededCodexApproval(sessionID: String) {
+        guard let old = pendingApprovals.removeValue(forKey: sessionID) else { return }
+        let response: BridgeResponse = old.hookEventName == .permissionRequest
+            ? .acknowledged
+            : .codexHookDirective(.deny(reason: "Another request replaced this one before it was answered."))
+        send(.response(response), to: old.clientID)
+    }
+
     /// Pushes the authoritative session state from AppModel so BridgeServer
     /// can read session data without maintaining its own copy.
     public func updateStateSnapshot(_ snapshot: SessionState) {
@@ -251,6 +269,7 @@ public final class BridgeServer: @unchecked Sendable {
         pendingClaudeToolContexts.removeAll()
         pendingAgentDescriptions.removeAll()
         pendingTaskCreations.removeAll()
+        phaseAfterCompaction.removeAll()
         pendingOpenCodeInteractions.removeAll()
         pendingCursorInteractions.removeAll()
 
@@ -605,10 +624,14 @@ public final class BridgeServer: @unchecked Sendable {
 
             let command = payload.commandPreview ?? "Bash command"
 
+            releaseSupersededCodexApproval(sessionID: payload.sessionID)
+            let requestID = UUID()
+
             let approvalEvent = AgentEvent.permissionRequested(
                 PermissionRequested(
                     sessionID: payload.sessionID,
                     request: PermissionRequest(
+                        id: requestID,
                         title: "Run Bash command",
                         summary: "Codex wants to run a shell command.",
                         affectedPath: payload.commandText ?? command,
@@ -623,7 +646,8 @@ public final class BridgeServer: @unchecked Sendable {
 
             pendingApprovals[payload.sessionID] = PendingApproval(
                 clientID: clientID,
-                hookEventName: .preToolUse
+                hookEventName: .preToolUse,
+                requestID: requestID
             )
 
         case .permissionRequest:
@@ -631,11 +655,15 @@ public final class BridgeServer: @unchecked Sendable {
             synchronizeJumpTarget(for: payload)
             synchronizeCodexMetadata(for: payload)
 
+            releaseSupersededCodexApproval(sessionID: payload.sessionID)
+            let requestID = UUID()
+
             emit(
                 .permissionRequested(
                     PermissionRequested(
                         sessionID: payload.sessionID,
                         request: PermissionRequest(
+                            id: requestID,
                             title: payload.permissionRequestTitle,
                             summary: payload.permissionRequestSummary,
                             affectedPath: payload.permissionRequestAffectedPath,
@@ -651,7 +679,8 @@ public final class BridgeServer: @unchecked Sendable {
 
             pendingApprovals[payload.sessionID] = PendingApproval(
                 clientID: clientID,
-                hookEventName: .permissionRequest
+                hookEventName: .permissionRequest,
+                requestID: requestID
             )
 
         case .postToolUse:
@@ -713,6 +742,28 @@ public final class BridgeServer: @unchecked Sendable {
         switch payload.hookEventName {
         case .sessionStart:
             clearStaleClaudeInteractionIfNeeded(for: payload.sessionID)
+
+            // A compaction is not a new session: keep what is known, and go
+            // on with the turn it interrupted, if there was one.
+            if payload.source == .compact,
+               let session = localState.session(id: payload.sessionID), !session.isSessionEnded {
+                let phase = phaseAfterCompaction.removeValue(forKey: payload.sessionID) ?? session.phase
+                synchronizeClaudeJumpTarget(for: payload)
+                synchronizeClaudeMetadata(for: payload)
+                emit(
+                    .activityUpdated(
+                        SessionActivityUpdated(
+                            sessionID: payload.sessionID,
+                            summary: payload.implicitStartSummary,
+                            phase: phase,
+                            timestamp: .now
+                        )
+                    )
+                )
+                send(.response(.acknowledged), to: clientID)
+                return
+            }
+
             emit(
                 .sessionStarted(
                     SessionStarted(
@@ -921,11 +972,14 @@ public final class BridgeServer: @unchecked Sendable {
             synchronizeClaudeJumpTarget(for: payload)
             synchronizeClaudeMetadata(for: payload)
 
+            // One refused call does not end the turn: the model is told and
+            // keeps working. Stop, StopFailure or SessionEnd settles it.
             emit(
-                .sessionCompleted(
-                    SessionCompleted(
+                .activityUpdated(
+                    SessionActivityUpdated(
                         sessionID: payload.sessionID,
                         summary: payload.error ?? "\(payload.resolvedAgentTool.displayName) permission was denied.",
+                        phase: .running,
                         timestamp: .now
                     )
                 )
@@ -1067,6 +1121,11 @@ public final class BridgeServer: @unchecked Sendable {
 
         case .preCompact:
             ensureClaudeSessionExists(for: payload)
+            // "auto" happens inside a turn, which goes on afterwards; after
+            // "/compact" no Stop comes. Without a trigger, go by the phase.
+            let isInTurn = payload.trigger.map { $0 == "auto" }
+                ?? (localState.session(id: payload.sessionID)?.phase != .completed)
+            phaseAfterCompaction[payload.sessionID] = isInTurn ? .running : .completed
             synchronizeClaudeJumpTarget(for: payload)
             synchronizeClaudeMetadata(for: payload)
 
@@ -2999,6 +3058,7 @@ public final class BridgeServer: @unchecked Sendable {
             pending.sessionID != sessionID
         }
         pendingAgentDescriptions.removeValue(forKey: sessionID)
+        phaseAfterCompaction.removeValue(forKey: sessionID)
     }
 
     struct PendingClaudeStateSnapshot: Sendable, Equatable {
@@ -3258,7 +3318,8 @@ public final class BridgeServer: @unchecked Sendable {
                 .deny(message: message ?? "Permission denied in Open Island.", interrupt: interrupt)
             )
             summary = message ?? "Permission denied in Open Island."
-            phase = .completed
+            // Only a deny with interrupt ends the turn; otherwise Claude goes on.
+            phase = interrupt ? .completed : .running
 
         case let (.question(payload, _), .allowOnce(updatedInput, updatedPermissions)):
             let finalInput = updatedInput ?? payload.toolInput
@@ -3274,7 +3335,7 @@ public final class BridgeServer: @unchecked Sendable {
                 .deny(message: message ?? fallback, interrupt: interrupt)
             )
             summary = message ?? fallback
-            phase = .completed
+            phase = interrupt ? .completed : .running
         }
 
         emit(

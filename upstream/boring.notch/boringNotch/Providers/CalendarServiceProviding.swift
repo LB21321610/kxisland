@@ -94,7 +94,9 @@ class CalendarService: CalendarServiceProviding {
                         return false
                     }
                     
-                    return dueDate >= start && dueDate <= end
+                    // `end` is the next midnight, which is also the date of a
+                    // reminder due tomorrow without a time.
+                    return dueDate >= start && dueDate < end
                 }
                 
                 // Convert to EventModel

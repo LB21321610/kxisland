@@ -257,33 +257,31 @@ struct ClaudeSettingsView: View {
                     status(Self.quotaSummary(quota.snapshot, source: quota.snapshotSource, remaining: quotaValue == .remaining, now: context.date))
                 }
             }
-            Group {
-                SettingsToggle("Read usage from your Claude account", isOn: $quotaUseAccount)
-                if quotaUseAccount {
-                    SettingsRow("Account") {
-                        TimelineView(.periodic(from: .now, by: 30)) { context in
-                            status(
-                                Self.accountSummary(quota.accountStatus, checkedAt: quota.accountCheckedAt, now: context.date),
-                                tint: quota.accountStatus == .ok || quota.accountStatus == .viaClaudeCode || quota.accountStatus == .viaClaudeCodeRateLimited ? .green : .secondary
-                            )
-                        }
-                    }
-                }
-                SettingsToggle(
-                    "Read usage through Claude Code when the Keychain can't be used", isOn: $quotaUseClaudeCode,
-                    info: "Claude Code rewrites its Keychain item each time it renews the login, which takes away kxisland's access. kxisland then starts Claude Code in the background for a few seconds and reads its /usage panel, at most every 15 minutes (Refresh now reads at once). This also renews an expired login. Nothing is sent to the model."
-                )
-                .disabled(!quotaUseAccount)
-                SettingsRow("Refresh every") {
-                    HStack(spacing: 10) {
-                        Button("Refresh now") { quota.reloadNow(reason: "settings button", userInitiated: true) }
-                        SettingsMenu(label: "Refresh every", selection: $quotaRefreshSeconds) {
-                            ForEach(ClaudeQuotaSettings.refreshChoices, id: \.self) { Text(Self.refreshTitle($0)).tag($0) }
-                        }
+            // Not tied to the gauge: the Usage tab and the alerts read too.
+            SettingsToggle("Read usage from your Claude account", isOn: $quotaUseAccount)
+            if quotaUseAccount {
+                SettingsRow("Account") {
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        status(
+                            Self.accountSummary(quota.accountStatus, checkedAt: quota.accountCheckedAt, now: context.date),
+                            tint: quota.accountStatus == .ok || quota.accountStatus == .viaClaudeCode || quota.accountStatus == .viaClaudeCodeRateLimited ? .green : .secondary
+                        )
                     }
                 }
             }
-            .disabled(!quotaEnabled)
+            SettingsToggle(
+                "Read usage through Claude Code when the Keychain can't be used", isOn: $quotaUseClaudeCode,
+                info: "Claude Code rewrites its Keychain item each time it renews the login, which takes away kxisland's access. kxisland then starts Claude Code in the background for a few seconds and reads its /usage panel, at most every 15 minutes (Refresh now reads at once). This also renews an expired login. Nothing is sent to the model."
+            )
+            .disabled(!quotaUseAccount)
+            SettingsRow("Refresh every") {
+                HStack(spacing: 10) {
+                    Button("Refresh now") { quota.reloadNow(reason: "settings button", userInitiated: true) }
+                    SettingsMenu(label: "Refresh every", selection: $quotaRefreshSeconds) {
+                        ForEach(ClaudeQuotaSettings.refreshChoices, id: \.self) { Text(Self.refreshTitle($0)).tag($0) }
+                    }
+                }
+            }
         }
 
         SettingsSection("Where Codex's numbers come from") {

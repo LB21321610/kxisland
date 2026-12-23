@@ -28,6 +28,14 @@ enum SportsRules {
     /// started) are not compared: what happened between them is not news.
     static let maximumGap: TimeInterval = 75
 
+    /// Whether what changed since the last look, `gap` ago, is news. A game
+    /// that is late or has no start time is asked about less often (`delay`),
+    /// so its start may be that much older.
+    static func isComparable(_ last: SportsGame, gap: TimeInterval) -> Bool {
+        guard last.state == .scheduled else { return gap <= maximumGap }
+        return gap <= (last.hasTime ? lateStartInterval : noTimeInterval) + maximumGap
+    }
+
     // MARK: What each sport reports
 
     /// Few enough scores to report each one.
@@ -116,6 +124,9 @@ enum SportsRules {
     /// Unpacked; NBA days are around 60 KB, all of college basketball over 1 MB.
     static let largeAnswer = 600_000
     static let beforeStart: TimeInterval = 60
+    /// A game more than half an hour late, and one without a start time.
+    static let lateStartInterval: TimeInterval = 5 * 60
+    static let noTimeInterval: TimeInterval = 30 * 60
     static let quietInterval: TimeInterval = 3 * 3600
     static let teamInterval: TimeInterval = 4 * 3600
 
@@ -128,7 +139,7 @@ enum SportsRules {
         if games.contains(where: \.isLive) { delays.append(60) } // rain delay
         for game in games where game.state == .scheduled {
             guard game.hasTime else {
-                delays.append(30 * 60)
+                delays.append(noTimeInterval)
                 continue
             }
             let wait = game.start.timeIntervalSince(now) - beforeStart
@@ -136,7 +147,7 @@ enum SportsRules {
                 delays.append(max(wait, live))
             } else {
                 // Due any moment; a long delay is asked about less often.
-                delays.append(now.timeIntervalSince(game.start) < 30 * 60 ? max(20, live) : 5 * 60)
+                delays.append(now.timeIntervalSince(game.start) < 30 * 60 ? max(20, live) : lateStartInterval)
             }
         }
         let next = delays.min() ?? quietInterval

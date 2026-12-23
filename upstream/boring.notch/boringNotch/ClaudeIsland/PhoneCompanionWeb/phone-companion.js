@@ -106,6 +106,19 @@
   // ---------- connection ----------
   let ws = null, session = null, reconnectTimer = null, backoff = 1000, pendingSecret = null;
 
+  /* The Mac sends its time every 30 s. Silent for longer than this, it is gone (asleep,
+     another network): the browser itself may not notice for hours. */
+  const SILENCE_LIMIT = 90000;
+  function isSilent() {
+    return !!session && session.params.mode === 'resume' && !!ws && ws.readyState <= 1
+      && Date.now() - session.heardAt > SILENCE_LIMIT;
+  }
+  setInterval(() => {
+    if (document.visibilityState !== 'visible' || !isSilent()) return;
+    setConnected(false);
+    resume();
+  }, 10000);
+
   function pairWithSecret(secret) {
     const id = P.b64urlEncode(P.randomBytes(16));
     connect({ mode: 'pair', id, key: secret });
@@ -125,14 +138,14 @@
     clearTimeout(reconnectTimer);
     if (ws) { ws.onclose = null; try { ws.close(); } catch (e) { /* closed */ } }
     const nc = P.randomBytes(32);
-    const s = { params, nc, ns: null, rx: null, tx: null, open: false, ended: false };
+    const s = { params, nc, ns: null, rx: null, tx: null, open: false, ended: false, heardAt: Date.now() };
     session = s;
     let socket;
     try { socket = new WebSocket(`ws://${location.host}/ws`); } catch (e) { scheduleReconnect(); return; }
     ws = socket;
     socket.binaryType = 'arraybuffer';
     socket.onopen = () => socket.send(JSON.stringify({ t: 'hello', v: 1, mode: params.mode, id: params.id, name: deviceName(), nc: P.b64urlEncode(nc) }));
-    socket.onmessage = (ev) => { if (session === s) handleMessage(s, socket, ev.data); };
+    socket.onmessage = (ev) => { if (session === s) { s.heardAt = Date.now(); handleMessage(s, socket, ev.data); } };
     socket.onclose = () => {
       if (session !== s) return;
       s.open = false;
@@ -241,7 +254,7 @@
     if (document.visibilityState !== 'visible') return;
     const live = ws && ws.readyState <= 1;
     // An old key is kept while pairing again: do not cut that pairing off.
-    const busy = live && session && (session.open || session.params.mode === 'pair');
+    const busy = live && !isSilent() && session && (session.open || session.params.mode === 'pair');
     if (store.get() && !busy) { backoff = 1000; resume(); }
     tick();
   });

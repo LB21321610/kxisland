@@ -243,6 +243,9 @@ enum ClaudeQuotaSettings {
 
     /// The account endpoint is asked at most this often, whatever the interval.
     static let minAccountInterval: TimeInterval = 60
+    /// An account answer this much newer than another source's numbers wins
+    /// even when it shows less usage for the same window.
+    static let accountLead: TimeInterval = 10 * 60
     /// Same for "Refresh now" clicks and the read at a reset time.
     static let minManualAccountInterval: TimeInterval = 5
 
@@ -949,9 +952,26 @@ final class ClaudeQuotaModel: ObservableObject {
         return behind(a.fiveHour, b.fiveHour) || behind(a.sevenDay, b.sevenDay)
     }
 
+    /// Usage can also really drop inside a window (a bigger plan, a reset by
+    /// Anthropic). The account's answer is the truth when it was read, so
+    /// numbers more than `accountLead` older than it are out of date even when
+    /// they are higher.
+    nonisolated static func overrules(_ account: ClaudeUsageSnapshot, _ other: ClaudeUsageSnapshot) -> Bool {
+        guard isBehind(account, other), let read = account.cachedAt else { return false }
+        return read.timeIntervalSince(other.cachedAt ?? .distantPast) > ClaudeQuotaSettings.accountLead
+    }
+
     /// Shows whichever source is newer: the account, the status line file or
-    /// Claude Code; one that is behind another in the same window never wins.
+    /// Claude Code; one that is behind another in the same window never wins,
+    /// unless it is the account and the other is much older.
     private func publishNewest() {
+        if let accountSnapshot, let old = claudeCodeSnapshot, Self.overrules(accountSnapshot, old) {
+            claudeCodeSnapshot = nil
+        }
+        // Not dropped: the next read of the same file would look new again.
+        let fileSnapshot = fileSnapshot.flatMap { file in
+            accountSnapshot.map { Self.overrules($0, file) } == true ? nil : file
+        }
         let all: [(String, ClaudeUsageSnapshot)] = [
             accountSnapshot.map { ("account", $0) },
             fileSnapshot.map { ("status line", $0) },

@@ -346,6 +346,8 @@ public struct ClaudeHookPayload: Equatable, Codable, Sendable {
     public var agentType: String?
     public var model: String?
     public var source: ClaudeSessionStartSource?
+    /// PreCompact: "manual" (/compact) or "auto".
+    public var trigger: String?
     public var toolName: String?
     public var toolInput: ClaudeHookJSONValue?
     public var toolUseID: String?
@@ -390,6 +392,7 @@ public struct ClaudeHookPayload: Equatable, Codable, Sendable {
         case agentType = "agent_type"
         case model
         case source
+        case trigger
         case toolName = "tool_name"
         case toolInput = "tool_input"
         case toolUseID = "tool_use_id"
@@ -424,6 +427,7 @@ public struct ClaudeHookPayload: Equatable, Codable, Sendable {
         agentType: String? = nil,
         model: String? = nil,
         source: ClaudeSessionStartSource? = nil,
+        trigger: String? = nil,
         toolName: String? = nil,
         toolInput: ClaudeHookJSONValue? = nil,
         toolUseID: String? = nil,
@@ -456,6 +460,7 @@ public struct ClaudeHookPayload: Equatable, Codable, Sendable {
         self.agentType = agentType
         self.model = model
         self.source = source
+        self.trigger = trigger
         self.toolName = toolName
         self.toolInput = toolInput
         self.toolUseID = toolUseID

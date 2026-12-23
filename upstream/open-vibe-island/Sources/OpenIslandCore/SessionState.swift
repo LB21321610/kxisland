@@ -298,6 +298,11 @@ public struct SessionState: Equatable, Sendable {
             session.phase = .completed
             switch session.tool {
             case .claudeCode, .geminiCLI, .qoder, .qwenCode, .factory, .codebuddy, .kimiCLI, .zcode:
+                // Same as BridgeServer: without interrupt the turn goes on
+                // until its Stop hook.
+                if case .deny(_, interrupt: false) = resolution {
+                    session.phase = .running
+                }
                 session.summary = "Permission denied in Open Island."
             case .openCode:
                 session.summary = "Permission denied in Open Island."
