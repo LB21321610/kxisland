@@ -629,6 +629,42 @@ struct ClaudeHooksTests {
         #expect(completions == 1)
     }
 
+    /// kxisland: an automatic compaction leaves the turn running, /compact in
+    /// an idle session leaves it completed; both keep the session's metadata.
+    @Test(arguments: [("auto", SessionPhase.running), ("manual", .completed)])
+    func claudeCompactionReturnsToThePhaseBeforeIt(trigger: String, expected: SessionPhase) async throws {
+        let socketURL = BridgeSocketLocation.uniqueTestURL()
+        let server = BridgeServer(socketURL: socketURL)
+        try server.start()
+        defer { server.stop() }
+
+        let observer = LocalBridgeClient(socketURL: socketURL)
+        let stream = try observer.connect()
+        defer { observer.disconnect() }
+        try await observer.send(.registerClient(role: .observer))
+        var iterator = stream.makeAsyncIterator()
+
+        func hook(_ name: ClaudeHookEventName, source: ClaudeSessionStartSource? = nil, trigger: String? = nil, prompt: String? = nil) throws {
+            _ = try BridgeCommandClient(socketURL: socketURL).send(.processClaudeHook(ClaudeHookPayload(
+                cwd: "/tmp/worktree", hookEventName: name, sessionID: "claude-compact",
+                source: source, trigger: trigger, prompt: prompt
+            )))
+        }
+        try hook(.sessionStart, source: .startup)
+        try hook(.userPromptSubmit, prompt: "first prompt")
+        if trigger == "manual" { try hook(.stop) }
+        try hook(.preCompact, trigger: trigger)
+        try hook(.sessionStart, source: .compact)
+
+        var state = SessionState()
+        while let event = try await iterator.next() {
+            state.apply(event)
+            if state.session(id: "claude-compact")?.summary.hasPrefix("Compacted") == true { break }
+        }
+        #expect(state.session(id: "claude-compact")?.phase == expected)
+        #expect(state.session(id: "claude-compact")?.claudeMetadata?.initialUserPrompt == "first prompt")
+    }
+
     /// kxisland: denying in the notch ends the turn only with `interrupt`.
     @Test
     func denyingClaudePermissionEndsTurnOnlyWithInterrupt() {
