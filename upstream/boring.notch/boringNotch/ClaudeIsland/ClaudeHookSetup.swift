@@ -3,7 +3,8 @@
 //  boringNotch
 //
 //  kxisland: installs / uninstalls the Claude Code hooks that feed the bridge.
-//  Only runs when the user presses a button in Settings; never at launch.
+//  Claude's settings change only when the user presses a button in Settings,
+//  never at launch; the installed helper is kept up to date at launch.
 //
 
 import Foundation
@@ -44,6 +45,25 @@ final class ClaudeHookSetup: ObservableObject {
         } catch {
             lastError = String(localized: "Could not read Claude settings: \(error.localizedDescription)")
         }
+    }
+
+    /// The hooks (Claude's and Codex's) run a copy of the bundled helper, which
+    /// an app update does not touch: replaces that copy at launch when it is not
+    /// this build's. Does nothing when no hooks were ever installed. Not in
+    /// Debug builds, which share the copy with the installed app.
+    func updateHelperIfNeeded() {
+        #if !DEBUG
+        guard let source = bundledHooksBinaryURL else { return }
+        Task.detached(priority: .utility) {
+            do {
+                if try ManagedHooksBinary.updateIfNeeded(from: source) {
+                    ClaudeIslandModel.logger.notice("Hooks helper updated to this version")
+                }
+            } catch {
+                ClaudeIslandModel.logger.error("Hooks helper update failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        #endif
     }
 
     func install() {

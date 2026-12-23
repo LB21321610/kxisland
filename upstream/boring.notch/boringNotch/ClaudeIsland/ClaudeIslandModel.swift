@@ -78,6 +78,7 @@ final class ClaudeIslandModel: ObservableObject {
         #if DEBUG
         ClaudeIslandDebugControl.installIfEnabled()
         #endif
+        ClaudeHookSetup.shared.updateHelperIfNeeded()
 
         do {
             try bridgeServer.start()
