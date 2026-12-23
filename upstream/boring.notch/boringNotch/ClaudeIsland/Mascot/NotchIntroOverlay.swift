@@ -128,9 +128,17 @@ final class NotchIntroOverlay {
             MainActor.assumeIsolated { self?.skip() }
             return event.type == .keyDown ? nil : event
         }) { monitors.append(monitor) }
+        // This also comes when only the Dock changes (an app opens or quits), so
+        // the opening ends only if its screen has really gone or changed size.
+        let uuid = screen.displayUUID, frame = screen.frame
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.skip() } }
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard !NSScreen.screens.contains(where: { $0.displayUUID == uuid && $0.frame == frame }) else { return }
+                self?.skip()
+            }
+        }
         return true
     }
 
