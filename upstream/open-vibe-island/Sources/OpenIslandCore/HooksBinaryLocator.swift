@@ -34,13 +34,10 @@ public enum ManagedHooksBinary {
         )
 
         if resolvedSourceURL != resolvedDestinationURL {
-            if fileManager.fileExists(atPath: resolvedDestinationURL.path) {
-                try fileManager.removeItem(at: resolvedDestinationURL)
-            }
-            try fileManager.copyItem(at: resolvedSourceURL, to: resolvedDestinationURL)
+            try replace(resolvedDestinationURL, with: resolvedSourceURL, fileManager: fileManager)
+        } else {
+            try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: resolvedDestinationURL.path)
         }
-
-        try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: resolvedDestinationURL.path)
         return resolvedDestinationURL
     }
 
@@ -49,9 +46,10 @@ public enum ManagedHooksBinary {
     @discardableResult
     public static func updateIfNeeded(
         from sourceURL: URL,
+        to destinationURL: URL? = nil,
         fileManager: FileManager = .default
     ) throws -> Bool {
-        let installedURL = defaultURL(fileManager: fileManager)
+        let installedURL = (destinationURL ?? defaultURL(fileManager: fileManager)).standardizedFileURL
         guard fileManager.fileExists(atPath: installedURL.path) else {
             return false
         }
@@ -62,10 +60,26 @@ public enum ManagedHooksBinary {
             return false
         }
 
-        try fileManager.removeItem(at: installedURL)
-        try fileManager.copyItem(at: sourceURL, to: installedURL)
-        try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: installedURL.path)
+        try replace(installedURL, with: sourceURL, fileManager: fileManager)
         return true
+    }
+
+    /// Copies next to the installed binary, then renames over it: agents run it
+    /// at any moment and must never find it missing or half written. A hook
+    /// already running keeps the old file.
+    private static func replace(_ installedURL: URL, with sourceURL: URL, fileManager: FileManager) throws {
+        let stagedURL = installedURL.deletingLastPathComponent()
+            .appendingPathComponent(".\(installedURL.lastPathComponent).\(UUID().uuidString)")
+        do {
+            try fileManager.copyItem(at: sourceURL, to: stagedURL)
+            try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stagedURL.path)
+            guard rename(stagedURL.path, installedURL.path) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+        } catch {
+            try? fileManager.removeItem(at: stagedURL)
+            throw error
+        }
     }
 
     private static func installDirectory(fileManager: FileManager) -> URL {
