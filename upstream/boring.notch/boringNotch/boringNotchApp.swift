@@ -71,7 +71,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var timer: Timer?
     var closeNotchTask: Task<Void, Never>?
     private var previousScreens: [NSScreen]?
-    private var onboardingWindowController: NSWindowController?
     private var screenLockedObserver: Any?
     private var screenUnlockedObserver: Any?
     private var isScreenLocked: Bool = false
@@ -457,7 +456,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         setupDragDetectors()
 
-        if coordinator.firstLaunch {
+        if KxislandOnboarding.isDue { // kxisland: was coordinator.firstLaunch; also once after an update
             DispatchQueue.main.async {
                 self.showOnboardingWindow()
             }
@@ -594,41 +593,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showOnboardingWindow(step: OnboardingStep = .welcome) {
-        if onboardingWindowController == nil {
-            let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 400, height: 600),
-                styleMask: [.titled, .fullSizeContentView],
-                backing: .buffered,
-                defer: false
-            )
-            window.center()
-            window.title = "Onboarding"
-            window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
-            window.contentView = NSHostingView(
-                rootView: OnboardingView(
-                    step: step,
-                    onFinish: {
-                        window.orderOut(nil)
-//                        NSApp.setActivationPolicy(.accessory)
-                        window.close()
-                        NSApp.deactivate()
-                    },
-                    onOpenSettings: {
-                        window.close()
-                        KxislandGetStarted.showWindow() // kxisland: was SettingsWindowController.shared.showWindow()
-                    }
-                ))
-            window.isRestorable = false
-            window.identifier = NSUserInterfaceItemIdentifier("OnboardingWindow")
-
-            onboardingWindowController = NSWindowController(window: window)
-        }
-
-//        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
-        onboardingWindowController?.window?.makeKeyAndOrderFront(nil)
-        onboardingWindowController?.window?.orderFrontRegardless()
+        // kxisland: the window and its character are in ClaudeIsland/Mascot.
+        KxislandOnboarding.shared.show(step: step, on: NSScreen.screen(withUUID: coordinator.selectedScreenUUID))
     }
 }
 

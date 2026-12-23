@@ -47,6 +47,9 @@
 //  exercise the choice of tabs ("line" clicks the "finished" line).
 //  "icons:<devices|mirror|gear|battery>=1|0" switches a header icon.
 //  "sports:..." plays saved games and drives the scores (see handleSports, SportsReplay).
+//  "onboarding" plays the first launch again (settings are only changed by its buttons).
+//  "onboarding:tap:<x>,<y>" clicks in that window (points from its top left).
+//  "film:<seconds>:<dir>" saves what this app's windows look like, as often as it can.
 //  "phone:dump|pair|allow|deny|remove|age:<days>" exercise the phone second screen.
 //
 
@@ -298,6 +301,18 @@ enum ClaudeIslandDebugControl {
             handleSports(String(command.dropFirst("sports:".count)))
             return
         }
+        if command == "onboarding" {
+            KxislandOnboarding.shared.show(step: .welcome, on: NSScreen.main)
+            return
+        }
+        if command.hasPrefix("onboarding:tap:") {
+            tapOnboarding(String(command.dropFirst("onboarding:tap:".count)))
+            return
+        }
+        if command.hasPrefix("film:") {
+            film(String(command.dropFirst("film:".count)))
+            return
+        }
         if command.hasPrefix("phone:") {
             handlePhone(String(command.dropFirst("phone:".count)))
             return
@@ -358,6 +373,60 @@ enum ClaudeIslandDebugControl {
         let create = unsafeBitCast(symbol, to: CreateImage.self)
         // optionIncludingWindow = 8; boundsIgnoreFraming | bestResolution = 9
         return create(.null, 8, UInt32(window.windowNumber), 9)?.takeRetainedValue()
+    }
+
+    /// `onboarding:tap:<x>,<y>`: a real click, through the window's own hit testing.
+    private static func tapOnboarding(_ argument: String) {
+        let parts = argument.split(separator: ",").compactMap { Double($0) }
+        guard parts.count == 2,
+              let window = NSApp.windows.first(where: { $0.identifier?.rawValue == "OnboardingWindow" && $0.isVisible }) else {
+            ClaudeIslandModel.logger.notice("debug onboarding tap: no window")
+            return
+        }
+        let point = NSPoint(x: parts[0], y: window.frame.height - parts[1])
+        var hit = window.contentView?.superview?.hitTest(point)
+        var path: [String] = []
+        while let view = hit, path.count < 6 { path.append(String(describing: type(of: view)).prefix(60) + ""); hit = view.superview }
+        ClaudeIslandModel.logger.notice("debug onboarding tap \(argument, privacy: .public) on \(path.joined(separator: " < "), privacy: .public)")
+        for (type, delay) in [(NSEvent.EventType.leftMouseDown, 0.0), (.leftMouseUp, 0.08)] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                guard let event = NSEvent.mouseEvent(
+                    with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+                ) else { return }
+                NSApp.postEvent(event, atStart: false)
+            }
+        }
+    }
+
+    /// `film:<seconds>:<dir>`: the top middle of the main screen, this app's
+    /// windows only (so no screen-recording permission), named by milliseconds.
+    private static func film(_ argument: String) {
+        let parts = argument.split(separator: ":", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let seconds = Double(parts[0]), let screen = NSScreen.main else { return }
+        typealias CreateImage = @convention(c) (CGRect, CFArray, UInt32) -> Unmanaged<CGImage>?
+        guard let handle = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_NOW),
+              let symbol = dlsym(handle, "CGWindowListCreateImageFromArray") else { return }
+        let create = unsafeBitCast(symbol, to: CreateImage.self)
+        let area = CGRect(x: screen.frame.midX - 350, y: 0, width: 700, height: screen.frame.height)
+        let directory = URL(fileURLWithPath: parts[1])
+        let start = Date()
+        Task { @MainActor in
+            while Date().timeIntervalSince(start) < seconds {
+                let numbers = NSApp.windows.filter { $0.isVisible && $0.occlusionState.contains(.visible) }.map(\.windowNumber)
+                var seen = Set<Int>()
+                let ids = numbers.filter { $0 > 0 && seen.insert($0).inserted }
+                let list = CFArrayCreateMutable(nil, ids.count, nil)
+                ids.forEach { CFArrayAppendValue(list, UnsafeRawPointer(bitPattern: UInt($0))) }
+                let elapsed = Int(Date().timeIntervalSince(start) * 1000)
+                await Task.detached {
+                    guard let image = create(area, list!, 16)?.takeRetainedValue() else { return } // 16: 1x
+                    let url = directory.appendingPathComponent(String(format: "%05d.png", elapsed))
+                    try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url)
+                }.value
+            }
+            ClaudeIslandModel.logger.notice("film done")
+        }
     }
 
     /// `settingsshot:<dir>` captures the Settings window page by page, scrolling
