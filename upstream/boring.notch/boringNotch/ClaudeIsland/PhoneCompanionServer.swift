@@ -455,9 +455,7 @@ final class PhoneCompanionServer: @unchecked Sendable {
 
     private func open(_ connection: Connection) {
         connection.markOpen()
-        // The phone's clock can be off by many seconds: it counts music
-        // progress and countdowns against the Mac's time from here.
-        connection.sendEncryptedJSON(["t": "time", "now": String(Int64(Date().timeIntervalSince1970 * 1000))])
+        connection.sendTime()
         if let snapshot { connection.sendEncrypted(kind: .json, snapshot) }
         if let cover { connection.sendCover(id: cover.id, jpeg: cover.jpeg) }
         notifyCount()
@@ -741,6 +739,9 @@ private final class Connection {
                 self.close(reason: "idle")
             } else {
                 self.send(PhoneCompanionWebSocket.encode(.ping, Data()))
+                // The page cannot see pings: this tells it the Mac is still
+                // there (phone-companion.js, SILENCE_LIMIT).
+                self.sendTime()
             }
         }
         timer.resume()
@@ -783,6 +784,12 @@ private final class Connection {
             return
         }
         sendEncrypted(kind: .json, data, sent: sent)
+    }
+
+    /// The phone's clock can be off by many seconds: it counts music progress
+    /// and countdowns against the Mac's time from here.
+    func sendTime() {
+        sendEncryptedJSON(["t": "time", "now": String(Int64(Date().timeIntervalSince1970 * 1000))])
     }
 
     func sendCover(id: String, jpeg: Data) {

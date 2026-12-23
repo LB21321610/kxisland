@@ -423,12 +423,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                         viewModel.open()
                     }
 
-                    let task = Task { [weak viewModel] in
+                    let task = Task { @MainActor [weak viewModel] in
                         do {
                             try await Task.sleep(for: .seconds(3))
-                            await MainActor.run {
-                                viewModel?.close()
+                            // In use: wait until the pointer has left and nobody types.
+                            while let viewModel, viewModel.notchState == .open,
+                                  viewModel.isMouseHovering() || viewModel.isBatteryPopoverActive
+                                    || NSApp.keyWindow is BoringNotchSkyLightWindow {
+                                try await Task.sleep(for: .milliseconds(500))
                             }
+                            guard let viewModel, viewModel.notchState == .open else { return }
+                            viewModel.close()
                         } catch { }
                     }
                     self.closeNotchTask = task

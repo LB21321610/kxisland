@@ -109,6 +109,9 @@ class QuickShareService: ObservableObject {
     }
     
     // MARK: - Sharing
+    /// How long a text shared as a file stays on disk.
+    private static let tempTextLifetime: Duration = .seconds(60 * 60)
+
     @MainActor
     func shareFilesOrText(_ items: [Any], using provider: QuickShareProvider, from view: NSView?) async {
         let fileURLs = items.compactMap { $0 as? URL }.filter { $0.isFileURL }
@@ -172,7 +175,13 @@ private class SharingServiceDelegate: NSObject {}
             } else {
                 if let tempTextURL = await TemporaryFileStorageService.shared.createTempFile(for: .text(text)) {
                     await shareFilesOrText([tempTextURL], using: shareProvider, from: view)
-                    TemporaryFileStorageService.shared.removeTemporaryFileIfNeeded(at: tempTextURL)
+                    // Sharing has only started: AirDrop still needs the file while the
+                    // user picks a device, and its end is not reported reliably
+                    // (the lifecycle delegate gives up waiting after 2 seconds).
+                    Task {
+                        try? await Task.sleep(for: Self.tempTextLifetime)
+                        TemporaryFileStorageService.shared.removeTemporaryFileIfNeeded(at: tempTextURL)
+                    }
                 } else {
                     await shareFilesOrText([text], using: shareProvider, from: view)
                 }

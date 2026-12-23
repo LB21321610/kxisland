@@ -92,21 +92,18 @@ final class ShelfStateViewModel: ObservableObject {
     func cleanupInvalidItems() {
         Task { [weak self] in
             guard let self else { return }
-            var keep: [ShelfItem] = []
+            var invalid: Set<ShelfItem.ID> = []
             for item in self.items {
-                switch item.kind {
-                case .file(let data):
-                    let bookmark = Bookmark(data: data)
-                    if await bookmark.validate() {
-                        keep.append(item)
-                    } else {
-                        item.cleanupStoredData()
-                    }
-                default:
-                    keep.append(item)
+                guard case .file(let data) = item.kind else { continue }
+                if await !Bookmark(data: data).validate() {
+                    item.cleanupStoredData()
+                    invalid.insert(item.id)
                 }
             }
-            await MainActor.run { self.items = keep }
+            // Checking can take seconds: items may have been added meanwhile,
+            // so only take out the invalid ones.
+            guard !invalid.isEmpty else { return }
+            self.items.removeAll { invalid.contains($0.id) }
         }
     }
 

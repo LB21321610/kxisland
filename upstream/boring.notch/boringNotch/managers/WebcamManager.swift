@@ -222,12 +222,15 @@ class WebcamManager: NSObject, ObservableObject {
 
     @objc private func deviceWasDisconnected(notification: Notification) {
         NSLog("Camera device was disconnected")
+        let deviceID = (notification.object as? AVCaptureDevice)?.uniqueID
         sessionQueue.async { [weak self] in
             guard let self = self else { return }
-            self.stopSession()
-            DispatchQueue.main.async {
-                self.cameraAvailable = false
+            // Another camera going away does not touch the picture.
+            let usedIDs = self.captureSession?.inputs.compactMap { ($0 as? AVCaptureDeviceInput)?.device.uniqueID } ?? []
+            if deviceID == nil || usedIDs.contains(where: { $0 == deviceID }) {
+                self.stopSession()
             }
+            self.checkCameraAvailability()
         }
     }
 

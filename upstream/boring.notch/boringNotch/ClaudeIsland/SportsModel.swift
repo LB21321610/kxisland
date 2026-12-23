@@ -630,7 +630,7 @@ final class SportsModel: ObservableObject {
         var told: [SportsNews] = []
         for game in games {
             let last = lastLook[game.id]
-            let isRecent = last.map { now.timeIntervalSince($0.at) <= SportsRules.maximumGap } ?? false
+            let isRecent = last.map { SportsRules.isComparable($0.game, gap: now.timeIntervalSince($0.at)) } ?? false
             let isFollowed = teams.contains { $0.plays(in: game) }
             let isPicked = pick?.game.id == game.id
             guard isFollowed || isPicked else { continue }

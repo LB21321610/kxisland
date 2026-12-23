@@ -66,6 +66,11 @@ final class YouTubeMusicController: MediaControllerProtocol {
         }
     }
     
+    deinit {
+        appStateObserver?.cancel()
+        updateTimer?.invalidate()
+    }
+
     // MARK: - MediaControllerProtocol Implementation
     func play() async { await sendCommand(endpoint: "/play", method: "POST") }
     
@@ -184,8 +189,8 @@ final class YouTubeMusicController: MediaControllerProtocol {
         }
         
         Task { @MainActor in
+            // Not appStateObserver: it is what notices the app opening again.
             stopPeriodicUpdates()
-            appStateObserver?.cancel()
         }
         
         Task {
