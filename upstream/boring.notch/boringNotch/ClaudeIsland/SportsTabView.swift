@@ -138,7 +138,7 @@ private struct SportsCardsView: View {
     }
 }
 
-/// "ESPN · updated 3 min ago", or that it could not be.
+/// "ESPN · updated 3 min ago" (or Tencent Sports, or both), or that it could not be.
 private struct SportsSourceLine: View {
     let status: SportsModel.Status
     let now: Date
@@ -148,15 +148,16 @@ private struct SportsSourceLine: View {
             .font(.system(size: 10).monospacedDigit())
             .foregroundStyle(.gray)
             .lineLimit(1)
-            .help(Text("From ESPN's web interface, a little behind the game."))
+            .help(Text("From the web interface of ESPN or Tencent Sports, a little behind the game."))
     }
 
     private var text: String {
+        let source = (status.sources.isEmpty ? [SportsSource.main] : status.sources).map(\.name).joined(separator: " + ")
         guard let updatedAt = status.updatedAt else {
-            return status.hasFailure ? "ESPN · " + String(localized: "Update failed") : "ESPN"
+            return status.hasFailure ? "\(source) · " + String(localized: "Update failed") : source
         }
         let ago = ClaudeRelativeTime.text(updatedAt, now: now)
-        return "ESPN · " + (status.hasFailure ? String(localized: "Update failed · \(ago)") : String(localized: "updated \(ago)"))
+        return "\(source) · " + (status.hasFailure ? String(localized: "Update failed · \(ago)") : String(localized: "updated \(ago)"))
     }
 }
 

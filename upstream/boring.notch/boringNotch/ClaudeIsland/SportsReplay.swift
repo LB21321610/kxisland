@@ -11,6 +11,7 @@
 //  sports:stop                            back to the network
 //  sports:fail:on|off                     every request fails
 //  sports:detail-file:<file>              answer for every detail
+//  sports:block:<espn,espnWeb,tencent>    these addresses refuse (empty: none)
 //
 
 #if DEBUG
@@ -113,6 +114,13 @@ final class SportsReplay {
         } else if command == "fail:on" || command == "fail:off" {
             isFailing = command == "fail:on"
             SportsModel.shared.debugAsk(nil)
+        } else if command.hasPrefix("block:") {
+            let hosts = Set(command.dropFirst("block:".count).split(separator: ",").compactMap { SportsHost(rawValue: String($0)) })
+            Task { @MainActor in
+                await SportsFeeds.shared.debugBlock(hosts)
+                Self.log("blocked: \(hosts.map(\.rawValue).sorted())")
+                SportsModel.shared.debugAsk(nil)
+            }
         } else if command.hasPrefix("detail-file:") {
             let path = String(command.dropFirst("detail-file:".count))
             detailFile = path.isEmpty ? nil : URL(fileURLWithPath: path)

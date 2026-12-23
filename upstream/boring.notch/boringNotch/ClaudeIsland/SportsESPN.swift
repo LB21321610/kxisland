@@ -19,12 +19,15 @@ enum SportsClientError: Error, Equatable {
     case http(Int)
     /// Answered, but not in a form this version understands.
     case unreadable
+    /// The app no longer wanted the answer.
+    case cancelled
 
     var reason: String {
         switch self {
         case let .network(text), let .offline(text): return text
         case let .http(code): return "HTTP \(code)"
         case .unreadable: return "unreadable answer"
+        case .cancelled: return "cancelled"
         }
     }
 }
@@ -34,14 +37,20 @@ enum SportsClient {
         let value: Value
         /// Size of the answer once unpacked: large ones are asked for less often.
         let bytes: Int
+        var host = SportsHost.espn
     }
 
     static let userAgent = "sports-scores/1.0"
-    private static let base = "https://site.api.espn.com/apis/site/v2/sports/"
+
+    /// Both give the same answers. Some networks in China are refused by the
+    /// first (HTTP 403) and served by the second (seen 2026-12-23).
+    private static func base(_ host: SportsHost) -> String {
+        "https://\(host == .espnWeb ? "site.web.api" : "site.api").espn.com/apis/site/v2/sports/"
+    }
 
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 12
+        configuration.timeoutIntervalForRequest = 10
         configuration.timeoutIntervalForResource = 25
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
@@ -54,66 +63,68 @@ enum SportsClient {
 
     // MARK: Requests
 
-    static func scoreboardURL(_ league: SportsLeague, day: String) -> URL? {
+    static func scoreboardURL(_ league: SportsLeague, day: String, host: SportsHost) -> URL? {
         var items = [URLQueryItem(name: "dates", value: day)]
         if let group = league.group {
             items.append(URLQueryItem(name: "groups", value: group))
         }
         if league.group != nil || league.slug == "all" { items.append(URLQueryItem(name: "limit", value: "500")) }
-        return url("\(league.id)/scoreboard", items)
+        return url("\(league.id)/scoreboard", items, host)
     }
 
-    static func scoreboard(_ league: SportsLeague, day: String) async -> Result<Answer<[SportsGame]>, SportsClientError> {
-        await get(scoreboardURL(league, day: day)) { try SportsESPNParser.games($0, league: league) }
+    static func scoreboard(_ league: SportsLeague, day: String, host: SportsHost) async -> Result<Answer<[SportsGame]>, SportsClientError> {
+        await get(scoreboardURL(league, day: day, host: host), host: host) { try SportsESPNParser.games($0, league: league) }
     }
 
-    static func detail(_ game: SportsGame) async -> Result<Answer<SportsDetail>, SportsClientError> {
-        await get(url("\(game.leagueID)/summary", [URLQueryItem(name: "event", value: game.eventID)])) {
+    static func detail(_ game: SportsGame, host: SportsHost) async -> Result<Answer<SportsDetail>, SportsClientError> {
+        await get(url("\(game.leagueID)/summary", [URLQueryItem(name: "event", value: game.eventID)], host), host: host) {
             try SportsESPNParser.detail($0, game: game)
         }
     }
 
     /// Every team of a league, for the picker.
-    static func teams(_ league: SportsLeague) async -> Result<Answer<[SportsTeam]>, SportsClientError> {
-        await get(url("\(league.id)/teams", [URLQueryItem(name: "limit", value: "1000")])) {
+    static func teams(_ league: SportsLeague, host: SportsHost) async -> Result<Answer<[SportsTeam]>, SportsClientError> {
+        await get(url("\(league.id)/teams", [URLQueryItem(name: "limit", value: "1000")], host), host: host) {
             try SportsESPNParser.teams($0, league: league)
         }
     }
 
     /// The team's next game. The short answer can still name the last one (the
     /// NFL's does all week); the season's schedule is then read instead.
-    static func nextGame(_ team: SportsTeam) async -> Result<Answer<SportsGame?>, SportsClientError> {
+    static func nextGame(_ team: SportsTeam, host: SportsHost) async -> Result<Answer<SportsGame?>, SportsClientError> {
         let league = SportsCatalog.league(team.leagueID)
-        let short = await get(url("\(team.leagueID)/teams/\(team.teamID)", [])) { try SportsESPNParser.nextGame($0, league: league) }
+        let short = await get(url("\(team.leagueID)/teams/\(team.teamID)", [], host), host: host) { try SportsESPNParser.nextGame($0, league: league) }
         switch short {
         case let .success(answer) where answer.value != nil: return short
         case let .failure(error): return .failure(error)
         default: break
         }
         let items = league.sport == "soccer" ? [URLQueryItem(name: "fixture", value: "true")] : []
-        return await get(url("\(team.leagueID)/teams/\(team.teamID)/schedule", items)) { try SportsESPNParser.scheduledGame($0, league: league) }
+        return await get(url("\(team.leagueID)/teams/\(team.teamID)/schedule", items, host), host: host) { try SportsESPNParser.scheduledGame($0, league: league) }
     }
 
-    private static func url(_ path: String, _ items: [URLQueryItem]) -> URL? {
-        var components = URLComponents(string: base + path)
+    private static func url(_ path: String, _ items: [URLQueryItem], _ host: SportsHost) -> URL? {
+        var components = URLComponents(string: base(host) + path)
         if !items.isEmpty { components?.queryItems = items }
         return components?.url
     }
 
     /// Runs off the main thread, parsing included.
-    private static func get<Value: Sendable>(
-        _ url: URL?, _ read: @Sendable (Data) throws -> Value
+    static func get<Value: Sendable>(
+        _ url: URL?, host: SportsHost, _ read: @Sendable (Data) throws -> Value
     ) async -> Result<Answer<Value>, SportsClientError> {
         guard let url else { return .failure(.network("bad address")) }
         do {
             let (data, response) = try await session.data(from: url)
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             guard code == 200 else { return .failure(.http(code)) }
-            return .success(Answer(value: try read(data), bytes: data.count))
+            return .success(Answer(value: try read(data), bytes: data.count, host: host))
         } catch let error as SportsClientError {
             return .failure(error)
         } catch let error as URLError where error.code == .notConnectedToInternet {
             return .failure(.offline(error.localizedDescription))
+        } catch let error as URLError where error.code == .cancelled {
+            return .failure(.cancelled)
         } catch {
             return .failure(.network(error.localizedDescription))
         }

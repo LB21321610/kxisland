@@ -74,9 +74,15 @@ The Weather tab uses [Weather data by Open-Meteo.com](https://open-meteo.com/) (
 
 ## ESPN
 
-The Scores tab reads scores, schedules and team lists from the interface that ESPN's own website uses (`site.api.espn.com`). It is not a public or documented API: it can change or stop working at any time. kxisland is not affiliated with, endorsed by or sponsored by ESPN. The app ships no ESPN logos, team logos or saved scores; league and team names belong to their owners. The Scores settings page names the source, and a game's details link to its page on ESPN.
+The Scores tab reads scores, schedules and team lists from the interface that ESPN's own website uses (`site.api.espn.com` and `site.web.api.espn.com`). It is not a public or documented API: it can change or stop working at any time. kxisland is not affiliated with, endorsed by or sponsored by ESPN. The app ships no ESPN logos, team logos or saved scores; league and team names belong to their owners. The Scores settings page names the source, and a game's details link to its page on ESPN.
 
-比分标签页的比分、赛程和球队名单来自 ESPN 网站自己使用的接口（`site.api.espn.com`）。它不是公开接口，也没有正式文档，随时可能改动或停用。kxisland 与 ESPN 没有任何关联，也没有得到 ESPN 的认可或赞助。app 不附带 ESPN 或球队的标志，也不附带比分数据；联赛和球队名称归各自所有者所有。比分设置页写明了数据来源，比赛详情里有链接可以打开 ESPN 上的对应页面。
+比分标签页的比分、赛程和球队名单来自 ESPN 网站自己使用的接口（`site.api.espn.com` 和 `site.web.api.espn.com`）。它不是公开接口，也没有正式文档，随时可能改动或停用。kxisland 与 ESPN 没有任何关联，也没有得到 ESPN 的认可或赞助。app 不附带 ESPN 或球队的标志，也不附带比分数据；联赛和球队名称归各自所有者所有。比分设置页写明了数据来源，比赛详情里有链接可以打开 ESPN 上的对应页面。
+
+## Tencent Sports
+
+The Scores tab can also read scores and schedules from the interface that Tencent Sports' website uses (`matchweb.sports.qq.com`): as the main source if chosen in Settings, else only while ESPN does not answer. It is not a public or documented API either. kxisland is not affiliated with, endorsed by or sponsored by Tencent. The app ships a list of which team number at Tencent is which team at ESPN (`sports-tencent.json`, made by `tools/dev/sports-teams.py`), and no logos or scores.
+
+比分标签页也可以从腾讯体育网站使用的接口（`matchweb.sports.qq.com`）读取比分和赛程：在设置里选为主要来源时使用，否则只在 ESPN 连不上时使用。它同样不是公开接口，也没有正式文档。kxisland 与腾讯没有任何关联，也没有得到腾讯的认可或赞助。app 附带一份腾讯和 ESPN 球队编号的对照表（`sports-tencent.json`，由 `tools/dev/sports-teams.py` 生成），不附带标志或比分。
 
 ## noble-ciphers and noble-hashes
 

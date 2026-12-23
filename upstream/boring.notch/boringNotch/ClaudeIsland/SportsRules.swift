@@ -36,6 +36,35 @@ enum SportsRules {
         return gap <= (last.hasTime ? lateStartInterval : noTimeInterval) + maximumGap
     }
 
+    // MARK: One game, two sources
+
+    /// Starts further apart than this are two games (a doubleheader's are about
+    /// three hours apart).
+    static let sameStart: TimeInterval = 2 * 3600
+
+    /// Each source numbers games its own way. A game keeps the ID it is already
+    /// known by, so what the user picked, hid or opened stays with it when the
+    /// source changes. A team plays once at a time: one shared team is enough.
+    static func keepingIDs(_ games: [SportsGame], known: [SportsGame], pick: SportsGame?) -> [SportsGame] {
+        var index: [String: [SportsGame]] = [:]
+        for game in (pick.map { [$0] } ?? []) + known {
+            for key in teamKeys(game) { index[key, default: []].append(game) }
+        }
+        return games.map { game in
+            let same = teamKeys(game).flatMap { index[$0] ?? [] }.filter { abs($0.start.timeIntervalSince(game.start)) < sameStart }
+            let id = same.first { $0.id == pick?.id }?.id ?? (same.contains { $0.id == game.id } ? game.id : same.first?.id)
+            guard let id, id != game.id else { return game }
+            var game = game
+            game.id = id
+            return game
+        }
+    }
+
+    private static func teamKeys(_ game: SportsGame) -> [String] {
+        guard game.league.style == .teams, game.sides.count == 2 else { return [] }
+        return game.sides.map(\.id).filter { !$0.hasPrefix("qq:") }.map { "\(game.leagueID)|\($0)" }
+    }
+
     // MARK: What each sport reports
 
     /// Few enough scores to report each one.

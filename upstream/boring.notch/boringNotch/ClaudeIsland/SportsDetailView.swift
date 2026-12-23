@@ -107,7 +107,13 @@ struct SportsDetailView: View {
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxWidth: 268)
             .onHover { vm.isHoveringClaudeScroll = $0 }
-            if !plays.isEmpty || model.detailFailed {
+            if game.source == .tencent, game.state == .live || game.state == .final {
+                Text("Tencent Sports gives the score only: no clock, no periods and no plays.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.gray)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+            } else if !plays.isEmpty || model.detailFailed {
                 Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1).padding(.vertical, 2)
                 VStack(alignment: .leading, spacing: 3) {
                     if plays.isEmpty {

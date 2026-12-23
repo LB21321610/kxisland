@@ -32,8 +32,9 @@ enum SportsSettings {
     static let hiddenKey = "kxisland.sports.hiddenGames"
     /// [String: Double], see `SportsMarks`.
     static let marksKey = "kxisland.sports.marks"
+    static let sourceKey = SportsSource.key
 
-    static let allKeys = [leaguesKey, teamsKey, showsClosedKey, alertsKey, pickKey, hiddenKey, marksKey]
+    static let allKeys = [leaguesKey, teamsKey, showsClosedKey, alertsKey, pickKey, hiddenKey, marksKey, sourceKey]
 
     private static func bool(_ key: String, _ fallback: Bool) -> Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? fallback }
 
@@ -129,6 +130,8 @@ final class SportsModel: ObservableObject {
         /// The oldest answer among leagues that fail, else the newest one.
         var updatedAt: Date?
         var hasFailure = false
+        /// Where the games on screen come from.
+        var sources: [SportsSource] = []
         /// Leagues whose live games are out of date -> last answer.
         var old: [String: Date] = [:]
     }
@@ -147,6 +150,7 @@ final class SportsModel: ObservableObject {
         var answeredAt: Date?
         var askedAt: Date?
         var bytes = 0
+        var source = SportsSource.espn
         var failures = 0
         var error: SportsClientError?
         var due = Date.distantPast
@@ -163,8 +167,9 @@ final class SportsModel: ObservableObject {
 
     private var feeds: [FeedKey: Feed] = [:]
     private var checks: [String: TeamCheck] = [:]
-    /// Last look at each watched game, for news.
-    private var lastLook: [String: (game: SportsGame, at: Date)] = [:]
+    /// Last look at each watched game, for news; one for each source, because
+    /// one is a little ahead of the other and must not be compared with it.
+    private var lastLook: [String: [SportsSource: (game: SportsGame, at: Date)]] = [:]
     /// When the app saw a game end.
     private var finishedAt: [String: Date] = [:]
     private var isTabVisible = false
@@ -178,6 +183,7 @@ final class SportsModel: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private var showsClosed = SportsSettings.showsClosed
     private var alertsOn = SportsSettings.alertsOn
+    private var source = SportsSource.main
     private var isIdleLogged = false
 
     static let concurrentRequests = 3
@@ -243,6 +249,8 @@ final class SportsModel: ObservableObject {
         Self.log("awake")
         // What happened meanwhile is not news.
         lastLook = [:]
+        // Perhaps on another network, with other addresses open.
+        Task { await SportsFeeds.shared.forget() }
         // The network needs a moment.
         let soon = Date().addingTimeInterval(3)
         for key in feeds.keys {
@@ -264,6 +272,14 @@ final class SportsModel: ObservableObject {
         let hidden = Set((defaults.dictionary(forKey: SportsSettings.hiddenKey) as? [String: Double] ?? [:]).keys)
         let showsClosed = SportsSettings.showsClosed
         let alertsOn = SportsSettings.alertsOn
+        if SportsSource.main != source {
+            source = SportsSource.main
+            Self.log("main source \(source.rawValue)")
+            Task { @MainActor [weak self] in
+                await SportsFeeds.shared.forget()
+                self?.askAgain()
+            }
+        }
         guard leagues != self.leagues || teams != self.teams || pick != self.pick || hidden != self.hidden
             || showsClosed != self.showsClosed || alertsOn != self.alertsOn else { return }
         if leagues != self.leagues { self.leagues = leagues }
@@ -363,6 +379,13 @@ final class SportsModel: ObservableObject {
         update()
     }
 
+    /// Everything needed, now: the user chose another source.
+    private func askAgain() {
+        for key in feeds.keys { feeds[key]?.due = .distantPast }
+        for key in checks.keys { checks[key]?.due = .distantPast }
+        update()
+    }
+
     func open(_ game: SportsGame?) {
         guard game?.id != openGame?.id else { return }
         detailTask?.cancel()
@@ -382,7 +405,12 @@ final class SportsModel: ObservableObject {
     /// Asked for only while the detail is open; again every 20 s of a live game.
     private func loadDetail() {
         detailTask?.cancel()
-        guard let game = openGame, game.league.style == .teams, game.state == .live || game.state == .final, !isAsleep else { return }
+        // Only ESPN has periods and plays; what it said before goes out of date.
+        if openGame?.source == .tencent, detail != nil || detailFailed {
+            detail = nil
+            detailFailed = false
+        }
+        guard let game = openGame, game.source != .tencent, game.league.style == .teams, game.state == .live || game.state == .final, !isAsleep else { return }
         detailTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 guard let self, let game = self.openGame else { return }
@@ -412,6 +440,11 @@ final class SportsModel: ObservableObject {
             for game in feed.games where games[game.id].map({ $0.1 < at }) ?? true { games[game.id] = (game, at) }
         }
         return games.mapValues(\.0)
+    }
+
+    /// Every game that already has an ID here.
+    private var knownGames: [SportsGame] {
+        feeds.values.flatMap(\.games) + checks.values.compactMap(\.next) + (openGame.map { [$0] } ?? [])
     }
 
     private func current(_ id: String) -> SportsGame? { allGames[id] }
@@ -567,17 +600,19 @@ final class SportsModel: ObservableObject {
             var news: [SportsNews] = []
             switch result {
             case let .success(answer):
-                feed.games = answer.value
+                let games = SportsRules.keepingIDs(answer.value, known: self.knownGames, pick: self.pick?.game)
+                feed.games = games
                 feed.answeredAt = now
                 feed.bytes = answer.bytes
+                feed.source = answer.host.source
                 feed.failures = 0
                 feed.error = nil
                 self.feeds[key] = feed
-                news = self.look(at: answer.value, now: now)
-                let matter = (self.needs(now)[key] ?? nil).map { ids in answer.value.filter { ids.contains($0.id) } } ?? answer.value
+                news = self.look(at: games, now: now)
+                let matter = (self.needs(now)[key] ?? nil).map { ids in games.filter { ids.contains($0.id) } } ?? games
                 let delay = SportsRules.delay(matter, bytes: answer.bytes, isOnScreen: self.isTabVisible, now: now)
                 self.feeds[key]?.due = now.addingTimeInterval(delay)
-                Self.log("\(key.league) \(key.day) \(answer.value.count) games, live \(answer.value.filter(\.isLive).count), \(answer.bytes / 1024) KB in \(milliseconds) ms, again in \(Int(delay)) s")
+                Self.log("\(key.league) \(key.day) from \(answer.host.rawValue): \(games.count) games, live \(games.filter(\.isLive).count), \(answer.bytes / 1024) KB in \(milliseconds) ms, again in \(Int(delay)) s")
             case let .failure(error):
                 feed.failures = SportsRules.failures(feed.failures, after: error)
                 feed.error = error
@@ -604,14 +639,15 @@ final class SportsModel: ObservableObject {
             let now = Date()
             switch result {
             case let .success(answer):
-                check.next = answer.value
+                let next = answer.value.flatMap { SportsRules.keepingIDs([$0], known: self.knownGames, pick: self.pick?.game).first }
+                check.next = next
                 check.answeredAt = now
                 check.failures = 0
                 var delay = SportsRules.teamInterval
                 // Again once that game should be over, for the one after it.
-                if let start = answer.value?.start, start > now { delay = min(delay, max(start.timeIntervalSince(now) + 3 * 3600, 3600)) }
+                if let start = next?.start, start > now { delay = min(delay, max(start.timeIntervalSince(now) + 3 * 3600, 3600)) }
                 check.due = now.addingTimeInterval(delay)
-                Self.log("team \(team.id) next=\(answer.value.map { "\($0.id) \($0.start)" } ?? "none"), again in \(Int(delay)) s")
+                Self.log("team \(team.id) from \(answer.host.rawValue): next=\(next.map { "\($0.id) \($0.start)" } ?? "none"), again in \(Int(delay)) s")
             case let .failure(error):
                 check.failures = SportsRules.failures(check.failures, after: error)
                 let delay = SportsRules.retryDelay(failures: check.failures + 2, limited: error == .http(429))
@@ -629,13 +665,15 @@ final class SportsModel: ObservableObject {
     private func look(at games: [SportsGame], now: Date) -> [SportsNews] {
         var told: [SportsNews] = []
         for game in games {
-            let last = lastLook[game.id]
+            let source = game.source ?? .espn
+            let last = lastLook[game.id]?[source]
+            let latest = lastLook[game.id]?.values.max { $0.at < $1.at }
             let isRecent = last.map { SportsRules.isComparable($0.game, gap: now.timeIntervalSince($0.at)) } ?? false
             let isFollowed = teams.contains { $0.plays(in: game) }
             let isPicked = pick?.game.id == game.id
             guard isFollowed || isPicked else { continue }
-            lastLook[game.id] = (game, now)
-            if game.state == .final, let last, last.game.isLive, now.timeIntervalSince(last.at) < SportsRules.closedLinger {
+            lastLook[game.id, default: [:]][source] = (game, now)
+            if game.state == .final, let latest, latest.game.isLive, now.timeIntervalSince(latest.at) < SportsRules.closedLinger {
                 finishedAt[game.id] = now
                 for team in teams where team.plays(in: game) { checks[team.id]?.due = now.addingTimeInterval(15 * 60) }
             }
@@ -685,7 +723,7 @@ final class SportsModel: ObservableObject {
         if let open = openGame, let new = games[open.id], new != open {
             openGame = new
             // It started, or ended: the detail has something (final) to say.
-            if new.state != open.state { loadDetail() }
+            if new.state != open.state || new.source != open.source { loadDetail() }
         }
 
         publishClosed(games, now: now)
@@ -693,6 +731,9 @@ final class SportsModel: ObservableObject {
         var status = Status()
         let needed = needs(now).keys.compactMap { key in feeds[key].map { (key, $0) } }
         status.hasAnswer = needed.contains { $0.1.answeredAt != nil } || (needed.isEmpty && !checks.isEmpty)
+        var sources = Set(today.map { $0.source ?? .espn })
+        if sources.isEmpty { sources = Set(needed.filter { $0.1.answeredAt != nil }.map(\.1.source)) }
+        status.sources = SportsSource.allCases.filter((sources.isEmpty ? [source] : sources).contains)
         let failing = needed.filter { $0.1.failures > 0 }
         status.hasFailure = !failing.isEmpty
         status.allFail = !needed.isEmpty && failing.count == needed.count
@@ -736,21 +777,21 @@ final class SportsModel: ObservableObject {
         #if DEBUG
         if let answer = SportsReplay.shared.scoreboard(league) { return answer }
         #endif
-        return await SportsClient.scoreboard(league, day: day)
+        return await SportsFeeds.shared.scoreboard(league, day: day, teams: teams)
     }
 
     private func fetchNextGame(_ team: SportsTeam) async -> Result<SportsClient.Answer<SportsGame?>, SportsClientError> {
         #if DEBUG
         if let answer = SportsReplay.shared.nextGame(team) { return answer }
         #endif
-        return await SportsClient.nextGame(team)
+        return await SportsFeeds.shared.nextGame(team)
     }
 
     private func fetchDetail(_ game: SportsGame) async -> Result<SportsClient.Answer<SportsDetail>, SportsClientError> {
         #if DEBUG
         if let answer = SportsReplay.shared.detail(game) { return answer }
         #endif
-        return await SportsClient.detail(game)
+        return await SportsFeeds.shared.detail(game)
     }
 
     static func openSettings() {
@@ -781,9 +822,9 @@ final class SportsModel: ObservableObject {
 
     func debugDump() {
         let now = Date()
-        Self.log("dump leagues=\(leagues) teams=\(teams.map(\.id)) pick=\(pick?.game.id ?? "-") hidden=\(hidden.sorted()) closedOn=\(showsClosed) alerts=\(alertsOn) tab=\(isTabVisible) asleep=\(isAsleep) timer=\(timerDue.map { Int($0.timeIntervalSince(now)) } ?? -1)")
+        Self.log("dump source=\(source.rawValue) leagues=\(leagues) teams=\(teams.map(\.id)) pick=\(pick?.game.id ?? "-") hidden=\(hidden.sorted()) closedOn=\(showsClosed) alerts=\(alertsOn) tab=\(isTabVisible) asleep=\(isAsleep) timer=\(timerDue.map { Int($0.timeIntervalSince(now)) } ?? -1)")
         for (key, feed) in feeds.sorted(by: { $0.key.league < $1.key.league }) {
-            Self.log("dump feed \(key.league) \(key.day) games=\(feed.games.count) age=\(feed.answeredAt.map { Int(now.timeIntervalSince($0)) } ?? -1) due=\(Int(max(feed.due.timeIntervalSince(now), -1))) failures=\(feed.failures) needed=\(needs(now)[key] != nil)")
+            Self.log("dump feed \(key.league) \(key.day) \(feed.source.rawValue) games=\(feed.games.count) age=\(feed.answeredAt.map { Int(now.timeIntervalSince($0)) } ?? -1) due=\(Int(max(feed.due.timeIntervalSince(now), -1))) failures=\(feed.failures) needed=\(needs(now)[key] != nil)")
         }
         for (id, check) in checks { Self.log("dump team \(id) next=\(check.next?.id ?? "-") due=\(Int(max(check.due.timeIntervalSince(now), -1)))") }
         for game in (today + upcoming).prefix(30) { Self.log("dump game \(game.id) \(SportsText.spoken(game, now: now, timeZone: .current)) choice=\(closedChoice(game))") }

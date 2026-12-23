@@ -12830,6 +12830,16 @@
         }
       }
     },
+    "ESPN has every league, with the clock, the score of each period and the key moments. Tencent Sports answers faster in China, but has the score and the period only, for the best known leagues such as the NBA, the NFL and the big football leagues. The other leagues, and some cup games, always come from ESPN. kxisland has no connection with either." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ESPN 的联赛最全，有剩余时间、各节比分和关键事件。腾讯体育在国内更快，但只有比分和节次，也只有 NBA、NFL、五大联赛等主要联赛。其他联赛和部分杯赛始终来自 ESPN。kxisland 和这两家都没有关系。"
+          }
+        }
+      }
+    },
     "Est. cost" : {
       "localizations" : {
         "en" : {
@@ -13969,12 +13979,12 @@
         }
       }
     },
-    "From ESPN's web interface, a little behind the game." : {
+    "From the web interface of ESPN or Tencent Sports, a little behind the game." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "来自 ESPN 的网页接口，比现场稍慢。"
+            "value" : "来自 ESPN 或腾讯体育的网页接口，比现场稍慢。"
           }
         }
       }
@@ -16200,6 +16210,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "右边的图标。"
+          }
+        }
+      }
+    },
+    "If it does not answer, the other one takes over until it does." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连不上时自动换用另一个，恢复后再换回来。"
           }
         }
       }
@@ -21113,16 +21133,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未选择"
-          }
-        }
-      }
-    },
-    "Not a public interface; kxisland has no connection with ESPN. Scores run a little behind the game." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "非公开接口，kxisland 和 ESPN 没有关系。比分比现场稍慢。"
           }
         }
       }
@@ -26455,12 +26465,12 @@
         }
       }
     },
-    "Scores come from the web interface behind ESPN's own pages. It is not a public service, so it can change or stop without notice. Only the leagues, teams and games you chose are asked for, with no account and nothing about you." : {
+    "Scores come from the web interfaces behind ESPN's and Tencent Sports' own pages. They are not public services, so they can change or stop without notice. Only the leagues, teams and games you chose are asked for, with no account and nothing about you." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "比分来自 ESPN 网页自己用的接口。它不是公开服务，可能随时改变或停用。只请求你选的联赛、球队和比赛，不需要账号，也不带任何关于你的信息。"
+            "value" : "比分来自 ESPN 和腾讯体育网页自己用的接口。它们不是公开服务，可能随时改变或停用。只请求你选的联赛、球队和比赛，不需要账号，也不带任何关于你的信息。"
           }
         }
       }
@@ -30604,6 +30614,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "左边的标签。拖动可以排序，也可以用箭头。"
+          }
+        }
+      }
+    },
+    "Tencent Sports" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "腾讯体育"
+          }
+        }
+      }
+    },
+    "Tencent Sports gives the score only: no clock, no periods and no plays." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "腾讯体育只有比分，没有剩余时间、各节比分和比赛事件。"
           }
         }
       }

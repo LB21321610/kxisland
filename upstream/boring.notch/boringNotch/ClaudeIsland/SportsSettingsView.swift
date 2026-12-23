@@ -14,6 +14,7 @@ struct SportsSettingsView: View {
     @ObservedObject private var tabs = NotchTabsModel.shared
     @AppStorage(SportsSettings.showsClosedKey) private var showsClosed = true
     @AppStorage(SportsSettings.alertsKey) private var alerts = true
+    @AppStorage(SportsSettings.sourceKey) private var source = SportsSource.espn
 
     var body: some View {
         SettingsSection("In the notch") {
@@ -30,10 +31,10 @@ struct SportsSettingsView: View {
         }
         SportsLeagueSettings()
         SportsTeamSettings()
-        SettingsSection("Data source", info: "Scores come from the web interface behind ESPN's own pages. It is not a public service, so it can change or stop without notice. Only the leagues, teams and games you chose are asked for, with no account and nothing about you.") {
-            SettingsRow("Scores from", detail: "Not a public interface; kxisland has no connection with ESPN. Scores run a little behind the game.") {
-                Link(destination: URL(string: "https://www.espn.com/")!) { Text(verbatim: "ESPN") }
-                    .font(.system(size: 12))
+        SettingsSection("Data source", info: "Scores come from the web interfaces behind ESPN's and Tencent Sports' own pages. They are not public services, so they can change or stop without notice. Only the leagues, teams and games you chose are asked for, with no account and nothing about you.") {
+            SettingsRow("Scores from", detail: "If it does not answer, the other one takes over until it does.",
+                        info: "ESPN has every league, with the clock, the score of each period and the key moments. Tencent Sports answers faster in China, but has the score and the period only, for the best known leagues such as the NBA, the NFL and the big football leagues. The other leagues, and some cup games, always come from ESPN. kxisland has no connection with either.") {
+                SettingsChoice(selection: $source, options: SportsSource.allCases) { Text(verbatim: $0.name) }
             }
         }
     }
@@ -134,7 +135,7 @@ private final class SportsTeamDirectory: ObservableObject {
         // One after the other: this is a list to pick from, not a race.
         for id in missing {
             guard !Task.isCancelled else { break }
-            switch await SportsClient.teams(SportsCatalog.league(id)) {
+            switch await SportsFeeds.shared.teams(SportsCatalog.league(id)) {
             case let .success(answer): lists[id] = answer.value
             case let .failure(error):
                 hasFailure = true

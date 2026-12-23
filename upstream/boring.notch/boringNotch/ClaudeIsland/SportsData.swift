@@ -3,8 +3,8 @@
 //  boringNotch
 //
 //  kxisland: what a league, a team and a game are to the rest of the app.
-//  Nothing here knows where the numbers come from (SportsESPN.swift does), so
-//  the source can be replaced. Foundation only, so it can be tested on its own.
+//  Nothing here knows how the numbers are fetched (SportsESPN.swift and
+//  SportsTencent.swift do), so a source can be replaced. Foundation only, so it can be tested on its own.
 //
 
 import Foundation
@@ -185,7 +185,7 @@ struct SportsGame: Codable, Equatable, Identifiable, Sendable {
     }
 
     /// "<league>#<competition>", unique across leagues.
-    let id: String
+    var id: String
     let leagueID: String
     /// What the detail request asks for.
     let eventID: String
@@ -214,6 +214,8 @@ struct SportsGame: Codable, Equatable, Identifiable, Sendable {
     var sides: [SportsSide] = []
     var entries: [SportsEntry] = []
     var link: URL?
+    /// Nil is ESPN (also in games saved before there was another source).
+    var source: SportsSource?
 
     var league: SportsLeague { SportsCatalog.league(leagueID) }
     var sport: String { String(leagueID.prefix { $0 != "/" }) }
@@ -286,6 +288,12 @@ enum SportsCalendar {
     static func sourceDay(_ date: Date) -> String {
         let parts = source.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d%02d%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    /// Midnight at the start of a source day.
+    static func date(sourceDay: String) -> Date? {
+        guard sourceDay.count == 8, let number = Int(sourceDay) else { return nil }
+        return source.date(from: DateComponents(year: number / 10000, month: number / 100 % 100, day: number % 100))
     }
 
     /// The source days that hold the user's today, and the one a game that

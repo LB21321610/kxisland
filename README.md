@@ -55,7 +55,7 @@ Everything Boring Notch does, plus bars that move with the real sound (macOS 14.
 - Alerts for the start, goals and scores, breaks and the final score.
 - A Scores tab in the open notch with game details (off by default).
 
-Scores come from the web interface behind ESPN's own pages. It isn't a public service, so it could stop working any day.
+Scores come from the web interfaces behind ESPN's or Tencent Sports' own pages. You choose the main one in Settings, and the other takes over when it doesn't answer. Tencent Sports has only the score and the period, for the best known leagues: no clock and no game details. Neither is a public service, so either could stop working any day.
 
 ### 📱 Phone as a second screen
 

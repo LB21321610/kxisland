@@ -1,5 +1,5 @@
-// Tests of the score logic (see run.sh). Samples are real ESPN answers from
-// 2026-12-22, cut down to a few games and the fields that are read.
+// Tests of the score logic (see run.sh). Samples are real answers of ESPN and
+// Tencent Sports from 2026-12-22 to 24, cut down to a few games and the fields that are read.
 
 import Foundation
 
@@ -300,6 +300,98 @@ _ = kept.news(from: before, to: score(soccer, 0, 0), now: noon)
 equal("not again after a relaunch", news([before, score(soccer, 0, 0)], from: SportsMarks(kept.entries)), [])
 kept.prune(noon.addingTimeInterval(4 * 86400))
 check("old marks go", kept.entries.isEmpty)
+
+// MARK: Tencent
+
+let table = SportsTencentTable.shared!
+check("every league of Tencent's is in the list", table.leagues.keys.allSatisfy(SportsCatalog.isKnown), table.leagues.keys)
+check("its teams have all five parts", table.teams.values.allSatisfy { $0.values.allSatisfy { $0.count == 5 && !$0[0].isEmpty && !$0[1].isEmpty && !$0[2].isEmpty } })
+check("no team twice in a league", table.teams.allSatisfy { Set($0.value.values.map { $0[0] }).count == $0.value.count })
+equal("teams for the picker", ["basketball/nba", "football/nfl", "soccer/eng.1"].map { table.teams(league($0)).count }, [30, 32, 20])
+
+func tencent(_ name: String, _ id: String) -> [SportsGame] {
+    do { return try SportsTencentParser.games(data(name), league: league(id), table: table) } catch { failed.append("\(name) unreadable"); return [] }
+}
+let qqNBA = tencent("tencent-nba.json", "basketball/nba")
+let qqToronto = qqNBA.first { $0.start == date("2026-12-23T00:00Z") }!
+equal("no replays, no shows", qqNBA.count, 5)
+equal("same teams, same order as ESPN", qqToronto.sides.map(\.id), nba[0].sides.map(\.id))
+equal("same short names", qqToronto.sides.map(\.abbreviation), ["TOR", "WSH"])
+equal("score", qqToronto.sides.map(\.score), ["102", "109"])
+equal("winner", qqToronto.leader, 1)
+equal("overtimes", qqNBA.prefix(2).map(SportsText.final), ["Final · OT", "Final · 2OT"])
+let qqCollege = tencent("tencent-college.json", "basketball/mens-college-basketball")
+let qqLive = qqCollege.first { $0.isLive }!
+equal("to be decided is left out", qqCollege.map(\.state), [.postponed, .live])
+equal("host on the left there: visitors first here", qqLive.sides.map(\.abbreviation), ["NJIT", "WAG"])
+equal("live without a clock", SportsText.status(qqLive, now: noon, timeZone: toronto), "1st half")
+let qqSoccer = tencent("tencent-soccer.json", "soccer/usa.1").last!
+equal("penalties", [SportsText.final(qqSoccer), "\(qqSoccer.sides.map { $0.shootout ?? -1 })", "\(qqSoccer.leader ?? -1)"], ["Final · Penalties", "[2, 4]", "1"])
+equal("cancelled", tencent("tencent-mlb.json", "baseball/mlb").map(\.state), [.cancelled])
+
+/// The college game with other words for its period.
+func words(_ quarter: String, _ time: String = "", _ sport: String = "basketball/nba") -> SportsGame? {
+    let column = table.leagues[sport]!.column
+    let game: [String: Any] = ["mid": "1", "competitionId": column, "matchPeriod": "1", "startTime": "2026-12-23 08:00:00", "leftId": "x1", "leftName": "甲", "leftGoal": "1",
+                               "rightId": "x2", "rightName": "乙", "rightGoal": "0", "quarter": quarter, "quarterTime": time]
+    let answer = try! JSONSerialization.data(withJSONObject: ["code": 0, "data": ["2026-12-23": [game]]])
+    return try? SportsTencentParser.games(answer, league: league(sport), table: table).first
+}
+func shown(_ game: SportsGame?) -> String { game.map { SportsText.status($0, now: noon, timeZone: toronto) } ?? "-" }
+equal("periods in words", ["第3节", "第三节", "第1节结束", "中场休息", "加时1", "加时2", "", "什么"].map { shown(words($0)) },
+      ["Q3", "Q3", "End of Q1", "Halftime", "OT", "2OT", "In progress", "In progress"])
+equal("a clock, should one come", [shown(words("第3节", "05:20")), shown(words("第3节", "00:00")), shown(words("下半场", "67:12", "soccer/eng.1")), shown(words("下半场", "", "soccer/eng.1"))], ["Q3 5:20", "Q3", "67'", "2nd half"])
+check("an unknown team never passes for ESPN's", words("第3节")!.sides.allSatisfy { $0.id.hasPrefix("qq:") })
+
+func reads(_ text: String) -> Int? { try? SportsTencentParser.games(Data(text.utf8), league: league("basketball/nba"), table: table).count }
+equal("no games is an empty day", reads(#"{"code":0,"data":{}}"#), 0)
+equal("an error, a web page or games without the known fields are not", [reads(#"{"code":51,"data":null}"#), reads("<html>"), reads(#"{"code":0,"data":{"2026-12-23":[{"competitionId":"100000"}]}}"#)], [nil, nil, nil])
+
+// Asking: Beijing's days that hold ESPN's day.
+let sourceDay = SportsCalendar.date(sourceDay: "20261222")!
+equal("a source day starts at midnight Eastern", sourceDay, date("2026-12-22T05:00Z"))
+equal("asks for both days", SportsTencent.url("100000", from: sourceDay, to: sourceDay.addingTimeInterval(86399))?.query, "startTime=2026-12-22&endTime=2026-12-23&columnId=100000&index=1")
+equal("ESPN's two addresses", [SportsHost.espn, .espnWeb].map { SportsClient.scoreboardURL(league("basketball/nba"), day: "20261222", host: $0)?.host }, ["site.api.espn.com", "site.web.api.espn.com"])
+let arsenal = SportsTeam(leagueID: "soccer/eng.1", teamID: "359", abbreviation: "ARS", name: "Arsenal")
+equal("a club's competitions", SportsTencent.leagues(for: arsenal).map(\.id), ["soccer/eng.1", "soccer/uefa.champions", "soccer/uefa.europa", "soccer/afc.champions"])
+equal("a league Tencent does not have", SportsTencent.leagues(for: league("hockey/nhl"), teams: []).count, 0)
+
+// One game, two sources.
+let kept1 = SportsRules.keepingIDs([qqToronto], known: nba, pick: nil)[0]
+check("keeps ESPN's ID, stays Tencent's", kept1.id == nba[0].id && kept1.eventID == qqToronto.eventID && kept1.source == .tencent)
+equal("and the other way round", SportsRules.keepingIDs(nba, known: [qqToronto], pick: nil).map(\.id), [qqToronto.id, nba[1].id, nba[2].id])
+equal("the picked game's ID wins", SportsRules.keepingIDs([nba[0]], known: nba, pick: qqToronto)[0].id, qqToronto.id)
+equal("the next day's game is another", SportsRules.keepingIDs([with(qqToronto) { $0.start += 86400 }], known: nba, pick: nil)[0].id, qqToronto.id)
+equal("a followed team is found", SportsTeam(leagueID: "basketball/nba", teamID: "28", abbreviation: "TOR", name: "Toronto Raptors").plays(in: qqToronto), true)
+let savedPick = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(SportsPick(game: nba[0]))) as! [String: Any]
+check("a pick saved by an older version still opens", (savedPick["game"] as! [String: Any])["source"] == nil && (try? JSONDecoder().decode(SportsPick.self, from: JSONSerialization.data(withJSONObject: savedPick)))?.game == nba[0])
+
+// Which address first.
+func order(_ route: SportsRoute, _ main: SportsSource = .espn, scope: String = "a", tencent: Bool = true, after seconds: TimeInterval = 1) -> [SportsHost] {
+    route.order(main, scope: scope, hasTencent: tencent, now: noon.addingTimeInterval(seconds))
+}
+var route = SportsRoute()
+equal("ESPN chosen", order(route), [.espn, .espnWeb, .tencent])
+equal("Tencent chosen", order(route, .tencent), [.tencent, .espn, .espnWeb])
+equal("Tencent chosen, but it does not have the league", order(route, .tencent, tencent: false), [.espn, .espnWeb])
+route.failed(.espn, scope: "a", error: .http(403), now: noon)
+equal("refused: last for a quarter of an hour, for every league", [order(route), order(route, scope: "b"), order(route, after: 899), order(route, after: 901)],
+      [[.espnWeb, .tencent, .espn], [.espnWeb, .tencent, .espn], [.espnWeb, .tencent, .espn], [.espn, .espnWeb, .tencent]])
+route.failed(.espnWeb, scope: "a", error: .network("timed out"), now: noon)
+equal("both of ESPN's fail: Tencent", [order(route), order(route, after: 61)], [[.tencent, .espn, .espnWeb], [.espnWeb, .tencent, .espn]])
+route.failed(.espnWeb, scope: "b", error: .network("timed out"), now: noon.addingTimeInterval(1))
+equal("failing together counts once", order(route, after: 61), [.espnWeb, .tencent, .espn])
+route.failed(.espnWeb, scope: "a", error: .network("timed out"), now: noon.addingTimeInterval(61))
+equal("again: longer", [order(route, after: 180), order(route, after: 182)], [[.tencent, .espn, .espnWeb], [.espnWeb, .tencent, .espn]])
+route.answered(.espnWeb, scope: "a")
+equal("an answer clears it", order(route, after: 62), [.espnWeb, .tencent, .espn])
+route = SportsRoute()
+route.failed(.tencent, scope: "a", error: .unreadable, now: noon)
+equal("unreadable: this league only", [order(route, .tencent), order(route, .tencent, scope: "b")], [[.espn, .espnWeb, .tencent], [.tencent, .espn, .espnWeb]])
+let calm = route
+route.failed(.espn, scope: "a", error: .offline(""), now: noon)
+route.failed(.espn, scope: "a", error: .cancelled, now: noon)
+equal("offline or no longer wanted is nobody's fault", route, calm)
 
 // MARK: Real frames
 

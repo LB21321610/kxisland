@@ -368,7 +368,7 @@ struct SettingsSearchEntry: Identifiable {
         .init("Score alerts", .sports, nil, "体育 比分 提醒 进球 得分 终场 sports goal final"),
         .init("Leagues", .sports, nil, "体育 联赛 nba nfl mlb nhl 英超 欧冠 中超 f1 网球 高尔夫 sports soccer football"),
         .init("Your teams", .sports, nil, "体育 主队 球队 顺序 sports follow favourite favorite"),
-        .init("Scores from", .sports, nil, "体育 数据来源 espn"),
+        .init("Scores from", .sports, nil, "体育 比分 数据来源 主要来源 备用 腾讯体育 espn tencent source"),
 
         .init("Enable shelf", .shelf, nil, "文件 拖放 files"),
         .init("Open shelf by default if items are present", .shelf, nil, "默认"),
