@@ -415,7 +415,7 @@ public extension GeminiHookPayload {
         guard let raw = SubprocessRunner.run(
             executablePath: "/usr/bin/osascript",
             arguments: ["-e", script],
-            timeout: 60
+            timeout: HookRuntimeProbe.osascriptTimeout
         )?.standardOutput, !raw.isEmpty else {
             return []
         }

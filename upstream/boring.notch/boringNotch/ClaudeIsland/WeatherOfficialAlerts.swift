@@ -61,6 +61,9 @@ struct WeatherOfficialAlert: Equatable, Codable, Sendable, Identifiable {
     /// Canada: "NS" (first of "BC/YT"), for the link.
     var province: String?
     var dedupKey: String
+    /// Canada, a bulletin that continues an alert: what `dedupKey` starts with
+    /// on every day of it. Nil for a new alert, and for the US.
+    var continuedKey: String?
 
     var id: String { dedupKey }
 
@@ -225,6 +228,12 @@ enum WeatherOfficialAlerts {
             default: colour = .yellow
             }
             let start = date(p.validity_datetime)
+            // Every bulletin of an alert in force moves its start to about the time
+            // of that bulletin, and there is no event number: the day in the key
+            // changes while the alert goes on. "changed_from" (French "remplace")
+            // is an alert in force that replaced another one, not an old one
+            // (both checked 2026-12-23).
+            let kindKey = "ec|\(p.alert_code ?? p.alert_short_name_en ?? "?")|\(p.alert_type?.lowercased() ?? "?")|"
             let alert = WeatherOfficialAlert(
                 source: .canada, level: level, colour: colour,
                 name: p.alert_short_name_en ?? p.alert_name_en ?? p.alert_code ?? "Alert",
@@ -233,7 +242,8 @@ enum WeatherOfficialAlerts {
                 start: start, end: date(p.event_end_datetime), expires: date(p.expiration_datetime),
                 text: p.alert_text_en,
                 province: p.province?.split(separator: "/").first.map(String.init),
-                dedupKey: "ec|\(p.alert_code ?? p.alert_short_name_en ?? "?")|\(p.alert_type?.lowercased() ?? "?")|\(dayKey(start))"
+                dedupKey: kindKey + dayKey(start),
+                continuedKey: p.status_en?.lowercased() == "continued" ? kindKey : nil
             )
             if alert.isOver(now) { continue }
             alerts.append(alert)

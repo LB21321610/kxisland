@@ -59,14 +59,27 @@ if [ "$YES" != "-y" ]; then
 fi
 gh release create "$TAG" "$DMG" "$WORK/appcast.xml" -R "$REPO" --target "$HEAD_SHA" \
   --title "Boring Notch kx version $SHORT" --notes-file "$NOTES" --latest
-git fetch -q origin --tags
 
-# 5. Check what is online now.
+# 5. Check what is online now. The release exists from here on: running this script again
+# would publish the next version, so nothing below may fail without saying that.
+not_verified() {
+  echo "$TAG IS published, but the check failed: $1"
+  echo "Do not run release.sh again (it would publish kx.$((N + 1))). Look at https://github.com/$REPO/releases/tag/$TAG"
+  exit 1
+}
+# "latest" and the CDN can lag behind a new release: up to 10 tries, 15 s apart.
+same_online() { # url, local file, download to
+  local try
+  for try in 1 2 3 4 5 6 7 8 9 10; do
+    if curl -fsSL "$1" -o "$3" && cmp -s "$2" "$3"; then return 0; fi
+    [ "$try" = 10 ] || { echo "not online yet ($(basename "$2"), try $try of 10)"; sleep 15; }
+  done
+  return 1
+}
+git fetch -q origin --tags || echo "could not fetch the new tag; run: git fetch --tags"
 FEED="https://github.com/$REPO/releases/latest/download/appcast.xml"
-curl -fsSL "$FEED" -o "$WORK/online.xml"
-cmp -s "$WORK/appcast.xml" "$WORK/online.xml" || { echo "online appcast differs from the one just built"; exit 1; }
-curl -fsSL "$URL" -o "$WORK/online.dmg"
-[ "$(shasum -a 256 < "$DMG")" = "$(shasum -a 256 < "$WORK/online.dmg")" ] || { echo "online DMG differs"; exit 1; }
-"$SPARKLE_BIN/sign_update" --verify "$WORK/online.dmg" "$SIG" >/dev/null || { echo "online DMG signature does not verify"; exit 1; }
+same_online "$FEED" "$WORK/appcast.xml" "$WORK/online.xml" || not_verified "the online appcast is not the one just built"
+same_online "$URL" "$DMG" "$WORK/online.dmg" || not_verified "the online DMG is not the one just built"
+"$SPARKLE_BIN/sign_update" --verify "$WORK/online.dmg" "$SIG" >/dev/null || not_verified "the online DMG's signature does not verify"
 echo "published $TAG: feed and DMG online match, signature verifies"
 echo "sha256 $(shasum -a 256 < "$DMG" | cut -c1-12)…"

@@ -434,7 +434,8 @@ extension PhoneBatteryReader: CBPeripheralDelegate {
                 finish(peripheral, level: nil, error: "read error \((error as NSError).domain) \((error as NSError).code)", pairingLost: Self.isPairingError(error))
                 return
             }
-            guard let byte = characteristic.value?.first, byte <= 100 else {
+            // 0 is no real level: an iPhone that empty is off and cannot answer.
+            guard let byte = characteristic.value?.first, (1...100).contains(byte) else {
                 finish(peripheral, level: nil, error: "bad value")
                 return
             }
