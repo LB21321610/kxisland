@@ -303,7 +303,7 @@ final class WeatherAlertModel: ObservableObject {
         }
         let zone = WeatherModel.shared.forecast?.timeZone ?? .current
         var added: [WeatherAlertItem] = []
-        for alert in officialAlerts where marks.isNew(alert) {
+        for alert in officialAlerts where marks.isNew(alert, at: now) {
             marks.mark(alert, at: now)
             added.append(WeatherAlertItem(content: .official(alert), timeZone: zone, createdAt: now))
         }

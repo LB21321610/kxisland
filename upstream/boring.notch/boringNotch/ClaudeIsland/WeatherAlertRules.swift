@@ -234,6 +234,9 @@ struct WeatherAlertMarks: Equatable, Sendable {
     /// How old the mark of an alert still in force gets before it is renewed.
     static let refreshAfter: TimeInterval = 3600
     static let sameStart: TimeInterval = 2 * 3600
+    /// A continued alert is the one marked under an earlier day's key when that
+    /// mark is not older than this (a night asleep, not yesterday's other storm).
+    static let continuedGap: TimeInterval = 24 * 3600
 
     init(_ entries: [String: Double] = [:]) { self.entries = entries }
 
@@ -257,10 +260,17 @@ struct WeatherAlertMarks: Equatable, Sendable {
         return true
     }
 
-    func isNew(_ alert: WeatherOfficialAlert) -> Bool {
-        for key in entries.keys where key.hasPrefix("o|") {
+    /// Whether a mark with this dedup key, last renewed at `time`, is this alert's.
+    private static func isMark(_ dedupKey: String, _ time: Double, of alert: WeatherOfficialAlert, at now: Date) -> Bool {
+        if dedupKey == alert.dedupKey { return true }
+        guard let continued = alert.continuedKey else { return false }
+        return dedupKey.hasPrefix(continued) && now.timeIntervalSince1970 - time <= continuedGap
+    }
+
+    func isNew(_ alert: WeatherOfficialAlert, at now: Date) -> Bool {
+        for (key, time) in entries where key.hasPrefix("o|") {
             let parts = key.split(separator: "|", maxSplits: 3, omittingEmptySubsequences: false)
-            guard parts.count == 4, String(parts[3]) == alert.dedupKey,
+            guard parts.count == 4, Self.isMark(String(parts[3]), time, of: alert, at: now),
                   let colour = Int(parts[1]), let level = Int(parts[2]) else { continue }
             if alert.colour.rawValue <= colour, alert.level.rank <= level { return false }
         }
@@ -278,10 +288,9 @@ struct WeatherAlertMarks: Equatable, Sendable {
     /// Official alerts can last for days: the marks of those still in force are
     /// renewed, so `keep` counts from when an alert was last seen.
     mutating func refresh(_ active: [WeatherOfficialAlert], at now: Date) {
-        let keys = Set(active.map(\.dedupKey))
         for (key, time) in entries where key.hasPrefix("o|") && now.timeIntervalSince1970 - time > Self.refreshAfter {
             let parts = key.split(separator: "|", maxSplits: 3, omittingEmptySubsequences: false)
-            if parts.count == 4, keys.contains(String(parts[3])) { entries[key] = now.timeIntervalSince1970 }
+            if parts.count == 4, active.contains(where: { Self.isMark(String(parts[3]), time, of: $0, at: now) }) { entries[key] = now.timeIntervalSince1970 }
         }
     }
 

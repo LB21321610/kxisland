@@ -27,6 +27,13 @@ struct HookRuntimeProbeTests {
         }
     }
 
+    /// An unanswered permission prompt must not outlast the hook itself.
+    @Test
+    func osascriptEndsBeforeTheHookTimesOut() {
+        let shortest = min(CodexHookInstaller.managedTimeout, GrokHookInstaller.managedTimeout, KimiHookInstaller.managedTimeout)
+        #expect(HookRuntimeProbe.osascriptTimeout + 10 <= TimeInterval(shortest))
+    }
+
     @Test
     func unknownProcessHasNoAnswers() {
         #expect(HookRuntimeProbe.controllingTTY(of: 99_999_999) == nil)

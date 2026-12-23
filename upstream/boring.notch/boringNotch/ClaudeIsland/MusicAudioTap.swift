@@ -706,7 +706,11 @@ final class MusicRhythmController: ObservableObject {
             tap.halt()
         }
         endLive()
-        if case .connecting = status { setStatus(.idle) }
+        // The reasons for a random animation stay; these two are over.
+        switch status {
+        case .connecting, .live: setStatus(.idle)
+        default: break
+        }
         Self.logger.notice("viz: off (playing=\(MusicManager.shared.isPlaying, privacy: .public) views=\(self.views.count, privacy: .public))")
     }
 

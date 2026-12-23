@@ -36,9 +36,12 @@ enum HookRuntimeProbe {
         return info
     }
 
+    /// Leaves time to answer macOS's Automation permission prompt, but ends well
+    /// before the agents give up on the whole hook (45 s for Codex, Grok and Kimi).
+    static let osascriptTimeout: TimeInterval = 30
+
     /// Runs an AppleScript that joins its values with ASCII 31 and splits them again.
-    /// The default deadline leaves time to answer macOS's Automation permission prompt.
-    static func osascriptValues(script: String, timeout: TimeInterval = 60) -> [String] {
+    static func osascriptValues(script: String, timeout: TimeInterval = osascriptTimeout) -> [String] {
         guard let raw = SubprocessRunner.output(
             executablePath: "/usr/bin/osascript",
             arguments: ["-e", script],
