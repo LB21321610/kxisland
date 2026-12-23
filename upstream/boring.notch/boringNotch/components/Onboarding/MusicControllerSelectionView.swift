@@ -10,6 +10,7 @@ import Defaults
 
 
 struct MusicControllerSelectionView: View {
+    var onPick: () -> Void = {} // kxisland: the character reacts
     let onContinue: () -> Void
 
     @Default(.mediaController) var mediaController
@@ -25,34 +26,49 @@ struct MusicControllerSelectionView: View {
     @State private var selectedMediaController: MediaControllerType = Defaults[.mediaController]
     
     var body: some View {
-        VStack(spacing: 20) {
+        // kxisland: white on blue, smaller, with the character standing on the title.
+        VStack(spacing: 8) {
             Text("Choose a Music Source")
-                .font(.title)
-                .fontWeight(.bold)
-                .padding(.top, 24)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.top, 134)
 
             Text("Select the music source you want to use. You can change this later in the app settings.")
                 .multilineTextAlignment(.center)
-                .font(.body)
-                .foregroundColor(.secondary)
-                .padding(.horizontal)
+                .font(.system(size: 13))
+                .foregroundStyle(.white.opacity(0.85))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 28)
 
             ScrollView {
-                VStack(spacing: 12) {
+                VStack(spacing: 8) {
                     ForEach(availableMediaControllers) { controller in
-                        ControllerOptionView(
-                            controller: controller,
-                            isSelected: self.selectedMediaController == controller
-                        )
-                        .onTapGesture {
+                        Button {
+                            guard self.selectedMediaController != controller else { return }
                             self.selectedMediaController = controller
+                            onPick()
+                        } label: {
+                            ControllerOptionView(
+                                controller: controller,
+                                isSelected: self.selectedMediaController == controller
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .overlay(alignment: .bottomLeading) {
+                            // Over the row's button, in the room the row leaves for it.
+                            if controller == .youtubeMusic, let url = URL(string: "https://github.com/pear-devs/pear-desktop") {
+                                Link(destination: url) { ControllerOptionView.linkLabel }
+                                    .foregroundStyle(.white.opacity(0.85))
+                                    .padding(.leading, 44)
+                                    .padding(.bottom, 8)
+                            }
                         }
                     }
                 }
-                .padding()
+                .padding(.horizontal, 20)
+                .padding(.vertical, 6)
             }
-            //Disable scroll if there are 4 or fewer to avoid unnecessary scroll behavior
-            .scrollDisabled(availableMediaControllers.count <= 4)
+            .scrollBounceBehavior(.basedOnSize)
 
 //            Spacer()
 
@@ -64,15 +80,11 @@ struct MusicControllerSelectionView: View {
                 )
                 onContinue()
             })
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .padding(.bottom, 24)
+                .buttonStyle(OnboardingButtonStyle())
+                .keyboardShortcut(.defaultAction)
+                .padding(.bottom, 22)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            VisualEffectView(material: .underWindowBackground, blendingMode: .behindWindow)
-                .ignoresSafeArea()
-        )
     }
 }
 
@@ -80,39 +92,46 @@ struct ControllerOptionView: View {
     let controller: MediaControllerType
     let isSelected: Bool
 
+    static var linkLabel: some View {
+        Text("View on GitHub: pear-devs/pear-desktop")
+            .font(.system(size: 11))
+            .underline()
+    }
+
     var body: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 12) {
             Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                 .font(.title2)
-                .foregroundColor(isSelected ? .effectiveAccent : .secondary.opacity(0.5))
+                .foregroundStyle(.white.opacity(isSelected ? 1 : 0.5))
+                .frame(width: 20)
                 .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isSelected)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(controller.rawValue)
-                    .font(.headline)
-                    .fontWeight(.semibold)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
 
                 Text(L(controller.description))
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .fixedSize(horizontal: false, vertical: true)
                 
-                if controller == .youtubeMusic, let url = URL(string: "https://github.com/pear-devs/pear-desktop") {
-                    Link("View on GitHub: pear-devs/pear-desktop", destination: url)
-                        .font(.subheadline)
-                        .padding(.top, 2)
+                if controller == .youtubeMusic {
+                    Self.linkLabel.hidden()
                 }
             }
             
             Spacer()
         }
-        .padding()
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(isSelected ? Color.effectiveAccent.opacity(0.15) : Color.clear)
+                .fill(.white.opacity(isSelected ? 0.24 : 0.08))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(isSelected ? Color.effectiveAccent : Color.secondary.opacity(0.3), lineWidth: 1.5)
+                .stroke(.white.opacity(isSelected ? 0.95 : 0.2), lineWidth: 1.5)
         )
         .contentShape(Rectangle())
     }
@@ -137,4 +156,5 @@ extension MediaControllerType {
 #Preview {
     MusicControllerSelectionView(onContinue: {})
         .frame(width: 400, height: 600)
+        .background(OnboardingBackdrop())
 }
