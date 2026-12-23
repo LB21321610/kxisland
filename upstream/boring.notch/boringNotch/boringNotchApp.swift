@@ -21,6 +21,7 @@ struct DynamicNotchApp: App {
     let updaterController: SPUStandardUpdaterController
 
     init() {
+        KeychainPrompts.applyAtLaunch() // kxisland: before anything reads the Keychain
         SandboxPreferencesImport.runIfNeeded()
         AppLanguage.applyAtLaunch()
         // kxisland: updates come from our GitHub Releases (SUFeedURL). Debug builds

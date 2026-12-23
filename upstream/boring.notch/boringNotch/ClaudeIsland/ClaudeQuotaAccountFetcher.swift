@@ -281,7 +281,8 @@ enum ClaudeQuotaAccountFetcher {
     private static func withKeychainInteraction(allowed: Bool, _ body: () -> OSStatus) -> OSStatus {
         interactionLock.lock()
         defer { interactionLock.unlock() }
-        guard !allowed else { return body() }
+        // Off for the whole run in a build without a certificate: leave it off.
+        guard !allowed, KeychainPrompts.areAllowed else { return body() }
         SecKeychainSetUserInteractionAllowed(false)
         defer { SecKeychainSetUserInteractionAllowed(true) }
         return body()
