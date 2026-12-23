@@ -7664,18 +7664,18 @@
         }
       }
     },
-    "Claude indicator in the closed notch, next to music when it plays" : {
+    "Claude status in the closed notch, on the corner of the album art while music plays" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude indicator in the closed notch, next to music when it plays"
+            "value" : "Claude status in the closed notch, on the corner of the album art while music plays"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "收起的刘海里的 Claude 指示，放歌时显示在音乐旁边"
+            "value" : "收起的刘海里显示 Claude 的状态，放歌时在专辑封面的角上"
           }
         }
       }
@@ -7776,18 +7776,18 @@
         }
       }
     },
-    "Claude quota bar: 5-hour and weekly limits left, and time until each resets" : {
+    "Claude and Codex quota in the closed notch, as rings or bars; once used up, the time until it resets" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude quota bar: 5-hour and weekly limits left, and time until each resets"
+            "value" : "Claude and Codex quota in the closed notch, as rings or bars; once used up, the time until it resets"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude 额度条：5 小时和本周额度还剩多少，以及各自还有多久重置"
+            "value" : "收起的刘海里显示 Claude 和 Codex 的额度（圆环或条形），用完后显示还有多久重置"
           }
         }
       }
@@ -32298,18 +32298,18 @@
         }
       }
     },
-    "Usage tab: both limits, extra usage, and estimated Claude Code cost" : {
+    "Usage tab: limits and reset times, extra usage, estimated Claude Code cost, and when the 5-hour quota runs out at the current pace" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usage tab: both limits, extra usage, and estimated Claude Code cost"
+            "value" : "Usage tab: limits and reset times, extra usage, estimated Claude Code cost, and when the 5-hour quota runs out at the current pace"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "用量标签页：两个额度、超额用量，以及估算的 Claude Code 费用"
+            "value" : "用量标签页：额度和重置时间、超额用量、估算的 Claude Code 费用，以及按当前速度 5 小时额度什么时候用完"
           }
         }
       }
@@ -38034,6 +38034,198 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "提醒"
+          }
+        }
+      }
+    },
+    "Usage alerts at 80% and 95%, a sound when a quota runs out, and a line when the 5-hour quota resets" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usage alerts at 80% and 95%, a sound when a quota runs out, and a line when the 5-hour quota resets"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用量到 80% 和 95% 时提醒，额度用完时播放提示音，5 小时额度重置时提示一行"
+          }
+        }
+      }
+    },
+    "Quota record: keeps your Claude quota history and suggests whether your plan fits" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quota record: keeps your Claude quota history and suggests whether your plan fits"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "额度记录：记下 Claude 额度的变化，并建议现在的套餐合不合适"
+          }
+        }
+      }
+    },
+    "Click a session in the Claude tab to read its latest messages" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click a session in the Claude tab to read its latest messages"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Claude 标签页点开会话，查看最近几条消息"
+          }
+        }
+      }
+    },
+    "One line under the camera when a task finishes, instead of opening the notch" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One line under the camera when a task finishes, instead of opening the notch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "任务完成时在摄像头下面显示一行字，不用展开刘海"
+          }
+        }
+      }
+    },
+    "Audio bars that follow the music that is playing (macOS 14.2 or later)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio bars that follow the music that is playing (macOS 14.2 or later)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟着正在播放的音乐跳动的音频条（macOS 14.2 或更新）"
+          }
+        }
+      }
+    },
+    "Album art that tilts toward the pointer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Album art that tilts toward the pointer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "随鼠标倾斜的专辑封面"
+          }
+        }
+      }
+    },
+    "Weather alerts under the camera, from the forecast and from official alerts in Canada and the US" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weather alerts under the camera, from the forecast and from official alerts in Canada and the US"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "天气预警：根据预报和加拿大、美国的官方预警，在摄像头下面提示"
+          }
+        }
+      }
+    },
+    "Scores: a tab for the leagues and teams you follow, the score in the closed notch, and score alerts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scores: a tab for the leagues and teams you follow, the score in the closed notch, and score alerts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "体育比分：关注的联赛和主队的比分标签页、收起时显示比分、比分提醒"
+          }
+        }
+      }
+    },
+    "Phone second screen: clock, usage, weather and music on a phone on the same Wi-Fi" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phone second screen: clock, usage, weather and music on a phone on the same Wi-Fi"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机副屏：让同一 Wi-Fi 下的手机显示时钟、用量、天气和音乐"
+          }
+        }
+      }
+    },
+    "Choose the tabs and icons at the top of the open notch, and reorder the tabs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the tabs and icons at the top of the open notch, and reorder the tabs"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自己选择展开刘海顶栏的标签和图标，标签可以排序"
+          }
+        }
+      }
+    },
+    "Redesigned Settings window with search and a live notch preview" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redesigned Settings window with search and a live notch preview"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新设计的设置窗口，可以搜索，并实时预览刘海"
+          }
+        }
+      }
+    },
+    "Get started page: hooks and every permission in one place" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get started page: hooks and every permission in one place"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始使用页：hooks 和所有权限集中在一处"
           }
         }
       }

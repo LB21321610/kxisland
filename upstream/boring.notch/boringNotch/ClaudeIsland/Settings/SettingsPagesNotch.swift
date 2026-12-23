@@ -366,11 +366,23 @@ struct AboutSettings: View {
 
     /// Features made for kxisland itself: neither Boring Notch nor Open Island has them.
     private let features: [LocalizedStringKey] = [
-        "Claude indicator in the closed notch, next to music when it plays",
-        "Claude quota bar: 5-hour and weekly limits left, and time until each resets",
-        "Usage tab: both limits, extra usage, and estimated Claude Code cost",
+        "Claude status in the closed notch, on the corner of the album art while music plays",
+        "Claude and Codex quota in the closed notch, as rings or bars; once used up, the time until it resets",
+        "Usage tab: limits and reset times, extra usage, estimated Claude Code cost, and when the 5-hour quota runs out at the current pace",
+        "Usage alerts at 80% and 95%, a sound when a quota runs out, and a line when the 5-hour quota resets",
+        "Quota record: keeps your Claude quota history and suggests whether your plan fits",
+        "Click a session in the Claude tab to read its latest messages",
+        "One line under the camera when a task finishes, instead of opening the notch",
+        "Audio bars that follow the music that is playing (macOS 14.2 or later)",
+        "Album art that tilts toward the pointer",
         "Weather tab: now, the next 8 hours and the next 5 days",
+        "Weather alerts under the camera, from the forecast and from official alerts in Canada and the US",
+        "Scores: a tab for the leagues and teams you follow, the score in the closed notch, and score alerts",
+        "Phone second screen: clock, usage, weather and music on a phone on the same Wi-Fi",
         "iPhone and Bluetooth device battery, with a notice when a device connects or runs low",
+        "Choose the tabs and icons at the top of the open notch, and reorder the tabs",
+        "Redesigned Settings window with search and a live notch preview",
+        "Get started page: hooks and every permission in one place",
         "Automatic updates from this project's GitHub Releases",
         "Chinese / English interface",
     ]
