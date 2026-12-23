@@ -1,6 +1,6 @@
 #!/bin/bash
 # Publishes the next update to GitHub so installed copies can update themselves (Sparkle).
-# Builds the Release app as <version>-kx.<N> (N = last kx tag on GitHub + 1), signs the DMG with
+# Builds the Release app as <version>-kx.<N> (N = last kx tag on GitHub + 1, or KX_N), signs the DMG with
 # the Sparkle key in the login keychain, writes a one-item appcast.xml, and creates the GitHub
 # Release v<version>-kx.<N> (marked Latest) with both files. The app reads
 #   https://github.com/<owner>/<repo>/releases/latest/download/appcast.xml
@@ -9,6 +9,7 @@
 # usage: release.sh <notes.md> [-y]
 #   notes.md: release notes shown in the update window and on GitHub (Markdown).
 #   -y: publish without asking.
+#        KX_N=20 release.sh <notes.md>  skip ahead to kx.20; must be higher than the last kx tag.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SPARKLE_BIN="$ROOT/build/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin"
@@ -34,7 +35,10 @@ BASE_VERSION=$(grep -m1 'MARKETING_VERSION = ' "$PBX" | sed 's/.*= *//; s/;.*//'
 BASE_BUILD=$(grep -m1 'CURRENT_PROJECT_VERSION = ' "$PBX" | sed 's/.*= *//; s/;.*//')
 LAST_N=$(git ls-remote --tags origin "v$BASE_VERSION-kx.*" | sed -E "s#.*refs/tags/v$BASE_VERSION-kx\.##; s#\^\{\}##" \
   | { grep -E '^[0-9]+$' || true; } | sort -n | tail -1)
-N=$(( ${LAST_N:-0} + 1 ))
+N="${KX_N:-$(( ${LAST_N:-0} + 1 ))}"
+# Sparkle only offers a higher build number, so an older or used N would reach nobody.
+[[ "$N" =~ ^[1-9][0-9]*$ ]] || { echo "KX_N must be a number without leading zeros"; exit 1; }
+[ "$N" -gt "${LAST_N:-0}" ] || { echo "KX_N=$N is not higher than the last release, kx.${LAST_N:-0}"; exit 1; }
 TAG="v$BASE_VERSION-kx.$N"; SHORT="$BASE_VERSION-kx.$N"; BUILD="$BASE_BUILD.$N"
 echo "release: $TAG (CFBundleVersion $BUILD) from ${HEAD_SHA:0:8} to $REPO"
 

@@ -5,12 +5,20 @@ usage: appcast.py <out.xml> <build> <short version> <download url> <sign_update 
 
 <sign_update output> is the line `sign_update <archive>` prints:
   sparkle:edSignature="..." length="..."
-Release notes are Markdown-ish plain text; each paragraph becomes <p>, "- " lines become a list.
+Release notes are Markdown-ish plain text; each paragraph becomes <p>, "- " lines become a list,
+"---" a line; **bold** and [links](https://...) work.
 """
 import html
 import re
 import sys
 from email.utils import formatdate
+
+
+def inline(text):
+    """One line of notes: **bold** and [links](https://...), the rest escaped."""
+    text = html.escape(text)
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+    return re.sub(r"\[([^\]]+)\]\((https://[^)\s]+)\)", r'<a href="\2">\1</a>', text)
 
 
 def notes_html(path):
@@ -20,15 +28,17 @@ def notes_html(path):
     parts = []
     for block in re.split(r"\n\s*\n", text):
         lines = [l.rstrip() for l in block.splitlines() if l.strip()]
-        if lines and all(l.lstrip().startswith("- ") for l in lines):
-            items = "".join(f"<li>{html.escape(l.lstrip()[2:])}</li>" for l in lines)
+        if lines == ["---"]:
+            parts.append("<hr>")
+        elif lines and all(l.lstrip().startswith("- ") for l in lines):
+            items = "".join(f"<li>{inline(l.lstrip()[2:])}</li>" for l in lines)
             parts.append(f"<ul>{items}</ul>")
         elif lines and lines[0].startswith("#"):
-            parts.append(f"<h3>{html.escape(lines[0].lstrip('#').strip())}</h3>")
+            parts.append(f"<h3>{inline(lines[0].lstrip('#').strip())}</h3>")
             if lines[1:]:
-                parts.append(f"<p>{'<br>'.join(html.escape(l) for l in lines[1:])}</p>")
+                parts.append(f"<p>{'<br>'.join(inline(l) for l in lines[1:])}</p>")
         else:
-            parts.append(f"<p>{'<br>'.join(html.escape(l) for l in lines)}</p>")
+            parts.append(f"<p>{'<br>'.join(inline(l) for l in lines)}</p>")
     return "".join(parts)
 
 

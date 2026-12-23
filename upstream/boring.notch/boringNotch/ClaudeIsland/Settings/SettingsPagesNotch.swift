@@ -382,6 +382,7 @@ struct AboutSettings: View {
         "iPhone and Bluetooth device battery, with a notice when a device connects or runs low",
         "Choose the tabs and icons at the top of the open notch, and reorder the tabs",
         "Redesigned Settings window with search and a live notch preview",
+        "An opening for the first launch: the notch wakes up and pulls the welcome window out with its tongue",
         "Get started page: hooks and every permission in one place",
         "Automatic updates from this project's GitHub Releases",
         "Chinese / English interface",

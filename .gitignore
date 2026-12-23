@@ -8,3 +8,6 @@ build/
 
 # Plans, handoff notes and release-note drafts stay local
 /docs/
+
+# Blender sources stay local (backed up outside the repository)
+*.blend

@@ -16,6 +16,10 @@
 
 kxisland is my notch app for the MacBook. I took [Boring Notch](https://github.com/TheBoredTeam/boring.notch) (music, calendar, shelf) and [Open Island](https://github.com/Octane0411/open-vibe-island) (Claude Code and Codex in the notch), merged them into one app, and then kept adding the things I wanted to see up there. Most of the code was written together with Claude in Claude Code.
 
+<div align="center">
+<img src="assets/readme/opening.webp" alt="The notch opens its eyes, drops its tongue and pulls the welcome window out" width="360">
+</div>
+
 So now the notch asks me for Claude's permissions, tells me when a task is done, warns me before I burn through my quota, plays my music, and tells me if it's going to rain. 🌧️
 
 ## What it does ✨
@@ -34,7 +38,7 @@ So now the notch asks me for Claude's permissions, tells me when a task is done,
 - Rings in the closed notch for the 5-hour and weekly quotas, with reset times.
 - A Usage tab with both quotas, extra usage, an estimated API cost and a run-out forecast.
 - Alerts at 80% and 95%, a sound when you run out, and a little line when the 5-hour window resets. 🔔
-- 🆕 **Quota record**: it keeps a history of your Claude quota, and after a week or two it tells you whether your plan fits how you actually use it. Advice only, it never changes your plan.
+- **Quota record**: it keeps a history of your Claude quota, and after a week or two it tells you whether your plan fits how you actually use it. Advice only, it never changes your plan.
 
 ### 🎵 Music
 
@@ -43,9 +47,17 @@ Everything Boring Notch does, plus bars that move with the real sound (macOS 14.
 ### 🌦️ Weather
 
 - A Weather tab: right now, the next 8 hours and the next 5 days (Open-Meteo, no account needed).
-- 🆕 **Weather alerts** under the camera: thunder, freezing rain, snow, rain, wind, cold and heat from the forecast, plus official alerts from Environment Canada and the US National Weather Service. Off by default, and every kind has its own switch.
+- **Weather alerts** under the camera: thunder, freezing rain, snow, rain, wind, cold and heat from the forecast, plus official alerts from Environment Canada and the US National Weather Service. Off by default, and every kind has its own switch.
 
-### 📱 Phone as a second screen 🆕
+### 🏀 Scores 🆕
+
+- Pick your leagues and teams out of 271 leagues. The closed notch shows your team's game once it starts, or any game you pin.
+- Alerts for the start, goals and scores, breaks and the final score.
+- A Scores tab in the open notch with game details (off by default).
+
+Scores come from the web interface behind ESPN's own pages. It isn't a public service, so it could stop working any day.
+
+### 📱 Phone as a second screen
 
 Put an iPhone on your desk and it shows a clock, music (with controls), your quota and the weather. It's a web page the Mac serves on your local network: scan a QR code, add it to the Home Screen, and allow it on the Mac. Everything it sends is encrypted. Off by default (Settings > Phone).
 
@@ -55,7 +67,11 @@ Battery of your iPhone and AirPods (left, right and case), with a line when they
 
 ### 🧰 The rest
 
-Calendar and reminders, the shelf, the HUD, the camera mirror, a Chinese / English interface, and updates straight from this repo's Releases. 🆕 **Settings > Get started** lists every permission the app can use, in one place.
+Calendar and reminders, the shelf, the HUD, the camera mirror, a Chinese / English interface, and updates straight from this repo's Releases. **Settings > Get started** lists every permission the app can use, in one place.
+
+🆕 A new Settings window with search and a live preview, and you choose which tabs and icons the open notch shows, and in what order the tabs go.
+
+🆕 The notch has a character now. It opens the first launch by pulling the welcome window out with its tongue; after an update you see it once, and your settings stay. Click to skip.
 
 ## Install 🚀
 
@@ -67,7 +83,7 @@ Calendar and reminders, the shelf, the HUD, the camera mirror, a Chinese / Engli
    xattr -dr com.apple.quarantine "/Applications/Boring Notch.app"
    ```
 
-4. Open **Settings > Get started** and work down the list (Claude hooks first).
+4. Open the app, say hi to the notch, then go through **Settings > Get started**: work down the list (Claude hooks first).
 
 That's it. From then on it checks for updates once a day and asks before installing. 🎉
 
@@ -75,25 +91,26 @@ That's it. From then on it checks for updates once a day and asks before install
 
 ## Before you install ⚠️
 
-- I've only tested it on **my own MacBook**. It may not work on yours, and it comes **as is, with no warranty** (GPL-3.0, sections 15 and 16).
+- I've only tested it on **my own MacBook** and its built-in screen. It may not work on yours, and it comes **as is, with no warranty** (GPL-3.0, sections 15 and 16).
 - Installing the hooks edits `~/.claude/settings.json` and `~/.codex/hooks.json`. A backup is saved first.
 - Usage comes from an undocumented Anthropic endpoint that could stop working any day. When the Keychain can't be read, the app briefly runs Claude Code in the background to read `/usage` (you can turn this off in Settings > AI).
 - This isn't made or supported by the Boring Notch team, the Open Island authors or Anthropic, so please don't send them bugs from this build.
 
 ## What's new 🗞️
 
-**kx.17** (this release)
+**kx.20** (this release, straight after kx.17)
 
-- 📱 Phone second screen
-- 🌦️ Weather alerts (forecast + Canada / US official alerts)
-- 📊 Quota record and plan suggestion in the Usage tab
-- 🤖 Claude badge on the album art, quota rings, "finished" as a line under the camera, Always allow
-- ✅ Every permission in Settings > Get started
-- 🐛 A big round of fixes from a full code review
+- 😛 A new opening: the notch wakes up and pulls the welcome window out with its tongue (once after an update too; your settings stay)
+- 🏀 Scores: in the closed notch, as alerts and in their own tab
+- ⚙️ A new Settings window with search and a live preview
+- 🧩 Choose and reorder the open notch's tabs
+- 😛 A new app icon
+- 🐛 Two more rounds of code review fixes, and app updates now update the hooks too
 
 <details>
 <summary>Older versions</summary>
 
+- **kx.17**: phone second screen, weather alerts, quota record and plan suggestion, quota rings, Always allow, Settings > Get started, fixes from a full code review.
 - **kx.16**: speed pass. The closed notch went from about 10-13% CPU to about 0.5%, and hooks from about 143 ms to 4 ms.
 - **kx.15**: run-out forecast, a second alert at 95%, the reset line, and one fixed signing certificate so macOS keeps permissions across updates.
 - **kx.14**: album art tilts toward the pointer.

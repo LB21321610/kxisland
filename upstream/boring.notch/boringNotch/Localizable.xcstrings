@@ -38229,6 +38229,22 @@
           }
         }
       }
+    },
+    "An opening for the first launch: the notch wakes up and pulls the welcome window out with its tongue" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An opening for the first launch: the notch wakes up and pulls the welcome window out with its tongue"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首次启动的开场：刘海醒过来，用舌头把欢迎窗口拽出来"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
