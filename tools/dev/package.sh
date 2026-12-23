@@ -99,6 +99,9 @@ NAME="kxisland-$VERSION-$COMMIT"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 ditto "$APP" "$STAGE/Boring Notch.app"
+# An incremental build keeps the bundle folder's old date, and macOS goes on
+# showing the cached icon of an app whose date has not changed.
+touch "$STAGE/Boring Notch.app"
 ln -s /Applications "$STAGE/Applications"
 
 mkdir -p "$DIST"
