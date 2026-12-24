@@ -94,8 +94,9 @@ enum QuotaSlotChoice: RawRepresentable, Hashable {
     case none
     case claude
     case codex
-    /// QuotaSource.id
-    case source(String)
+    /// QuotaSource.id, and one currency (ISO code) of a service with several;
+    /// nil: the first one that holds money.
+    case source(String, currency: String? = nil)
 
     init?(rawValue: String) {
         switch rawValue {
@@ -104,7 +105,9 @@ enum QuotaSlotChoice: RawRepresentable, Hashable {
         case "codex": self = .codex
         default:
             guard rawValue.hasPrefix("source:") else { return nil }
-            self = .source(String(rawValue.dropFirst("source:".count)))
+            // An id is a UUID: it has no colon.
+            let parts = rawValue.dropFirst("source:".count).split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+            self = .source(parts[0], currency: parts.count > 1 ? parts[1] : nil)
         }
     }
 
@@ -113,8 +116,12 @@ enum QuotaSlotChoice: RawRepresentable, Hashable {
         case .none: return ""
         case .claude: return "claude"
         case .codex: return "codex"
-        case let .source(id): return "source:" + id
+        case let .source(id, currency): return "source:" + id + (currency.map { ":" + $0 } ?? "")
         }
+    }
+
+    var sourceID: String? {
+        if case let .source(id, _) = self { return id } else { return nil }
     }
 }
 
@@ -223,8 +230,8 @@ enum ClaudeQuotaSettings {
     /// A source was deleted: nothing keeps pointing at it.
     static func sourceRemoved(_ id: String, isLast: Bool) {
         let defaults = UserDefaults.standard
-        if leftSlot == .source(id) { defaults.set(QuotaSlotChoice.none.rawValue, forKey: leftSlotKey) }
-        if rightSlot == .source(id) { defaults.set(QuotaSlotChoice.none.rawValue, forKey: rightSlotKey) }
+        if leftSlot.sourceID == id { defaults.set(QuotaSlotChoice.none.rawValue, forKey: leftSlotKey) }
+        if rightSlot.sourceID == id { defaults.set(QuotaSlotChoice.none.rawValue, forKey: rightSlotKey) }
         // Its alert marks and watched reset times.
         let prefix = ClaudeQuotaReading.Provider.source(id: id, name: "").storageKey + "."
         for key in [ClaudeQuotaAlertSettings.marksKey, ClaudeQuotaAlertSettings.resetWatchKey] {
@@ -331,8 +338,9 @@ struct ClaudeQuotaReading: Equatable {
         case sevenDay
         /// A Codex window of any other length.
         case minutes(Int)
-        /// An amount left instead of a window (`ClaudeQuotaReading.balance`).
-        case balance
+        /// An amount left instead of a window (`ClaudeQuotaReading.balance`), with
+        /// its currency (ISO code) when the service holds money in several.
+        case balance(currency: String?)
 
         init(windowMinutes: Int) {
             switch windowMinutes {
@@ -410,7 +418,10 @@ struct ClaudeQuotaReading: Equatable {
     }
 
     /// The window in stored alert marks: like `label`, but the same in every language.
-    var storageLabel: String { kind == .balance ? "balance" : label }
+    var storageLabel: String {
+        guard case let .balance(currency) = kind else { return label }
+        return currency.map { "balance-" + $0 } ?? "balance"
+    }
 
     var spokenWindow: String {
         switch kind {
@@ -436,7 +447,7 @@ extension ClaudeQuotaReading {
     /// A balance as a reading. It has no percentage, so `usedPercentage` only
     /// carries its state for the colours and the alerts: fine (0), below the
     /// user's amount (the low alert's threshold), nothing left (100).
-    init(balance: QuotaBalance, lowBalance: Double?, provider: Provider, cachedAt: Date) {
+    init(balance: QuotaBalance, currency: String?, lowBalance: Double?, provider: Provider, cachedAt: Date) {
         let left = balance.remaining
         let state: Double
         if let left, left <= 0 {
@@ -446,7 +457,7 @@ extension ClaudeQuotaReading {
         } else {
             state = 0
         }
-        self.init(kind: .balance, usedPercentage: state, resetsAt: nil, provider: provider, cachedAt: cachedAt, showsProvider: true)
+        self.init(kind: .balance(currency: currency), usedPercentage: state, resetsAt: nil, provider: provider, cachedAt: cachedAt, showsProvider: true)
         self.balance = Balance(
             text: QuotaSourceText.amount(balance),
             shortText: left.map(QuotaAmountText.short) ?? "∞",
@@ -1357,11 +1368,12 @@ final class ClaudeQuotaModel: ObservableObject {
         case .none: return nil
         case .claude: return singleClaudeReading.map { marked($0) }
         case .codex: return singleCodexReading
-        case let .source(id):
+        case let .source(id, currency):
             let model = QuotaSourceModel.shared
             guard let source = model.sources.first(where: { $0.id == id }) else { return nil }
             let readings = model.readings(of: source)
-            let windows = readings.filter { $0.kind != .balance }
+            if let currency { return readings.first { $0.kind == .balance(currency: currency) } }
+            let windows = readings.filter { $0.balance == nil }
             guard !windows.isEmpty else { return readings.first }
             switch window {
             case .fiveHour: return windows.first

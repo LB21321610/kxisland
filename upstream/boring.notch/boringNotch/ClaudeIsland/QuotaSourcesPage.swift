@@ -160,7 +160,7 @@ private struct QuotaSourceBlock: View {
     private func tint(_ balance: QuotaBalance) -> Color {
         guard let left = balance.remaining else { return .white }
         if left <= 0 { return ClaudeQuotaAlertStyle.usedUp }
-        if let low = source.lowBalance, left < low { return ClaudeQuotaAlertStyle.low }
+        if let low = source.lowBalance(in: balance.unit), left < low { return ClaudeQuotaAlertStyle.low }
         return .white
     }
 

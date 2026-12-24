@@ -65,6 +65,8 @@ let both = newAPI(#""total_granted":5000000,"total_used":0,"total_available":500
 equal("two balances", both.balances.count, 2)
 equal("the smaller one is the main one", both.mainBalance?.remaining, 3)
 equal("which is the account's", both.mainBalance?.scope, .account)
+equal("same unit: one amount", both.mainBalances.count, 1)
+equal("one unit: nothing to remember", both.fundedCurrencies, [])
 let unlimitedUser = newAPI(#""total_used":10,"total_available":-10,"unlimited_quota":true,"user_quota":{"total_available":1500000,"total_used":0}"#)!
 equal("unlimited key shows the account", unlimitedUser.mainBalance?.remaining, 3)
 equal("and only that", unlimitedUser.balances.count, 1)
@@ -121,6 +123,22 @@ let deepSeek = P.deepSeek(json(#"""
 equal("the currency with money", deepSeek.mainBalance?.unit, cny)
 equal("text amounts", deepSeek.mainBalance?.remaining, 110)
 equal("both currencies kept", deepSeek.balances.count, 2)
+equal("both currencies shown", deepSeek.mainBalances.map(\.remaining), [110, 0])
+equal("the empty one never held money", deepSeek.fundedCurrencies, ["CNY"])
+equal("so it does not alert", deepSeek.watchedBalances(funded: ["CNY"]).map(\.unit), [cny])
+equal("one that ran out does", deepSeek.watchedBalances(funded: ["USD", "CNY"]).map(\.unit), [cny, usd])
+let twoCurrencies = P.deepSeek(json(#"""
+{"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"5.00"},{"currency":"CNY","total_balance":"3.27"}]}
+"""#), now: now)!
+equal("money in both: both shown, never compared", twoCurrencies.mainBalances.map(\.remaining), [5, 3.27])
+equal("in their own units", twoCurrencies.mainBalances.map(\.unit), [usd, cny])
+equal("the first is the main one", twoCurrencies.mainBalance?.unit, usd)
+equal("both hold money", twoCurrencies.fundedCurrencies, ["USD", "CNY"])
+equal("both alert", twoCurrencies.watchedBalances(funded: []).count, 2)
+let noMoney = P.deepSeek(json(#"{"balance_infos":[{"currency":"USD","total_balance":"0.00"},{"currency":"CNY","total_balance":"0.00"}]}"#), now: now)!
+equal("nothing in either: one alert", noMoney.watchedBalances(funded: []).map(\.unit), [usd])
+equal("nothing left: the one that held money", noMoney.watchedBalances(funded: ["CNY"]).map(\.unit), [cny])
+equal("only DeepSeek has several currencies", QuotaSourceKind.allCases.filter { !$0.currencies.isEmpty }, [.deepSeek])
 check("empty list", P.deepSeek(json(#"{"balance_infos":[]}"#), now: now) == nil)
 equal("Kimi", P.moonshot(json(#"{"code":0,"data":{"available_balance":49.58,"voucher_balance":46.5,"cash_balance":3}}"#), currency: "CNY", now: now)?.mainBalance?.remaining, 49.58)
 check("Kimi error", P.moonshot(json(#"{"error":{}}"#), currency: "CNY", now: now) == nil)

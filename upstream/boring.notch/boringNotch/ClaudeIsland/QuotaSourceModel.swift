@@ -26,10 +26,20 @@ struct QuotaSource: Codable, Identifiable, Equatable, Sendable {
     var address: String?
     /// Alert when the balance falls below this, in the source's own unit.
     var lowBalance: Double?
+    /// The same per currency (ISO code), for a service with several. Nil in a
+    /// source saved before there was one amount each: `lowBalance` is for all.
+    var lowBalances: [String: Double]?
     /// What the relay was found to run.
     var backend: QuotaRelayBackend?
+    /// The currencies that have held money, for a service with several.
+    var fundedCurrencies: [String]?
 
     var base: URL? { kind.officialBase ?? address.flatMap(QuotaSourceAddress.normalize) }
+
+    func lowBalance(in unit: QuotaUnit) -> Double? {
+        guard let lowBalances, let code = unit.currencyCode else { return lowBalance }
+        return lowBalances[code]
+    }
 }
 
 enum QuotaSourceSettings {
@@ -256,11 +266,16 @@ final class QuotaSourceModel: ObservableObject {
             nextRead[id] = now.addingTimeInterval(Self.interval)
             snapshots[id] = snapshot
             if errors[id] != nil { errors[id] = nil }
-            if sources[index].backend != snapshot.backend {
-                sources[index].backend = snapshot.backend
+            var found = sources[index]
+            found.backend = snapshot.backend
+            let funded = found.fundedCurrencies ?? []
+            let new = snapshot.fundedCurrencies.filter { !funded.contains($0) }
+            if !new.isEmpty { found.fundedCurrencies = funded + new }
+            if found != sources[index] {
+                sources[index] = found
                 persist()
             }
-            ClaudeQuotaAlertModel.shared.evaluate(readings(of: sources[index]), now: now)
+            ClaudeQuotaAlertModel.shared.evaluate(watchedReadings(of: found), now: now)
         case let .failure(error):
             switch error {
             case let .rateLimited(retryAfter):
@@ -313,6 +328,9 @@ final class QuotaSourceModel: ObservableObject {
             keys = updated
         }
         let old = sources.first { $0.id == source.id }
+        // Another key can be another account.
+        var source = source
+        source.fundedCurrencies = key == nil && old?.kind == source.kind ? old?.fundedCurrencies : nil
         if let index = sources.firstIndex(where: { $0.id == source.id }) {
             sources[index] = source
         } else {
@@ -327,7 +345,7 @@ final class QuotaSourceModel: ObservableObject {
         } else {
             // Only the name or the alert amount: nothing to ask again.
             objectWillChange.send()
-            if snapshots[source.id] != nil { ClaudeQuotaAlertModel.shared.evaluate(readings(of: source)) }
+            if snapshots[source.id] != nil { ClaudeQuotaAlertModel.shared.evaluate(watchedReadings(of: source)) }
         }
         return true
     }
@@ -374,18 +392,29 @@ final class QuotaSourceModel: ObservableObject {
         return now.timeIntervalSince(at) > ClaudeQuotaSettings.staleAfter
     }
 
-    /// Everything a source limits: its windows, shortest first, then its balance.
+    /// Everything a source limits: its windows, shortest first, then its
+    /// balance (one for each currency).
     func readings(of source: QuotaSource) -> [ClaudeQuotaReading] {
         guard let snapshot = snapshots[source.id] else { return [] }
+        return readings(of: source, snapshot, balances: snapshot.mainBalances)
+    }
+
+    /// The same for the alerts: without currencies that never held money.
+    private func watchedReadings(of source: QuotaSource) -> [ClaudeQuotaReading] {
+        guard let snapshot = snapshots[source.id] else { return [] }
+        return readings(of: source, snapshot, balances: snapshot.watchedBalances(funded: source.fundedCurrencies ?? []))
+    }
+
+    private func readings(of source: QuotaSource, _ snapshot: QuotaSourceSnapshot, balances: [QuotaBalance]) -> [ClaudeQuotaReading] {
         let provider = ClaudeQuotaReading.Provider.source(id: source.id, name: source.name)
-        var result = snapshot.windows.map {
+        let windows = snapshot.windows.map {
             ClaudeQuotaReading(kind: .init(windowMinutes: $0.minutes), usedPercentage: $0.usedPercentage, resetsAt: $0.resetsAt,
                                provider: provider, cachedAt: snapshot.fetchedAt, showsProvider: true)
         }
-        if let balance = snapshot.mainBalance, balance.remaining != nil || balance.isUnlimited {
-            result.append(ClaudeQuotaReading(balance: balance, lowBalance: source.lowBalance, provider: provider, cachedAt: snapshot.fetchedAt))
+        return windows + balances.filter { $0.remaining != nil || $0.isUnlimited }.map {
+            ClaudeQuotaReading(balance: $0, currency: source.kind.currencies.isEmpty ? nil : $0.unit.currencyCode,
+                               lowBalance: source.lowBalance(in: $0.unit), provider: provider, cachedAt: snapshot.fetchedAt)
         }
-        return result
     }
 
     #if DEBUG
@@ -410,7 +439,7 @@ final class QuotaSourceModel: ObservableObject {
             if item.snapshot != nil || item.error != nil { nextRead[item.source.id] = .distantFuture; lastRead[item.source.id] = .distantFuture }
         }
         restartTimer()
-        for source in sources where snapshots[source.id] != nil { ClaudeQuotaAlertModel.shared.evaluate(readings(of: source)) }
+        for source in sources where snapshots[source.id] != nil { ClaudeQuotaAlertModel.shared.evaluate(watchedReadings(of: source)) }
     }
     #endif
 }
@@ -476,14 +505,20 @@ enum QuotaSourceText {
         return parts.joined(separator: " · ")
     }
 
-    /// "$8.00 left", "5h 12% · 7d 44%", for the settings list.
+    /// "US Dollar", in the app's language.
+    static func currency(_ code: String) -> String {
+        Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en").localizedString(forCurrencyCode: code) ?? code
+    }
+
+    /// "$8.00 left", "$5.00 · ¥20.00 left", "5h 12% · 7d 44%", for the settings list.
     static func summary(_ snapshot: QuotaSourceSnapshot) -> String {
         var parts = snapshot.windows.map {
             "\(ClaudeQuotaReading(kind: .init(windowMinutes: $0.minutes), usedPercentage: 0, resetsAt: nil).label.lowercased()) \(Int($0.usedPercentage.rounded()))%"
         }
         if let balance = snapshot.mainBalance {
             if balance.remaining != nil {
-                parts.append(String(localized: "\(amount(balance)) left"))
+                let amounts = snapshot.mainBalances.map(amount).joined(separator: " · ")
+                parts.append(String(localized: "\(amounts) left"))
             } else if balance.isUnlimited {
                 parts.append(amount(balance))
             } else {

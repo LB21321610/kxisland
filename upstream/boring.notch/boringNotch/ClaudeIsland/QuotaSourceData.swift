@@ -39,6 +39,10 @@ enum QuotaSourceKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .zaiGlobal: return URL(string: "https://api.z.ai")
         }
     }
+
+    /// ISO codes, for a service whose account holds a separate balance in each
+    /// of several currencies; empty when there is only one.
+    var currencies: [String] { self == .deepSeek ? ["USD", "CNY"] : [] }
 }
 
 /// The software a relay site runs.
@@ -74,6 +78,10 @@ enum QuotaUnit: Equatable, Sendable {
         case let .symbol(symbol): return symbol
         case .tokens, .unknown: return ""
         }
+    }
+
+    var currencyCode: String? {
+        if case let .currency(code) = self { return code } else { return nil }
     }
 }
 
@@ -116,14 +124,40 @@ struct QuotaSourceSnapshot: Equatable, Sendable {
 
     var isEmpty: Bool { windows.isEmpty && balances.isEmpty }
 
-    /// The balance that runs out first: a key's own limit and the account's
-    /// balance both apply, so the smaller one is what can still be spent.
-    /// Amounts in another unit are never compared.
-    var mainBalance: QuotaBalance? {
-        guard let first = balances.first(where: { $0.remaining != nil }) else { return balances.first }
-        return balances
-            .filter { $0.remaining != nil && $0.unit == first.unit }
-            .min { ($0.remaining ?? 0) < ($1.remaining ?? 0) }
+    /// In each unit the balance that runs out first: a key's own limit and the
+    /// account's balance both apply, so the smaller one is what can still be
+    /// spent. Amounts in different units are separate money (DeepSeek's dollars
+    /// and yuan) and are never compared.
+    var mainBalances: [QuotaBalance] {
+        var result: [QuotaBalance] = []
+        for balance in balances {
+            guard let left = balance.remaining else { continue }
+            if let index = result.firstIndex(where: { $0.unit == balance.unit }) {
+                if left < result[index].remaining ?? 0 { result[index] = balance }
+            } else {
+                result.append(balance)
+            }
+        }
+        return result.isEmpty ? Array(balances.prefix(1)) : result
+    }
+
+    var mainBalance: QuotaBalance? { mainBalances.first }
+
+    /// The currencies that hold money (or owe some), when there are several.
+    var fundedCurrencies: [String] {
+        let all = mainBalances
+        return all.count < 2 ? [] : all.filter { $0.remaining != 0 }.compactMap(\.unit.currencyCode)
+    }
+
+    /// The balances that can run out. A currency that never held money
+    /// (`funded`: those that did) is always at 0 and must not alert.
+    func watchedBalances(funded: [String]) -> [QuotaBalance] {
+        let all = mainBalances
+        guard all.count > 1 else { return all }
+        let watched = all.filter { balance in
+            balance.remaining != 0 || balance.unit.currencyCode.map(funded.contains) == true
+        }
+        return watched.isEmpty ? Array(all.prefix(1)) : watched
     }
 }
 

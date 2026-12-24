@@ -71,7 +71,17 @@ struct QuotaSlotSettingsRows: View {
             Text("Nothing").tag(QuotaSlotChoice.none)
             Text(verbatim: "Claude").tag(QuotaSlotChoice.claude)
             Text(verbatim: "Codex").tag(QuotaSlotChoice.codex)
-            ForEach(model.sources) { Text(verbatim: $0.name).tag(QuotaSlotChoice.source($0.id)) }
+            ForEach(model.sources) { source in
+                if source.kind.currencies.isEmpty {
+                    Text(verbatim: source.name).tag(QuotaSlotChoice.source(source.id))
+                } else {
+                    // The first currency that holds money, or a fixed one.
+                    Text(verbatim: "\(source.name) · \(String(localized: "Automatic"))").tag(QuotaSlotChoice.source(source.id))
+                    ForEach(source.kind.currencies, id: \.self) { code in
+                        Text(verbatim: "\(source.name) · \(QuotaSourceText.currency(code))").tag(QuotaSlotChoice.source(source.id, currency: code))
+                    }
+                }
+            }
         }
     }
 }
@@ -84,6 +94,8 @@ struct QuotaSourceDraft: Identifiable {
     var name: String
     var address: String
     var low: String
+    /// The same per currency (ISO code), for a service with several.
+    var lows: [String: String] = [:]
 
     init() {
         id = UUID().uuidString
@@ -100,7 +112,12 @@ struct QuotaSourceDraft: Identifiable {
         kind = source.kind
         name = source.name
         address = source.address ?? ""
-        low = source.lowBalance.map { $0 == $0.rounded() ? String(Int($0)) : String($0) } ?? ""
+        low = Self.text(source.lowBalance)
+        for code in kind.currencies { lows[code] = Self.text(source.lowBalance(in: .currency(code))) }
+    }
+
+    private static func text(_ amount: Double?) -> String {
+        amount.map { $0 == $0.rounded() ? String(Int($0)) : String($0) } ?? ""
     }
 
     var base: URL? { kind.officialBase ?? QuotaSourceAddress.normalize(address) }
@@ -111,8 +128,13 @@ struct QuotaSourceDraft: Identifiable {
         return QuotaSourceAddress.sameOrigin(old, base)
     }
 
-    var lowBalance: Double? { QuotaSourceParser.number(low).flatMap { $0 > 0 ? $0 : nil } }
-    var isLowValid: Bool { low.trimmingCharacters(in: .whitespaces).isEmpty || lowBalance != nil }
+    private static func amount(_ text: String) -> Double? { QuotaSourceParser.number(text).flatMap { $0 > 0 ? $0 : nil } }
+
+    /// Only the fields that are shown count.
+    var isLowValid: Bool {
+        let shown = kind.currencies.isEmpty ? [low] : kind.currencies.map { lows[$0] ?? "" }
+        return shown.allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty || Self.amount($0) != nil }
+    }
 
     /// GLM plans have windows, not a balance.
     var hasBalance: Bool { kind != .zhipuCN && kind != .zaiGlobal }
@@ -122,7 +144,8 @@ struct QuotaSourceDraft: Identifiable {
         return QuotaSource(
             id: id, kind: kind, name: typed.isEmpty ? QuotaSourceText.defaultName(kind, base: base) : typed,
             address: kind == .relay ? base?.absoluteString : nil,
-            lowBalance: hasBalance ? lowBalance : nil,
+            lowBalance: hasBalance && kind.currencies.isEmpty ? Self.amount(low) : nil,
+            lowBalances: kind.currencies.isEmpty ? nil : lows.compactMapValues(Self.amount),
             backend: original?.kind == kind && original?.base == base ? original?.backend : nil
         )
     }
@@ -170,7 +193,20 @@ private struct QuotaSourceEditor: View {
                 }
                 if draft.hasBalance {
                     field("Alert below") {
-                        TextField("Alert below", text: $draft.low, prompt: Text("Amount, empty for no alert"))
+                        if draft.kind.currencies.isEmpty {
+                            TextField("Alert below", text: $draft.low, prompt: Text("Amount, empty for no alert"))
+                        } else {
+                            VStack(spacing: 6) {
+                                ForEach(draft.kind.currencies, id: \.self) { code in
+                                    HStack(spacing: 6) {
+                                        Text(verbatim: QuotaUnit.currency(code).symbol)
+                                            .frame(width: 12)
+                                            .accessibilityHidden(true)
+                                        TextField(QuotaSourceText.currency(code), text: Binding { draft.lows[code] ?? "" } set: { draft.lows[code] = $0 }, prompt: Text("Amount, empty for no alert"))
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
