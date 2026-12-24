@@ -138,7 +138,7 @@ equal("both alert", twoCurrencies.watchedBalances(funded: []).count, 2)
 let noMoney = P.deepSeek(json(#"{"balance_infos":[{"currency":"USD","total_balance":"0.00"},{"currency":"CNY","total_balance":"0.00"}]}"#), now: now)!
 equal("nothing in either: one alert", noMoney.watchedBalances(funded: []).map(\.unit), [usd])
 equal("nothing left: the one that held money", noMoney.watchedBalances(funded: ["CNY"]).map(\.unit), [cny])
-equal("only DeepSeek has several currencies", QuotaSourceKind.allCases.filter { !$0.currencies.isEmpty }, [.deepSeek])
+equal("services with several currencies", QuotaSourceKind.allCases.filter { !$0.currencies.isEmpty }, [.deepSeek, .venice])
 check("empty list", P.deepSeek(json(#"{"balance_infos":[]}"#), now: now) == nil)
 equal("Kimi", P.moonshot(json(#"{"code":0,"data":{"available_balance":49.58,"voucher_balance":46.5,"cash_balance":3}}"#), currency: "CNY", now: now)?.mainBalance?.remaining, 49.58)
 check("Kimi error", P.moonshot(json(#"{"error":{}}"#), currency: "CNY", now: now) == nil)
@@ -160,6 +160,149 @@ equal("GLM plan", plan.plan, "pro")
 equal("GLM without a plan", glm(#"{"code":500,"success":false,"msg":"当前用户不存在coding plan"}"#), .failure(.noPlan))
 equal("GLM wrong key, answered with 200", glm(#"{"code":401,"success":false,"msg":"x"}"#), .failure(.unauthorized))
 equal("GLM something else", glm("[]"), .failure(.unsupported))
+
+// MARK: The catalogue
+
+for kind in QuotaSourceKind.allCases {
+    check("\(kind.rawValue) has an address or asks for one", (kind.officialBase == nil) == (kind.group == .ownAddress))
+    check("\(kind.rawValue) only over https", kind.officialBase?.scheme ?? "https" == "https")
+}
+// Stored in the settings: these must never change.
+equal("stored names", ["relay", "deepSeek", "moonshotCN", "moonshotGlobal", "openRouter", "zhipuCN", "zaiGlobal"].compactMap(QuotaSourceKind.init).count, 7)
+check("a login never goes to an address the user typed", QuotaSourceKind.allCases.allSatisfy { $0.usesKey || !$0.allowsOtherAddress })
+equal("team ID", QuotaSourceOptions.normalizeTeam(" ab-12_C "), "ab-12_C")
+check("nothing else in a team ID", ["", "a/b", "..", "a?b", "é"].allSatisfy { QuotaSourceOptions.normalizeTeam($0) == nil })
+
+func join(_ base: String, _ path: String) -> String? { QuotaSourceAddress.join(URL(string: base)!, path)?.absoluteString }
+equal("joins", join("https://a.com", "/api/v1/key"), "https://a.com/api/v1/key")
+equal("does not repeat the start", join("https://a.com/api", "/api/v1/key"), "https://a.com/api/v1/key")
+equal("nor two steps of it", join("https://a.com/x/api/v1/", "/api/v1/key"), "https://a.com/x/api/v1/key")
+equal("a proxy's own path stays", join("https://a.com/proxy", "/v1/usage?a=b"), "https://a.com/proxy/v1/usage?a=b")
+equal("a host is not a path", join("https://api", "/api/v1"), "https://api/api/v1")
+func endpoint(_ text: String) -> String? { QuotaSourceAddress.endpoint(text)?.absoluteString }
+equal("a custom address is kept", endpoint(" a.com/v1/me?x=1 "), "https://a.com/v1/me?x=1")
+equal("custom: no plain http", endpoint("http://a.com/me"), nil)
+equal("custom: no user name", endpoint("https://u:p@a.com/me"), nil)
+
+// MARK: MiMo
+
+let miMo = P.miMoPlan(json(#"{"object":"token_plan","plan_code":"pro","period":{"start_at":"2026-12-01 00:00:00","end_at":"2026-12-31 00:00:00"},"quota":{"total_credits":10000000,"used_credits":1500000,"remaining_credits":8500000}}"#), now: now)!
+equal("MiMo plan used", miMo.windows.map(\.usedPercentage), [15])
+equal("MiMo plan credits", miMo.windows[0].credits, .init(remaining: 8_500_000, total: 10_000_000))
+equal("MiMo plan period", miMo.windows[0].minutes, 43_200)
+equal("MiMo plan end, UTC", miMo.windows[0].resetsAt, ISO8601DateFormatter().date(from: "2026-12-31T00:00:00Z"))
+equal("MiMo plan name", miMo.plan, "pro")
+check("MiMo: another answer", P.miMoPlan(json(#"{"object":"balance"}"#), now: now) == nil && P.miMoPlan(json(#"{"object":"token_plan","quota":{}}"#), now: now) == nil)
+let miMoMoney = P.miMoBalance(json(#"{"object":"balance","balance_infos":[{"currency":"CNY","frozen_balance":"0.50","total_available":"500.50"}]}"#), now: now)!
+equal("MiMo balance without the frozen part", miMoMoney.mainBalance?.remaining, 500)
+equal("MiMo in yuan", miMoMoney.mainBalance?.unit, cny)
+
+// MARK: Grok and xAI
+
+func grokLogin(_ text: String) -> Result<String, QuotaSourceError> { P.grokLogin(json(text), now: now) }
+equal("Grok login: the subscription's first", grokLogin(#"{"https://accounts.x.ai/sign-in":{"key":"old"},"https://auth.x.ai::c":{"key":"new","expires_at":"2099-01-01T00:00:00Z"}}"#), .success("new"))
+equal("Grok login ran out", grokLogin(#"{"https://auth.x.ai::c":{"key":"new","expires_at":"2020-01-01T00:00:00Z"}}"#), .failure(.needsLogin("grok")))
+equal("no Grok login", grokLogin("{}"), .failure(.needsLogin("grok login")))
+let grok = P.grokPlan(json(#"{"config":{"creditUsagePercent":30.5,"currentPeriod":{"start":"2026-12-20T00:00:00Z","end":"2026-12-27T00:00:00Z"},"subscriptionTier":"SuperGrok","prepaidBalance":{"val":1250}}}"#), now: now)!
+equal("Grok week", grok.windows.map(\.minutes), [10_080])
+equal("Grok used", grok.windows[0].usedPercentage, 30.5)
+equal("Grok extra money, from cents", grok.mainBalance?.remaining, 12.5)
+equal("Grok plan", grok.plan, "SuperGrok")
+check("Grok without a percentage is not 0%", P.grokPlan(json(#"{"config":{"currentPeriod":{"start":"2026-12-20T00:00:00Z","end":"2026-12-27T00:00:00Z"}}}"#), now: now) == nil)
+equal("xAI: paid in is negative", P.xAI(balance: json(#"{"total":{"val":"-1000"}}"#), preview: nil, now: now)?.mainBalance?.remaining, 10)
+equal("xAI: less what this month used", P.xAI(balance: json(#"{"total":{"val":"-1000"}}"#), preview: json(#"{"coreInvoice":{"amountAfterVat":"0","prepaidCreditsUsed":{"val":"-250"}}}"#), now: now)?.mainBalance?.remaining, 7.5)
+check("xAI without a total", P.xAI(balance: json("{}"), preview: nil, now: now) == nil)
+
+// MARK: Gemini
+
+let agyReport = #"""
+{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[
+{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":0.89,"reset_time":"2026-09-17T02:38:46Z"},{"id":"3p-5h","window":"5h","remaining_fraction":1.0,"reset_time":"1970-01-01T00:00:00Z"}]},
+{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.86,"reset_time":"2026-09-17T18:40:27Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":0.95},{"id":"x-5h","window":"5h","disabled":true,"remaining_fraction":0.1}]}]}}}
+"""#
+let agy = P.antigravity(json(agyReport), now: now)!
+equal("Antigravity: Gemini first", agy.windows.map { $0.pool ?? "" }, ["Gemini", "Gemini", "Claude/GPT", "Claude/GPT"])
+equal("Antigravity windows", agy.windows.map(\.minutes), [300, 10_080, 300, 10_080])
+check("Antigravity used", close(agy.windows[0].usedPercentage, 5) && close(agy.windows[1].usedPercentage, 14))
+check("1970 is not a reset time", agy.windows[2].resetsAt == nil)
+check("Antigravity failed", P.antigravity(json(#"{"status":"ERROR","command":{"name":"usage","data":{"groups":[]}}}"#), now: now) == nil)
+let geminiDay = P.geminiQuota(json(#"{"buckets":[{"modelId":"gemini-3-pro","remainingFraction":0.6},{"modelId":"gemini-3-pro-x","remainingFraction":0.2},{"modelId":"gemini-3-flash","remainingFraction":1},{"modelId":"other","remainingFraction":0}]}"#), plan: nil, now: now)!
+equal("Gemini CLI: a family is as full as its fullest model", geminiDay.windows.map { "\($0.pool!) \(Int($0.usedPercentage))" }, ["Pro 80", "Flash 0"])
+equal("Gemini CLI login", P.geminiLogin(json(#"{"access_token":"t","expiry_date":1800000060000}"#), now: now), .success("t"))
+equal("Gemini CLI login ran out", P.geminiLogin(json(#"{"access_token":"t","expiry_date":1799999940000}"#), now: now), .failure(.needsLogin("gemini")))
+let geminiKey = P.geminiKey(json(#"{"models":[]}"#), now: now)!
+check("a Gemini key works but has no balance", geminiKey.isKeyOnly && !geminiKey.isEmpty && geminiKey.mainBalance == nil)
+check("Antigravity CLI versions", QuotaSourceLocal.isRecent(json("agy 1.5.22")) && QuotaSourceLocal.isRecent(json("2.0.0")) && !QuotaSourceLocal.isRecent(json("1.5.21")) && !QuotaSourceLocal.isRecent(json("?")))
+
+// MARK: Plans
+
+let kimiCode = P.kimiCode(json(#"{"user":{"membership":{"level":"LEVEL_BASIC"}},"usage":{"limit":"100","used":"40","resetTime":"2026-12-27T00:00:00Z"},"limits":[{"window":{"duration":300,"timeUnit":"TIME_UNIT_MINUTE"},"detail":{"limit":"50","remaining":"45"}}]}"#), now: now)!
+equal("Kimi Code windows", kimiCode.windows.map(\.minutes), [300, 10_080])
+equal("Kimi Code used", kimiCode.windows.map(\.usedPercentage), [10, 40])
+equal("Kimi Code plan", kimiCode.plan, "Moderato")
+equal("Kimi Code, newer answer", P.kimiCode(json(#"{"usages":{"limit_5h":{"used_ratio":0.5},"limit_7d":{"used_ratio":0.25},"limit_month_total":{"used_ratio":0.1}}}"#), now: now)?.windows.map(\.usedPercentage), [50, 25, 10])
+check("Kimi Code: nothing known", P.kimiCode(json("{}"), now: now) == nil)
+
+func miniMax(_ text: String) -> Result<QuotaSourceSnapshot, QuotaSourceError> { P.miniMax(json(text), now: now) }
+let miniMaxPlan = try! miniMax(#"{"model_remains":[{"model_name":"general","current_interval_used_percent":"8%","current_interval_total_percent":"100%","current_interval_status":1,"end_time":1796731215319,"current_weekly_used_percent":"45%","current_weekly_total_percent":"150%","current_weekly_status":1}],"base_resp":{"status_code":0}}"#).get()
+equal("MiniMax used, with a raised limit", miniMaxPlan.windows.map(\.usedPercentage), [8, 30])
+equal("MiniMax reset, milliseconds", miniMaxPlan.windows[0].resetsAt.map { Int($0.timeIntervalSince1970) }, 1_796_731_215)
+equal("MiniMax without a 5-hour limit", try? miniMax(#"{"model_remains":[{"model_name":"general","current_interval_status":3,"current_interval_used_percent":"0%","current_weekly_status":1,"current_weekly_used_percent":"5%"}]}"#).get().windows.map(\.minutes), [10_080])
+equal("MiniMax wrong key, answered with 200", miniMax(#"{"base_resp":{"status_code":1016,"status_msg":"invalid api key"}}"#), .failure(.unauthorized))
+let step = try! P.stepPlan(json(#"{"plan":{"name":"Plus"},"quota":{"windows":[],"credit_buckets":[{"type":"subscription","total":"1600000000","remaining":"400000000","resets_at_ms":null,"expires_at_ms":1769875200000}]}}"#), now: now).get()
+equal("Step Plan used", step.windows.map(\.usedPercentage), [75])
+equal("Step Plan ends", step.windows[0].resetsAt, Date(timeIntervalSince1970: 1_769_875_200))
+equal("no Step Plan", P.stepPlan(json(#"{"quota":{"credit_buckets":[]}}"#), now: now), .failure(.noPlan))
+let copilot = try! P.copilot(json(#"{"copilot_plan":"individual","quota_reset_date":"2027-01-01","quota_snapshots":{"premium_interactions":{"entitlement":300,"remaining":75,"percent_remaining":25,"unlimited":false},"chat":{"unlimited":true}}}"#), now: now).get()
+equal("Copilot used", copilot.windows.map(\.usedPercentage), [75])
+equal("Copilot reset", copilot.windows[0].resetsAt, ISO8601DateFormatter().date(from: "2027-01-01T00:00:00Z"))
+equal("Copilot 0 of 0 is no quota", P.copilot(json(#"{"quota_snapshots":{"chat":{"entitlement":0,"remaining":0,"percent_remaining":100}}}"#), now: now), .failure(.unsupported))
+equal("OpenCode Go", P.openCodeGo(json(#"{"usage":{"rolling":{"percent":30},"weekly":{"percent":100},"monthly":{"percent":50}}}"#), now: now)?.windows.map(\.usedPercentage), [30, 100, 50])
+equal("Synthetic, older plan", P.synthetic(json(#"{"rollingFiveHourLimit":{"remaining":600,"max":750},"weeklyTokenLimit":{"percentRemaining":0.75}}"#), now: now)?.windows.map(\.usedPercentage), [20, 25])
+equal("Synthetic, newer plan: points below 1", P.synthetic(json(#"{"planWeeklyLimit":{"percentRemaining":0.5}}"#), now: now)?.windows.map(\.usedPercentage), [99.5])
+
+// MARK: Balances
+
+equal("StepFun", P.stepFun(json(#"{"object":"account","balance":26.5}"#), now: now)?.mainBalance?.remaining, 26.5)
+let vercel = P.vercel(json(#"{"balance":"95.50","total_used":"4.50","token_pass":{"granted":"20","remaining":"5","resets_at":"2027-01-01T00:00:00Z","window":{"limit":"4","used":"1"}}}"#), now: now)!
+equal("Vercel credits", vercel.mainBalance?.remaining, 95.5)
+equal("Vercel Token Pass", vercel.windows.map(\.usedPercentage), [25, 75])
+let zenMux = P.zenMux(plan: json(#"{"success":true,"data":{"plan":{"tier":"pro"},"quota_5_hour":{"usage_percentage":0.25},"quota_7_day":{"usage_percentage":0.5}}}"#), balance: nil, now: now)!
+equal("ZenMux windows", zenMux.windows.map(\.usedPercentage), [25, 50])
+equal("Novita, ten-thousandths", P.novita(json(#"{"availableBalance":"1000000"}"#), currency: "USD", now: now)?.mainBalance?.remaining, 100)
+check("DeepInfra: paid in is negative", close(P.deepInfra(json(#"{"stripe_balance":-99.75,"recent":3.94}"#), now: now)?.mainBalance?.remaining, 95.81))
+equal("DeepInfra owes", P.deepInfra(json(#"{"stripe_balance":2,"recent":0}"#), now: now)?.mainBalance?.remaining, -2)
+let venice = P.venice(json(#"{"balances":{"diem":0,"usd":"4.5"},"diemEpochAllocation":10}"#), now: now)!
+equal("Venice: the one with money first", venice.mainBalances.map(\.unit), [usd, .currency("DIEM")])
+equal("Poe points", P.poe(json(#"{"current_point_balance":1500000}"#), now: now)?.mainBalance.map { QuotaAmountText.full($0.remaining!, unit: $0.unit) }, "1.5M")
+check("Poe without a number", P.poe(json(#"{"current_point_balance":" "}"#), now: now) == nil)
+
+// MARK: Spending
+
+equal("the month starts in UTC", P.monthStart(ISO8601DateFormatter().date(from: "2026-12-31T23:30:00-05:00")!), ISO8601DateFormatter().date(from: "2027-01-01T00:00:00Z"))
+let spend = P.monthSpend(12, now: now)
+check("spending alone is not a balance", spend.mainBalance?.remaining == nil && spend.mainBalance?.used == 12)
+equal("with a budget it is", spend.applying(budget: 50).mainBalance?.remaining, 38)
+equal("a budget changes nothing else", deepSeek.applying(budget: 50), deepSeek)
+check("an unreadable amount is not left out", P.costPage(json(#"{"data":[{"results":[{"amount":"x"}]}]}"#), inCents: true) == nil)
+
+// MARK: The user's own address
+
+let lite = P.liteLLM(key: json(#"{"info":{"spend":3,"max_budget":10}}"#), user: json(#"{"user_info":{"spend":95,"max_budget":100}}"#), now: now)!
+equal("LiteLLM: what runs out first", lite.mainBalance?.remaining, 5)
+check("LiteLLM without a budget: only what was used", P.liteLLM(key: json(#"{"info":{"spend":3,"max_budget":null}}"#), user: nil, now: now)?.mainBalance?.remaining == nil)
+func custom(_ text: String, _ change: (inout QuotaSourceOptions) -> Void) -> Result<QuotaSourceSnapshot, QuotaSourceError> {
+    var options = QuotaSourceOptions()
+    change(&options)
+    return P.custom(json(text), options: options, now: now)
+}
+let customAnswer = #"{"data":{"list":[{"left":"1250","used":750}],"total":2000,"ok":true}}"#
+equal("custom field in a list, divided", try? custom(customAnswer) { $0.remainingPath = "data.list.0.left"; $0.divisor = 100; $0.currency = "eur" }.get().mainBalance, .init(scope: .unknown, remaining: 12.5, unit: .currency("EUR")))
+equal("custom: total less used", try? custom(customAnswer) { $0.usedPath = "data.list.0.used"; $0.totalPath = "data.total" }.get().mainBalance?.remaining, 1250)
+equal("custom: a field that is not there", custom(customAnswer) { $0.remainingPath = "data.left" }, .failure(.noField))
+equal("custom: not a number", custom(customAnswer) { $0.remainingPath = "data.ok" }, .failure(.noField))
+equal("custom: used alone says nothing about what is left", custom(customAnswer) { $0.usedPath = "data.total" }, .failure(.noField))
+equal("custom: a web page", custom("<html>") { $0.remainingPath = "a" }, .failure(.unsupported))
 
 check("true is not a number", P.number(true) == nil)
 check("not a number", P.number("NaN") == nil && P.number("1e400") == nil)
@@ -202,6 +345,67 @@ equal("rate limited: no other guess", failure(await read("busy")), .rateLimited(
 equal("server error: no other guess", failure(await read("broken")), .http(502))
 equal("a redirect inside the site is followed", try? await read("moved", known: .sub2API).get().mainBalance?.remaining, 7.5)
 equal("a redirect to another host is refused", failure(await read("elsewhere")), .redirected)
+// The services added later, through the client.
+let home = FileManager.default.temporaryDirectory.appendingPathComponent("quota-tests-\(UUID().uuidString)")
+func write(_ path: String, _ text: String, mode: Int = 0o600) {
+    let file = home.appendingPathComponent(path)
+    try! FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try! Data(text.utf8).write(to: file)
+    try! FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: file.path)
+}
+write(".grok/auth.json", #"{"https://auth.x.ai::c":{"key":"grok-token","expires_at":"2099-01-01T00:00:00Z"}}"#)
+write(".gemini/oauth_creds.json", #"{"access_token":"gemini-token","expiry_date":4070908800000}"#)
+let geminiFile = try! Data(contentsOf: home.appendingPathComponent(".gemini/oauth_creds.json"))
+func client(agy: String? = nil) -> QuotaSourceClient {
+    QuotaSourceClient(local: QuotaSourceLocal(home: home, agyCandidates: [agy.map { home.appendingPathComponent($0).path } ?? "/nowhere/agy"]))
+}
+func ask(_ site: String, _ kind: QuotaSourceKind, key: String = "sk-test", _ change: (inout QuotaSourceOptions) -> Void = { _ in }) async -> Result<QuotaSourceSnapshot, QuotaSourceError> {
+    var options = QuotaSourceOptions()
+    change(&options)
+    return await client().read(kind: kind, base: base(site), key: key, options: options)
+}
+equal("MiMo plan over the net", try? await ask("mimoplan", .miMoPlanCN).get().windows.map(\.usedPercentage), [15])
+equal("MiMo balance over the net", try? await ask("mimo", .miMoAPI).get().mainBalance?.remaining, 500)
+equal("MiMo wrong key", failure(await ask("mimo", .miMoAPI, key: "tp-wrong")), .unauthorized)
+equal("a pasted API address works too", try? await ask("mimo/v1", .miMoAPI).get().mainBalance?.remaining, 500)
+equal("xAI with a team", try? await ask("xai", .xAI) { $0.team = "team-1" }.get().mainBalance?.remaining, 10)
+equal("xAI without one asks nothing", failure(await ask("xai", .xAI)), .unsupported)
+equal("Venice key without access to the bill", try? await ask("venice", .venice).get().mainBalance?.remaining, 4.5)
+equal("ZenMux without a plan", try? await ask("zenmux", .zenMux).get().mainBalance?.remaining, 12.5)
+equal("LiteLLM over the net", try? await ask("litellm", .liteLLM).get().mainBalance?.remaining, 7)
+equal("OpenAI, both pages", try? await ask("openai", .openAI).get().mainBalance?.used, 10)
+equal("OpenAI with a budget", try? await ask("openai", .openAI) { $0.budget = 25 }.get().mainBalance?.remaining, 15)
+check("Anthropic, cents, own header", close(try? await ask("anthropic", .anthropic).get().mainBalance?.used, 2))
+equal("Mistral, own header", try? await ask("mistral", .mistral).get().windows.map(\.usedPercentage), [20])
+equal("ElevenLabs, own header", try? await ask("eleven", .elevenLabs).get().windows.map(\.usedPercentage), [25])
+equal("Gemini key", try? await ask("gemini", .geminiAPI).get().isKeyOnly, true)
+equal("Gemini wrong key is a 400", failure(await ask("gemini", .geminiAPI, key: "x")), .unauthorized)
+equal("custom address, query kept", try? await ask("custom/me?unit=cent", .custom) { $0.remainingPath = "wallet.0.left"; $0.divisor = 100 }.get().mainBalance?.remaining, 12.5)
+equal("custom header", try? await ask("customheader/me", .custom) { $0.remainingPath = "left"; $0.keyHeader = .apiKey }.get().mainBalance?.remaining, 5)
+equal("a key in its own header is not sent to another host", failure(await ask("elsewhere/me", .custom) { $0.remainingPath = "left"; $0.keyHeader = .xAPIKey }), .redirected)
+equal("Grok CLI's login", try? await ask("grok", .grokCLI, key: "").get().windows.map(\.usedPercentage), [30])
+equal("Gemini CLI's login", try? await ask("geminicli", .geminiCLI, key: "").get().windows.map(\.usedPercentage), [75])
+equal("an account Google no longer serves", failure(await ask("geminiold", .geminiCLI, key: "")), .geminiRetired)
+equal("Gemini CLI's file is untouched", try! Data(contentsOf: home.appendingPathComponent(".gemini/oauth_creds.json")), geminiFile)
+
+// Pretend Antigravity CLIs.
+func askAgy(_ name: String?) async -> Result<QuotaSourceSnapshot, QuotaSourceError> {
+    await client(agy: name).read(kind: .antigravity, base: base("x"), key: "")
+}
+let version = #"if [ "$1" = --version ]; then echo "agy ${V:-1.6.0}"; exit; fi"#
+write("bin/good", "#!/bin/sh\n\(version)\n[ \"$1 $2\" = \"usage --json\" ] || exit 9\n[ \"$BROWSER\" = /usr/bin/false ] || exit 8\ncat <<'X'\n\(agyReport)\nX\n", mode: 0o700)
+write("bin/old", "#!/bin/sh\nV=1.5.21\n\(version)\ntouch '\(home.path)/asked'\n", mode: 0o700)
+write("bin/out", "#!/bin/sh\n\(version)\necho 'Please sign in with Google' >&2; exit 1\n", mode: 0o700)
+equal("Antigravity CLI is asked", try? await askAgy("bin/good").get().windows.count, 4)
+equal("no Antigravity CLI", failure(await askAgy(nil)), .needsTool("Antigravity CLI"))
+equal("an old one", failure(await askAgy("bin/old")), .needsTool("Antigravity CLI"))
+check("is not asked, it would talk to the model", !FileManager.default.fileExists(atPath: home.appendingPathComponent("asked").path))
+equal("logged out", failure(await askAgy("bin/out")), .needsLogin("agy login"))
+let begun = Date()
+check("a tool that hangs is ended", QuotaSourceLocal.run("/bin/sh", ["-c", "sleep 30 & sleep 30"], environment: [:], folder: home, timeout: 0.5) == nil && Date().timeIntervalSince(begun) < 5)
+check("and one that floods", QuotaSourceLocal.run("/usr/bin/yes", [], environment: [:], folder: home, timeout: 20) == nil && Date().timeIntervalSince(begun) < 15)
+try? FileManager.default.removeItem(at: home)
+
 let leaks = try! await URLSession.shared.data(from: base("leaks")).0
 let counts = P.object(leaks)!
 equal("no key reached the other host", P.number(counts["leaked"]), 0)

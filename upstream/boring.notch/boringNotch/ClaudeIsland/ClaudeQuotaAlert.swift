@@ -382,8 +382,10 @@ final class ClaudeQuotaAlertModel: ObservableObject {
         case watchKey(.claude): return .claude
         case watchKey(.codex): return .codex
         default:
-            return QuotaSourceModel.shared.sources.lazy
-                .map { ClaudeQuotaReading.Provider.source(id: $0.id, name: $0.name) }
+            // The same providers the readings have (one for each group of models).
+            let model = QuotaSourceModel.shared
+            return model.sources.lazy
+                .flatMap { source in model.readings(of: source).map(\.provider) + [.source(id: source.id, name: source.name)] }
                 .first { watchKey($0) == key }
         }
     }

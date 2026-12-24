@@ -38437,22 +38437,6 @@
         }
       }
     },
-    "Shows what is left at relay sites and official APIs, read every 5 minutes. Your keys are kept in this Mac's Keychain and only sent to the address of their own service. Asking for a balance uses no tokens." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows what is left at relay sites and official APIs, read every 5 minutes. Your keys are kept in this Mac's Keychain and only sent to the address of their own service. Asking for a balance uses no tokens."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示中转站和官方 API 的剩余额度，每 5 分钟读取一次。密钥只存在这台 Mac 的钥匙串里，只会发给对应服务自己的地址。查询余额不消耗 token。"
-          }
-        }
-      }
-    },
     "Add an AI service" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -38486,18 +38470,994 @@
         }
       }
     },
-    "Relay sites, DeepSeek, Kimi, OpenRouter, GLM" : {
+    "Shows what is left of plans, API balances and relay sites, read every 5 minutes. Your keys are kept in this Mac's Keychain and only sent to the address you see for their service. Asking for a balance uses no tokens." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Relay sites, DeepSeek, Kimi, OpenRouter, GLM"
+            "value" : "Shows what is left of plans, API balances and relay sites, read every 5 minutes. Your keys are kept in this Mac's Keychain and only sent to the address you see for their service. Asking for a balance uses no tokens."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "中转站、DeepSeek、Kimi、OpenRouter、智谱 GLM"
+            "value" : "显示各家套餐、API 余额和中转站的余量，每 5 分钟读取一次。密钥存在这台 Mac 的钥匙串里，只会发给该服务对应的地址。查询余量不消耗 token。"
+          }
+        }
+      }
+    },
+    "Gemini, Grok, MiMo, DeepSeek, Kimi, GLM, relay sites, your own address and more" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini, Grok, MiMo, DeepSeek, Kimi, GLM, relay sites, your own address and more"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini、Grok、小米 MiMo、DeepSeek、Kimi、智谱 GLM、中转站、自定义地址等"
+          }
+        }
+      }
+    },
+    "Your own address" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own address"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自己填地址"
+          }
+        }
+      }
+    },
+    "Plans" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plans"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "套餐"
+          }
+        }
+      }
+    },
+    "Prepaid balance" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prepaid balance"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预付余额"
+          }
+        }
+      }
+    },
+    "No balance to read" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No balance to read"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取余额"
+          }
+        }
+      }
+    },
+    "Custom (any address)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom (any address)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定义（任意地址）"
+          }
+        }
+      }
+    },
+    "Gemini (Antigravity CLI login)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini (Antigravity CLI login)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini（Antigravity CLI 登录）"
+          }
+        }
+      }
+    },
+    "Gemini CLI (work or school account)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini CLI (work or school account)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini CLI（企业或学校账号）"
+          }
+        }
+      }
+    },
+    "Grok (Grok CLI login)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grok (Grok CLI login)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grok（Grok CLI 登录）"
+          }
+        }
+      }
+    },
+    "Xiaomi MiMo Token Plan (China)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xiaomi MiMo Token Plan (China)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小米 MiMo Token Plan 套餐（中国）"
+          }
+        }
+      }
+    },
+    "Xiaomi MiMo Token Plan (Singapore)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xiaomi MiMo Token Plan (Singapore)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小米 MiMo Token Plan 套餐（新加坡）"
+          }
+        }
+      }
+    },
+    "Kimi Code (China, kimi.com)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kimi Code (China, kimi.com)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kimi Code 套餐（中国，kimi.com）"
+          }
+        }
+      }
+    },
+    "Kimi Code (international, kimi.ai)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kimi Code (international, kimi.ai)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kimi Code 套餐（国际，kimi.ai）"
+          }
+        }
+      }
+    },
+    "MiniMax plan (China, minimax.cn)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MiniMax plan (China, minimax.cn)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MiniMax 套餐（中国，minimax.cn）"
+          }
+        }
+      }
+    },
+    "MiniMax plan (international, minimax.io)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MiniMax plan (international, minimax.io)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MiniMax 套餐（国际，minimax.io）"
+          }
+        }
+      }
+    },
+    "StepFun Step Plan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "StepFun Step Plan"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "阶跃星辰 Step Plan 套餐"
+          }
+        }
+      }
+    },
+    "Xiaomi MiMo API" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xiaomi MiMo API"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小米 MiMo API"
+          }
+        }
+      }
+    },
+    "Grok API (xAI)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grok API (xAI)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grok API（xAI）"
+          }
+        }
+      }
+    },
+    "StepFun API" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "StepFun API"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "阶跃星辰 API"
+          }
+        }
+      }
+    },
+    "OpenAI API (spending)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI API (spending)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI API（消费额）"
+          }
+        }
+      }
+    },
+    "Claude API (spending)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude API (spending)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude API（消费额）"
+          }
+        }
+      }
+    },
+    "Gemini API (checks the key only)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini API (checks the key only)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini API（只检查密钥）"
+          }
+        }
+      }
+    },
+    "Uses Antigravity CLI 1.5.22 or later on this Mac, every 15 minutes. Install it and run “agy login” once." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uses Antigravity CLI 1.5.22 or later on this Mac, every 15 minutes. Install it and run “agy login” once."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用这台 Mac 上的 Antigravity CLI（1.5.22 或更新），每 15 分钟读取一次。先安装它，并运行一次“agy login”。"
+          }
+        }
+      }
+    },
+    "Uses the login of Gemini CLI on this Mac. Google only serves work and school accounts here; for a personal account choose Antigravity CLI. The login lasts an hour after Gemini CLI was last used." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uses the login of Gemini CLI on this Mac. Google only serves work and school accounts here; for a personal account choose Antigravity CLI. The login lasts an hour after Gemini CLI was last used."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用这台 Mac 上 Gemini CLI 的登录。Google 在这里只支持企业和学校账号，个人账号请选 Antigravity CLI。登录在最后一次使用 Gemini CLI 后一小时失效。"
+          }
+        }
+      }
+    },
+    "Uses the login of Grok CLI on this Mac: run “grok login” once. If it runs out, open Grok CLI to renew it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uses the login of Grok CLI on this Mac: run “grok login” once. If it runs out, open Grok CLI to renew it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用这台 Mac 上 Grok CLI 的登录：先运行一次“grok login”。登录过期后，打开 Grok CLI 即可续期。"
+          }
+        }
+      }
+    },
+    "The key of your Token Plan starts with tp-. China or Singapore is in the address shown with it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The key of your Token Plan starts with tp-. China or Singapore is in the address shown with it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token Plan 的密钥以 tp- 开头。选中国还是新加坡，看控制台里和密钥一起显示的地址。"
+          }
+        }
+      }
+    },
+    "The normal API key, which starts with sk-." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The normal API key, which starts with sk-."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "普通 API 密钥，以 sk- 开头。"
+          }
+        }
+      }
+    },
+    "Needs a management key (xAI Console > Settings > Management Keys) and the team ID. A normal API key cannot read the balance." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs a management key (xAI Console > Settings > Management Keys) and the team ID. A normal API key cannot read the balance."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要管理密钥（xAI Console > Settings > Management Keys）和团队 ID。普通 API 密钥读不了余额。"
+          }
+        }
+      }
+    },
+    "The key from the Kimi Code console, not the one of the Open Platform." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The key from the Kimi Code console, not the one of the Open Platform."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填 Kimi Code 控制台里的密钥，不是开放平台的密钥。"
+          }
+        }
+      }
+    },
+    "The key of your plan, not the pay-as-you-go one." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The key of your plan, not the pay-as-you-go one."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填套餐专用的密钥，不是按量付费的密钥。"
+          }
+        }
+      }
+    },
+    "Paste a GitHub login token: the output of “gh auth token” in Terminal. This GitHub address is not documented and may stop working." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste a GitHub login token: the output of “gh auth token” in Terminal. This GitHub address is not documented and may stop working."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘贴 GitHub 登录令牌：在终端运行“gh auth token”得到的内容。这个 GitHub 接口没有公开文档，随时可能失效。"
+          }
+        }
+      }
+    },
+    "Needs a management key; a normal API key cannot read the balance." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs a management key; a normal API key cannot read the balance."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要管理密钥，普通 API 密钥读不了余额。"
+          }
+        }
+      }
+    },
+    "Needs an admin key (sk-admin-…). OpenAI only tells what was spent: enter a monthly budget to see what is left of it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs an admin key (sk-admin-…). OpenAI only tells what was spent: enter a monthly budget to see what is left of it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要管理员密钥（sk-admin-…）。OpenAI 只提供消费额：填上每月预算，就能看到还剩多少。"
+          }
+        }
+      }
+    },
+    "Needs an admin key (sk-ant-admin…), which only organizations have. Anthropic only tells what was spent: enter a monthly budget to see what is left of it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs an admin key (sk-ant-admin…), which only organizations have. Anthropic only tells what was spent: enter a monthly budget to see what is left of it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要管理员密钥（sk-ant-admin…），只有组织账号才有。Anthropic 只提供消费额：填上每月预算，就能看到还剩多少。"
+          }
+        }
+      }
+    },
+    "Google has no way to read the balance of an API key; it is shown in AI Studio only. kxisland can check that the key works." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google has no way to read the balance of an API key; it is shown in AI Studio only. kxisland can check that the key works."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google 没有提供查询 API 密钥余额的方法，只能在 AI Studio 里看。kxisland 可以检查密钥是否有效。"
+          }
+        }
+      }
+    },
+    "The whole address that answers with JSON. Name the fields with dots, for example data.balance or list.0.amount." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The whole address that answers with JSON. Name the fields with dots, for example data.balance or list.0.amount."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填返回 JSON 的完整地址。字段用点号连接，例如 data.balance 或 list.0.amount。"
+          }
+        }
+      }
+    },
+    "The answer has no number in that field" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The answer has no number in that field"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回内容里，这个字段没有数字"
+          }
+        }
+      }
+    },
+    "%@ is missing or too old" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is missing or too old"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有安装 %@，或版本太旧"
+          }
+        }
+      }
+    },
+    "Not logged in: run “%@” in Terminal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not logged in: run “%@” in Terminal"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未登录：请在终端运行“%@”"
+          }
+        }
+      }
+    },
+    "Google no longer serves this account through Gemini CLI: use Antigravity CLI" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google no longer serves this account through Gemini CLI: use Antigravity CLI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google 已不再通过 Gemini CLI 支持此账号：请改用 Antigravity CLI"
+          }
+        }
+      }
+    },
+    "%@ spent this month" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ spent this month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月已消费 %@"
+          }
+        }
+      }
+    },
+    "spent this month" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "spent this month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月已消费"
+          }
+        }
+      }
+    },
+    "of %@ this month · used %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "of %1$@ this month · used %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月预算 %1$@ · 已用 %2$@"
+          }
+        }
+      }
+    },
+    "credits" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "credits"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "积分"
+          }
+        }
+      }
+    },
+    "The key works; no balance to read" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The key works; no balance to read"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密钥有效，但无法读取余额"
+          }
+        }
+      }
+    },
+    "This period left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This period left"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本期剩余"
+          }
+        }
+      }
+    },
+    "%@ of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@"
+          }
+        }
+      }
+    },
+    "Address (optional)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Address (optional)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地址（可选）"
+          }
+        }
+      }
+    },
+    "Team ID" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team ID"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "团队 ID"
+          }
+        }
+      }
+    },
+    "Monthly budget" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly budget"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月预算"
+          }
+        }
+      }
+    },
+    "US dollars, empty to show the spending only" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "US dollars, empty to show the spending only"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美元，留空则只显示消费额"
+          }
+        }
+      }
+    },
+    "The budget must be a number above 0." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The budget must be a number above 0."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预算必须是大于 0 的数字。"
+          }
+        }
+      }
+    },
+    "The key is sent to %@, not to the service itself. Only use an address you trust." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The key is sent to %@, not to the service itself. Only use an address you trust."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密钥会发给 %@，而不是该服务的官方地址。请只填你信任的地址。"
+          }
+        }
+      }
+    },
+    "Key sent as" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Key sent as"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密钥发送方式"
+          }
+        }
+      }
+    },
+    "Field with what is left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field with what is left"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余量字段"
+          }
+        }
+      }
+    },
+    "Field with what was used" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field with what was used"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已用量字段"
+          }
+        }
+      }
+    },
+    "Field with the total" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field with the total"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总量字段"
+          }
+        }
+      }
+    },
+    "Divide by" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Divide by"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "除以"
+          }
+        }
+      }
+    },
+    "Currency" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Currency"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "货币"
+          }
+        }
+      }
+    },
+    "Optional; 100 for cents" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional; 100 for cents"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可不填；单位是分时填 100"
+          }
+        }
+      }
+    },
+    "USD, CNY… empty for plain numbers" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "USD, CNY… empty for plain numbers"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "USD、CNY 等；留空则只显示数字"
           }
         }
       }

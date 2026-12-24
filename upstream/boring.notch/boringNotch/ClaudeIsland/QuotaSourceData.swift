@@ -4,8 +4,9 @@
 //
 //  kxisland: the balance or plan quota of AI services other than Claude and
 //  Codex: relay sites (new-api, one-api, sub2api) and official APIs. This file
-//  holds the plain values and the parsers; it uses Foundation only, so
-//  tools/dev/quota-tests can run it without the app.
+//  holds the plain values and the parsers of relay sites and the first official
+//  APIs (the others are in QuotaSourceServices.swift); it uses Foundation only,
+//  so tools/dev/quota-tests can run it without the app.
 //
 //  The answer shapes come from the open-source back ends themselves and from
 //  the services' documentation. The GLM plan endpoint is not documented; its
@@ -13,37 +14,6 @@
 //
 
 import Foundation
-
-/// What the user can add in Settings > AI > Usage.
-enum QuotaSourceKind: String, Codable, CaseIterable, Identifiable, Sendable {
-    /// A relay site; which back end it runs is found out on the first read.
-    case relay
-    case deepSeek
-    case moonshotCN
-    case moonshotGlobal
-    case openRouter
-    case zhipuCN
-    case zaiGlobal
-
-    var id: String { rawValue }
-
-    /// Fixed address of an official service; nil for a relay (the user types it).
-    var officialBase: URL? {
-        switch self {
-        case .relay: return nil
-        case .deepSeek: return URL(string: "https://api.deepseek.com")
-        case .moonshotCN: return URL(string: "https://api.moonshot.cn")
-        case .moonshotGlobal: return URL(string: "https://api.moonshot.ai")
-        case .openRouter: return URL(string: "https://openrouter.ai")
-        case .zhipuCN: return URL(string: "https://open.bigmodel.cn")
-        case .zaiGlobal: return URL(string: "https://api.z.ai")
-        }
-    }
-
-    /// ISO codes, for a service whose account holds a separate balance in each
-    /// of several currencies; empty when there is only one.
-    var currencies: [String] { self == .deepSeek ? ["USD", "CNY"] : [] }
-}
 
 /// The software a relay site runs.
 enum QuotaRelayBackend: String, Codable, CaseIterable, Sendable {
@@ -62,11 +32,13 @@ enum QuotaRelayBackend: String, Codable, CaseIterable, Sendable {
 }
 
 enum QuotaUnit: Equatable, Sendable {
-    /// ISO code, "USD" or "CNY".
+    /// ISO code, "USD" or "CNY" (or a service's own, "DIEM").
     case currency(String)
     /// A relay's own currency sign.
     case symbol(String)
     case tokens
+    /// Points or credits a service sells.
+    case credits
     /// The site does not say what it counts in.
     case unknown
 
@@ -74,9 +46,10 @@ enum QuotaUnit: Equatable, Sendable {
         switch self {
         case .currency("USD"): return "$"
         case .currency("CNY"): return "¥"
+        case .currency("EUR"): return "€"
         case let .currency(code): return code + " "
         case let .symbol(symbol): return symbol
-        case .tokens, .unknown: return ""
+        case .tokens, .credits, .unknown: return ""
         }
     }
 
@@ -100,6 +73,9 @@ struct QuotaBalance: Equatable, Sendable {
     var total: Double?
     var unit: QuotaUnit
     var isUnlimited = false
+    /// `used` is what was spent since the 1st of this month (UTC), and a total
+    /// is the user's own budget for it.
+    var isMonthSpend = false
 
     /// 0...1 of the total that is left; nil without a total.
     var remainingFraction: Double? {
@@ -113,6 +89,17 @@ struct QuotaSourceWindow: Equatable, Sendable {
     /// 0...100.
     let usedPercentage: Double
     var resetsAt: Date?
+    /// The models that share this window, when a service counts them apart ("Gemini").
+    var pool: String?
+    /// The plan's own billing period instead of a rolling window.
+    var isPeriod = false
+    /// What is left in it and its size, when the service counts in credits.
+    var credits: Credits?
+
+    struct Credits: Equatable, Sendable {
+        let remaining: Double
+        let total: Double
+    }
 }
 
 struct QuotaSourceSnapshot: Equatable, Sendable {
@@ -120,9 +107,22 @@ struct QuotaSourceSnapshot: Equatable, Sendable {
     var balances: [QuotaBalance] = []
     var plan: String?
     var backend: QuotaRelayBackend?
+    /// The key was accepted, but the service has no way to ask for a balance.
+    var isKeyOnly = false
     var fetchedAt: Date
 
-    var isEmpty: Bool { windows.isEmpty && balances.isEmpty }
+    var isEmpty: Bool { windows.isEmpty && balances.isEmpty && !isKeyOnly }
+
+    /// With the user's own budget, a month's spending becomes an amount left.
+    func applying(budget: Double?) -> Self {
+        guard let budget, budget > 0 else { return self }
+        var result = self
+        for index in result.balances.indices where result.balances[index].isMonthSpend {
+            result.balances[index].total = budget
+            result.balances[index].remaining = budget - (result.balances[index].used ?? 0)
+        }
+        return result
+    }
 
     /// In each unit the balance that runs out first: a key's own limit and the
     /// account's balance both apply, so the smaller one is what can still be
@@ -171,6 +171,14 @@ enum QuotaSourceError: Error, Equatable, Sendable {
     case noPlan
     /// The site answered, but not as any known back end.
     case unsupported
+    /// A custom source's answer has no number in the named field.
+    case noField
+    /// A command-line tool is missing or too old (its name).
+    case needsTool(String)
+    /// Its login is missing or has run out (the command that renews it).
+    case needsLogin(String)
+    /// Google does not serve personal accounts through Gemini CLI any more.
+    case geminiRetired
     /// The address sent the request on to another host; the key was not sent there.
     case redirected
     case http(Int)
@@ -207,6 +215,40 @@ enum QuotaSourceAddress {
         while path.hasSuffix("/") { path.removeLast() }
         parts.path = path
         return parts.url
+    }
+
+    /// The full address of a custom source: kept as typed (path and query too),
+    /// under the same rules about where a key may be sent.
+    static func endpoint(_ text: String) -> URL? {
+        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !text.contains(where: \.isWhitespace) else { return nil }
+        if !text.contains("://") { text = "https://" + text }
+        guard var parts = URLComponents(string: text), let host = parts.host?.lowercased(), !host.isEmpty,
+              parts.user == nil, parts.password == nil, parts.fragment == nil else { return nil }
+        switch parts.scheme?.lowercased() {
+        case "https": parts.scheme = "https"
+        case "http" where isLoopback(host): parts.scheme = "http"
+        default: return nil
+        }
+        parts.host = host
+        return parts.url
+    }
+
+    /// `path` below `base`. A base that already ends with the start of the path
+    /// (".../api" and "/api/v1/key") does not repeat it.
+    static func join(_ base: URL, _ path: String) -> URL? {
+        var base = base.absoluteString
+        while base.hasSuffix("/") { base.removeLast() }
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false).dropFirst()
+        for count in stride(from: parts.count - 1, to: 0, by: -1) {
+            let start = "/" + parts.prefix(count).joined(separator: "/")
+            // Only the path may overlap, never the host.
+            if base.hasSuffix(start), URL(string: base)?.path.hasSuffix(start) == true {
+                base.removeLast(start.count)
+                break
+            }
+        }
+        return URL(string: base + path)
     }
 
     static func isLoopback(_ host: String) -> Bool {
@@ -254,9 +296,9 @@ enum QuotaSourceParser {
         return formatter.date(from: text)
     }
 
-    static func text(_ value: Any?) -> String? {
+    static func text(_ value: Any?, limit: Int = 40) -> String? {
         guard let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
-        return String(text.prefix(40))
+        return String(text.prefix(limit))
     }
 
     // MARK: new-api / one-api
@@ -439,7 +481,7 @@ enum QuotaAmountText {
     static func full(_ value: Double, unit: QuotaUnit) -> String {
         let sign = value < 0 ? "-" : ""
         let amount = abs(value)
-        if unit == .tokens { return sign + compact(amount) }
+        if unit == .tokens || unit == .credits { return sign + compact(amount) }
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.locale = Locale(identifier: "en_US")
