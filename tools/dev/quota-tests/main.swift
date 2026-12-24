@@ -203,15 +203,30 @@ func grokLogin(_ text: String) -> Result<String, QuotaSourceError> { P.grokLogin
 equal("Grok login: the subscription's first", grokLogin(#"{"https://accounts.x.ai/sign-in":{"key":"old"},"https://auth.x.ai::c":{"key":"new","expires_at":"2099-01-01T00:00:00Z"}}"#), .success("new"))
 equal("Grok login ran out", grokLogin(#"{"https://auth.x.ai::c":{"key":"new","expires_at":"2020-01-01T00:00:00Z"}}"#), .failure(.needsLogin("grok")))
 equal("no Grok login", grokLogin("{}"), .failure(.needsLogin("grok login")))
+equal("Grok: a login that ran out does not hide a valid one", grokLogin(#"{"https://auth.x.ai::a":{"key":"old","expires_at":"2020-01-01T00:00:00Z"},"https://auth.x.ai::b":{"key":"valid","expires_at":"2098-01-01T00:00:00Z"}}"#), .success("valid"))
+equal("Grok: of two valid logins the one that lasts longest", grokLogin(#"{"https://auth.x.ai::a":{"key":"longer","expires_at":"2099-01-01T00:00:00Z"},"https://auth.x.ai::b":{"key":"shorter","expires_at":"2098-01-01T00:00:00Z"}}"#), .success("longer"))
 let grok = P.grokPlan(json(#"{"config":{"creditUsagePercent":30.5,"currentPeriod":{"start":"2026-12-20T00:00:00Z","end":"2026-12-27T00:00:00Z"},"subscriptionTier":"SuperGrok","prepaidBalance":{"val":1250}}}"#), now: now)!
 equal("Grok week", grok.windows.map(\.minutes), [10_080])
 equal("Grok used", grok.windows[0].usedPercentage, 30.5)
 equal("Grok extra money, from cents", grok.mainBalance?.remaining, 12.5)
 equal("Grok plan", grok.plan, "SuperGrok")
 check("Grok without a percentage is not 0%", P.grokPlan(json(#"{"config":{"currentPeriod":{"start":"2026-12-20T00:00:00Z","end":"2026-12-27T00:00:00Z"}}}"#), now: now) == nil)
+let grokOnDemand = P.grokPlan(json(#"{"config":{"onDemandCap":{"val":5000},"onDemandUsed":{"val":5000},"prepaidBalance":{"val":100}}}"#), now: now)
+check("Grok: on-demand spending is not the week", grokOnDemand?.windows.isEmpty == true && grokOnDemand?.mainBalance?.remaining == 1)
 equal("xAI: paid in is negative", P.xAI(balance: json(#"{"total":{"val":"-1000"}}"#), preview: nil, now: now)?.mainBalance?.remaining, 10)
 equal("xAI: less what this month used", P.xAI(balance: json(#"{"total":{"val":"-1000"}}"#), preview: json(#"{"coreInvoice":{"amountAfterVat":"0","prepaidCreditsUsed":{"val":"-250"}}}"#), now: now)?.mainBalance?.remaining, 7.5)
 check("xAI without a total", P.xAI(balance: json("{}"), preview: nil, now: now) == nil)
+func xAI(_ total: Int, _ due: Int, _ prepaidUsed: Int, limit: Int?) -> QuotaBalance? {
+    let limit = limit.map { #","effectiveSpendingLimit":"\#($0)""# } ?? ""
+    return P.xAI(balance: json(#"{"total":{"val":"\#(total)"}}"#), preview: json(#"{"coreInvoice":{"amountAfterVat":"\#(due)","prepaidCreditsUsed":{"val":"\#(prepaidUsed)"}}\#(limit)}"#), now: now)?.mainBalance
+}
+equal("xAI by invoice: what is left of the limit", xAI(0, 500, 0, limit: 20000).map { [$0.remaining, $0.used, $0.total] }, [195, 5, 200])
+equal("xAI by invoice, nothing used yet: not used up", xAI(0, 0, 0, limit: 20000)?.remaining, 200)
+equal("xAI: prepaid money gone, then the invoice", xAI(-1000, 500, -1000, limit: 20000)?.remaining, 195)
+equal("xAI by invoice, limit reached", xAI(0, 20000, 0, limit: 20000)?.remaining, 0)
+check("xAI by invoice, limit unknown: only the spending", xAI(0, 500, 0, limit: nil).map { $0.remaining == nil && $0.used == 5 && $0.isMonthSpend } == true)
+equal("xAI prepaid only: used up", xAI(-1000, 0, -1000, limit: 0)?.remaining, 0)
+equal("xAI: a limit does not hide prepaid money", xAI(-1000, 0, -250, limit: 20000)?.remaining, 7.5)
 
 // MARK: Gemini
 
@@ -242,6 +257,7 @@ equal("Kimi Code used", kimiCode.windows.map(\.usedPercentage), [10, 40])
 equal("Kimi Code plan", kimiCode.plan, "Moderato")
 equal("Kimi Code, newer answer", P.kimiCode(json(#"{"usages":{"limit_5h":{"used_ratio":0.5},"limit_7d":{"used_ratio":0.25},"limit_month_total":{"used_ratio":0.1}}}"#), now: now)?.windows.map(\.usedPercentage), [50, 25, 10])
 check("Kimi Code: nothing known", P.kimiCode(json("{}"), now: now) == nil)
+equal("Kimi Code: one week, the fuller one", P.kimiCode(json(#"{"usage":{"limit":100,"used":40},"limits":[{"window":{"duration":7,"timeUnit":"TIME_UNIT_DAY"},"detail":{"limit":100,"used":70}}]}"#), now: now)?.windows.map(\.usedPercentage), [70])
 
 func miniMax(_ text: String) -> Result<QuotaSourceSnapshot, QuotaSourceError> { P.miniMax(json(text), now: now) }
 let miniMaxPlan = try! miniMax(#"{"model_remains":[{"model_name":"general","current_interval_used_percent":"8%","current_interval_total_percent":"100%","current_interval_status":1,"end_time":1796731215319,"current_weekly_used_percent":"45%","current_weekly_total_percent":"150%","current_weekly_status":1}],"base_resp":{"status_code":0}}"#).get()
@@ -253,6 +269,9 @@ let step = try! P.stepPlan(json(#"{"plan":{"name":"Plus"},"quota":{"windows":[],
 equal("Step Plan used", step.windows.map(\.usedPercentage), [75])
 equal("Step Plan ends", step.windows[0].resetsAt, Date(timeIntervalSince1970: 1_769_875_200))
 equal("no Step Plan", P.stepPlan(json(#"{"quota":{"credit_buckets":[]}}"#), now: now), .failure(.noPlan))
+let stepTwo = try! P.stepPlan(json(#"{"quota":{"credit_buckets":[{"total":100,"remaining":0,"resets_at_ms":1800086400000},{"total":300,"remaining":300,"expires_at_ms":1800172800000}]}}"#), now: now).get()
+equal("Step Plan: two buckets are one window", stepTwo.windows.map(\.usedPercentage), [25])
+equal("Step Plan: until the first of them ends", stepTwo.windows[0].resetsAt, Date(timeIntervalSince1970: 1_800_086_400))
 let copilot = try! P.copilot(json(#"{"copilot_plan":"individual","quota_reset_date":"2027-01-01","quota_snapshots":{"premium_interactions":{"entitlement":300,"remaining":75,"percent_remaining":25,"unlimited":false},"chat":{"unlimited":true}}}"#), now: now).get()
 equal("Copilot used", copilot.windows.map(\.usedPercentage), [75])
 equal("Copilot reset", copilot.windows[0].resetsAt, ISO8601DateFormatter().date(from: "2027-01-01T00:00:00Z"))
@@ -260,6 +279,7 @@ equal("Copilot 0 of 0 is no quota", P.copilot(json(#"{"quota_snapshots":{"chat":
 equal("OpenCode Go", P.openCodeGo(json(#"{"usage":{"rolling":{"percent":30},"weekly":{"percent":100},"monthly":{"percent":50}}}"#), now: now)?.windows.map(\.usedPercentage), [30, 100, 50])
 equal("Synthetic, older plan", P.synthetic(json(#"{"rollingFiveHourLimit":{"remaining":600,"max":750},"weeklyTokenLimit":{"percentRemaining":0.75}}"#), now: now)?.windows.map(\.usedPercentage), [20, 25])
 equal("Synthetic, newer plan: points below 1", P.synthetic(json(#"{"planWeeklyLimit":{"percentRemaining":0.5}}"#), now: now)?.windows.map(\.usedPercentage), [99.5])
+check("Synthetic: the next refill step is not a reset", P.synthetic(json(#"{"rollingFiveHourLimit":{"remaining":75,"max":750,"nextTickAt":"2027-01-15T08:10:00Z","tickPercent":0.05},"weeklyTokenLimit":{"percentRemaining":10,"nextRegenAt":"2027-01-15T10:00:00Z"}}"#), now: now)?.windows.map(\.resetsAt) == [nil, nil])
 
 // MARK: Balances
 
@@ -372,6 +392,11 @@ equal("xAI with a team", try? await ask("xai", .xAI) { $0.team = "team-1" }.get(
 equal("xAI without one asks nothing", failure(await ask("xai", .xAI)), .unsupported)
 equal("Venice key without access to the bill", try? await ask("venice", .venice).get().mainBalance?.remaining, 4.5)
 equal("ZenMux without a plan", try? await ask("zenmux", .zenMux).get().mainBalance?.remaining, 12.5)
+equal("ZenMux: the plan is refused, the money is not", try? await ask("zenmux403", .zenMux).get().mainBalance?.remaining, 12.5)
+equal("ZenMux wrong key", failure(await ask("zenmux", .zenMux, key: "x")), .unauthorized)
+equal("xAI: a failed invoice is not left out", failure(await ask("xaibusy", .xAI) { $0.team = "team-1" }), .http(503))
+equal("LiteLLM: nor a failed account", failure(await ask("litellmbusy", .liteLLM)), .http(503))
+equal("LiteLLM: a refused account is", try? await ask("litellm403", .liteLLM).get().mainBalance?.remaining, 7)
 equal("LiteLLM over the net", try? await ask("litellm", .liteLLM).get().mainBalance?.remaining, 7)
 equal("OpenAI, both pages", try? await ask("openai", .openAI).get().mainBalance?.used, 10)
 equal("OpenAI with a budget", try? await ask("openai", .openAI) { $0.budget = 25 }.get().mainBalance?.remaining, 15)
@@ -384,6 +409,8 @@ equal("custom address, query kept", try? await ask("custom/me?unit=cent", .custo
 equal("custom header", try? await ask("customheader/me", .custom) { $0.remainingPath = "left"; $0.keyHeader = .apiKey }.get().mainBalance?.remaining, 5)
 equal("a key in its own header is not sent to another host", failure(await ask("elsewhere/me", .custom) { $0.remainingPath = "left"; $0.keyHeader = .xAPIKey }), .redirected)
 equal("Grok CLI's login", try? await ask("grok", .grokCLI, key: "").get().windows.map(\.usedPercentage), [30])
+equal("Grok CLI's login refused", failure(await ask("grokout", .grokCLI, key: "")), .needsLogin("grok login"))
+equal("Gemini CLI's login refused", failure(await ask("geminiout", .geminiCLI, key: "")), .needsLogin("gemini"))
 equal("Gemini CLI's login", try? await ask("geminicli", .geminiCLI, key: "").get().windows.map(\.usedPercentage), [75])
 equal("an account Google no longer serves", failure(await ask("geminiold", .geminiCLI, key: "")), .geminiRetired)
 equal("Gemini CLI's file is untouched", try! Data(contentsOf: home.appendingPathComponent(".gemini/oauth_creds.json")), geminiFile)

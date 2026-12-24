@@ -51,14 +51,26 @@ final class QuotaSourceClient: NSObject, URLSessionTaskDelegate, @unchecked Send
         typealias Parser = QuotaSourceParser
         /// The common case: one address, the key as a bearer token.
         func ask(_ path: String) async throws -> Data { try await get(base, path, key: key) }
+        /// For a part that not every account or key has: a refusal is an answer.
+        /// Any other failure ends the read, since without this part the numbers
+        /// would be wrong and not just fewer.
+        func askOptional(_ path: String) async throws -> Result<Data, QuotaSourceError> {
+            do {
+                return .success(try await ask(path))
+            } catch QuotaSourceError.unauthorized {
+                return .failure(.unauthorized)
+            } catch QuotaSourceError.http(let code) where (400..<500).contains(code) {
+                return .failure(.http(code))
+            }
+        }
 
         switch kind {
         case .relay:
             return .success(try await readRelay(base, key: key, known: backend))
         case .liteLLM:
             let info = try await ask("/key/info")
-            let user = try? await ask("/user/info")
-            return try parsed(Parser.liteLLM(key: info, user: user, now: Date()))
+            let user = try await askOptional("/user/info")
+            return try parsed(Parser.liteLLM(key: info, user: try? user.get(), now: Date()))
         case .custom:
             let headers = [Self.header(options.keyHeader ?? .bearer, key)]
             return Parser.custom(try await send(base, headers: headers), options: options, now: Date())
@@ -73,7 +85,9 @@ final class QuotaSourceClient: NSObject, URLSessionTaskDelegate, @unchecked Send
             return try await readGeminiCLI(base)
         case .grokCLI:
             let token = try local.grokToken().get()
-            let data = try await get(base, "/v1/billing?format=credits", key: token, headers: [("x-xai-token-auth", "xai-grok-cli")])
+            let data = try await asLogin("grok login") {
+                try await get(base, "/v1/billing?format=credits", key: token, headers: [("x-xai-token-auth", "xai-grok-cli")])
+            }
             return try parsed(Parser.grokPlan(data, now: Date()))
         case .miMoPlanCN, .miMoPlanSGP:
             return try parsed(Parser.miMoPlan(try await ask("/v1/platform/token_plan"), now: Date()))
@@ -105,8 +119,8 @@ final class QuotaSourceClient: NSObject, URLSessionTaskDelegate, @unchecked Send
         case .xAI:
             guard let team = options.team.flatMap(QuotaSourceOptions.normalizeTeam) else { throw QuotaSourceError.unsupported }
             let balance = try await ask("/v1/billing/teams/\(team)/prepaid/balance")
-            let preview = try? await ask("/v1/billing/teams/\(team)/postpaid/invoice/preview")
-            return try parsed(Parser.xAI(balance: balance, preview: preview, now: Date()))
+            let preview = try await askOptional("/v1/billing/teams/\(team)/postpaid/invoice/preview")
+            return try parsed(Parser.xAI(balance: balance, preview: try? preview.get(), now: Date()))
         case .stepFun:
             return try parsed(Parser.stepFun(try await ask("/v1/accounts"), now: Date()))
         case .openRouter:
@@ -117,10 +131,10 @@ final class QuotaSourceClient: NSObject, URLSessionTaskDelegate, @unchecked Send
             return try parsed(Parser.vercel(try await ask("/v1/credits"), now: Date()))
         case .zenMux:
             // No plan, or no prepaid money: one of the two may be refused.
-            let plan: Data?
-            do { plan = try await ask("/api/v1/management/subscription/detail") } catch QuotaSourceError.http(let code) where (400..<500).contains(code) { plan = nil }
-            let balance = try? await ask("/api/v1/management/payg/balance")
-            return try parsed(Parser.zenMux(plan: plan, balance: balance, now: Date()))
+            let plan = try await askOptional("/api/v1/management/subscription/detail")
+            let balance = try await askOptional("/api/v1/management/payg/balance")
+            if case let .failure(first) = plan, case let .failure(second) = balance { throw first == .unauthorized ? first : second }
+            return try parsed(Parser.zenMux(plan: try? plan.get(), balance: try? balance.get(), now: Date()))
         case .novita, .ppio:
             return try parsed(Parser.novita(try await ask("/openapi/v1/billing/balance/detail"), currency: kind == .ppio ? "CNY" : "USD", now: Date()))
         case .deepInfra:
@@ -168,10 +182,16 @@ final class QuotaSourceClient: NSObject, URLSessionTaskDelegate, @unchecked Send
         throw QuotaSourceError.unsupported
     }
 
+    /// A command-line tool's login was refused: there is no key to correct, the
+    /// user has to log in again (`command`).
+    private func asLogin(_ command: String, _ request: () async throws -> Data) async throws -> Data {
+        do { return try await request() } catch QuotaSourceError.unauthorized { throw QuotaSourceError.needsLogin(command) }
+    }
+
     private func readGeminiCLI(_ base: URL) async throws -> Result<QuotaSourceSnapshot, QuotaSourceError> {
         let token = try local.geminiToken().get()
         let who = Data(#"{"metadata":{"ideType":"GEMINI_CLI","pluginType":"GEMINI"}}"#.utf8)
-        let account = try await get(base, "/v1internal:loadCodeAssist", key: token, body: who)
+        let account = try await asLogin("gemini") { try await get(base, "/v1internal:loadCodeAssist", key: token, body: who) }
         let project = QuotaSourceParser.geminiProject(account)
         let body = try JSONSerialization.data(withJSONObject: project.id.map { ["project": $0] } ?? [:])
         do {

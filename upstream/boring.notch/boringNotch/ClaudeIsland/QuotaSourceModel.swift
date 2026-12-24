@@ -421,11 +421,17 @@ final class QuotaSourceModel: ObservableObject {
         return readings(of: source, snapshot, balances: snapshot.watchedBalances(funded: source.fundedCurrencies ?? []))
     }
 
+    /// `pool`: models counted apart have a provider of their own.
+    static func provider(of source: QuotaSource, pool: String? = nil) -> ClaudeQuotaReading.Provider {
+        guard let pool else { return .source(id: source.id, name: source.name) }
+        return .source(id: source.id + "." + pool, name: "\(source.name) \(pool)")
+    }
+
     private func readings(of source: QuotaSource, _ snapshot: QuotaSourceSnapshot, balances: [QuotaBalance]) -> [ClaudeQuotaReading] {
-        let provider = ClaudeQuotaReading.Provider.source(id: source.id, name: source.name)
+        let provider = Self.provider(of: source)
         let windows = snapshot.windows.map {
             ClaudeQuotaReading(kind: .init(windowMinutes: $0.minutes), usedPercentage: $0.usedPercentage, resetsAt: $0.resetsAt,
-                               provider: $0.pool.map { .source(id: source.id + "." + $0, name: "\(source.name) \($0)") } ?? provider, cachedAt: snapshot.fetchedAt, showsProvider: true)
+                               provider: Self.provider(of: source, pool: $0.pool), cachedAt: snapshot.fetchedAt, showsProvider: true)
         }
         return windows + balances.filter { $0.remaining != nil || $0.isUnlimited }.map {
             ClaudeQuotaReading(balance: $0, currency: source.kind.currencies.isEmpty ? nil : $0.unit.currencyCode,

@@ -589,8 +589,9 @@ final class ClaudeQuotaModel: ObservableObject {
         guard !isStarted else { return }
         isStarted = true
         loadHistoryIfNeeded()
-        ClaudeQuotaAlertModel.shared.start()
+        // First the sources: the alerts look up whose reset times were stored.
         QuotaSourceModel.shared.start()
+        ClaudeQuotaAlertModel.shared.start()
         // The closed notch follows this model; pass on changes of a shown source.
         sourcesObserver = QuotaSourceModel.shared.objectWillChange.sink { [weak self] _ in
             guard let self, self.closedProvider == .sources else { return }

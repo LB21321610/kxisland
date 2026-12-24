@@ -47,6 +47,15 @@ SITES = {
 }
 
 
+# The same sites, where the second question is refused or fails: (path, status).
+SITES |= {"zenmux403": SITES["zenmux"], "xaibusy": SITES["xai"], "litellmbusy": SITES["litellm"], "litellm403": SITES["litellm"]}
+FAILS = {
+    "zenmux403": ("/api/v1/management/subscription/detail", 403),
+    "xaibusy": ("/v1/billing/teams/team-1/postpaid/invoice/preview", 503),
+    "litellmbusy": ("/user/info", 503),
+    "litellm403": ("/user/info", 403),
+}
+
 # Services that want the key in a header of their own: (header, answers).
 OWN_HEADER = {
     "anthropic": ("x-api-key", {"/v1/organizations/cost_report": {"data": [{"results": [{"amount": "123.45"}, {"amount": "76.55"}]}], "has_more": False}}),
@@ -92,6 +101,10 @@ class Site(BaseHTTPRequestHandler):
             if self.headers.get(header) != "sk-test" or self.headers.get("Authorization"):
                 return self.answer(400 if site == "gemini" else 401, b"{}")
             return self.answer(200, json.dumps(answers[plain]).encode()) if plain in answers else self.answer(404, b"{}")
+        if site == "grokout":
+            return self.answer(401, b"{}")
+        if FAILS.get(site, ("", 0))[0] == path:
+            return self.answer(FAILS[site][1], b"{}")
         if site == "grok":  # the login of the command-line tool, not a key
             if self.headers.get("Authorization") != "Bearer grok-token" or self.headers.get("x-xai-token-auth") != "xai-grok-cli":
                 return self.answer(401, b"{}")
@@ -111,7 +124,7 @@ class Site(BaseHTTPRequestHandler):
     def do_POST(self):  # Gemini CLI's two questions
         site, _, rest = self.path[1:].partition("/")
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-        if self.headers.get("Authorization") != "Bearer gemini-token":
+        if site == "geminiout" or self.headers.get("Authorization") != "Bearer gemini-token":
             return self.answer(401, b"{}")
         if rest == "v1internal:loadCodeAssist" and body["metadata"]["pluginType"] == "GEMINI":
             return self.answer(200, json.dumps({"cloudaicompanionProject": "proj-1", "currentTier": {"name": "Standard"}}).encode())

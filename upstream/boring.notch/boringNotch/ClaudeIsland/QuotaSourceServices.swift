@@ -81,52 +81,64 @@ extension QuotaSourceParser {
     // MARK: Grok and xAI
 
     /// The token `grok login` keeps in ~/.grok/auth.json: one entry per login
-    /// address; the subscription's comes first.
+    /// address; the subscription's comes first. Of several of a kind the one that
+    /// lasts longest is used (JSON objects have no order).
     static func grokLogin(_ data: Data, now: Date) -> Result<String, QuotaSourceError> {
-        let entries = (object(data) ?? [:]).compactMap { scope, value -> (scope: String, entry: [String: Any], key: String)? in
-            guard let entry = value as? [String: Any], let key = entry["key"] as? String, !key.isEmpty else { return nil }
-            return (scope, entry, key)
+        let logins = (object(data) ?? [:]).compactMap { scope, value -> (scope: String, key: String, expiry: Date?)? in
+            guard let entry = value as? [String: Any], let key = entry["key"] as? String, !key.isEmpty,
+                  scope.hasPrefix("https://auth.x.ai::") || scope.contains("/sign-in") else { return nil }
+            return (scope, key, moment(entry["expires_at"]))
         }
-        guard let login = entries.first(where: { $0.scope.hasPrefix("https://auth.x.ai::") })
-                ?? entries.first(where: { $0.scope.contains("/sign-in") }) else { return .failure(.needsLogin("grok login")) }
-        if let expiry = moment(login.entry["expires_at"]), expiry <= now { return .failure(.needsLogin("grok")) }
+        guard !logins.isEmpty else { return .failure(.needsLogin("grok login")) }
+        func rank(_ login: (scope: String, key: String, expiry: Date?)) -> (Int, Date, String) {
+            (login.scope.hasPrefix("https://auth.x.ai::") ? 1 : 0, login.expiry ?? .distantPast, login.scope)
+        }
+        let valid = logins.filter { $0.expiry.map { $0 > now } ?? true }
+        guard let login = valid.max(by: { rank($0) < rank($1) }) else { return .failure(.needsLogin("grok")) }
         return .success(login.key)
     }
 
     /// Grok CLI's GET /v1/billing?format=credits.
     static func grokPlan(_ data: Data, now: Date) -> QuotaSourceSnapshot? {
         guard let root = object(data), let config = root["config"] as? [String: Any] else { return nil }
-        func amount(_ key: String) -> Double? { number((config[key] as? [String: Any])?["val"]) }
         let period = config["currentPeriod"] as? [String: Any]
         let ownEnd = date(period?["end"])
         let end = ownEnd ?? date(config["billingPeriodEnd"])
         let start = ownEnd == nil ? date(config["billingPeriodStart"]) : date(period?["start"])
-        var used = number(config["creditUsagePercent"])
-        if used == nil, let cap = amount("onDemandCap"), cap > 0, let spent = amount("onDemandUsed") { used = spent / cap * 100 }
 
         var result = QuotaSourceSnapshot(plan: text(config["subscriptionTier"]) ?? text(root["subscriptionTier"]), fetchedAt: now)
-        // At the start of a week the percentage can be missing: that is not 0%.
-        if let used {
+        // At the start of a week the percentage can be missing: that is not 0%,
+        // and what was paid on demand (onDemandUsed) is not the plan's.
+        if let used = number(config["creditUsagePercent"]) {
             let length = minutes(from: start, to: end) ?? week
             result.windows = [.init(minutes: length, usedPercentage: percentage(used), resetsAt: end, isPeriod: length != week)]
         }
-        if let cents = amount("prepaidBalance"), cents > 0 { result.balances = [account(cents / 100)] }
+        if let cents = number((config["prepaidBalance"] as? [String: Any])?["val"]), cents > 0 { result.balances = [account(cents / 100)] }
         return result.isEmpty ? nil : result
     }
 
     /// Management API GET …/prepaid/balance: a ledger in US cents where money
     /// paid in is negative. It is only settled when a month closes, so what the
-    /// running month used (…/postpaid/invoice/preview) is taken off.
+    /// running month used (…/postpaid/invoice/preview) is taken off. Once the
+    /// prepaid money is gone, usage goes on the month's invoice up to the team's
+    /// spending limit: then the invoice is shown, not a debt.
     static func xAI(balance: Data, preview: Data?, now: Date) -> QuotaSourceSnapshot? {
         guard let total = object(balance)?["total"] as? [String: Any], let cents = number(total["val"]) else { return nil }
         var left = -cents / 100
         var used: Double?
-        if let preview, let invoice = object(preview)?["coreInvoice"] as? [String: Any], let due = number(invoice["amountAfterVat"]) {
+        if let answer = preview.flatMap(object), let invoice = answer["coreInvoice"] as? [String: Any], let due = number(invoice["amountAfterVat"]) {
             let prepaid = (invoice["prepaidCreditsUsed"] as? [String: Any]).map { number($0["val"]) } ?? 0
             if let prepaid {
                 let spent = (due - prepaid) / 100
                 left -= spent
                 used = spent
+                // A limit of 0 means prepaid money only: then nothing is left.
+                let limit = number(answer["effectiveSpendingLimit"])
+                if left <= 0, limit.map({ $0 > 0 }) ?? (due > 0) {
+                    let invoiced = QuotaBalance(scope: .account, remaining: limit.map { ($0 - due) / 100 }, used: due / 100,
+                                                total: limit.map { $0 / 100 }, unit: dollars, isMonthSpend: true)
+                    return .init(balances: [invoiced], fetchedAt: now)
+                }
             }
         }
         return .init(balances: [account(left == 0 ? 0 : left, used: used)], fetchedAt: now)
@@ -238,12 +250,17 @@ extension QuotaSourceParser {
             let reset = ["resetTime", "resetAt", "reset_time", "reset_at"].lazy.compactMap { date(detail[$0]) }.first
             return .init(minutes: length, usedPercentage: percentage(used / limit * 100), resetsAt: reset)
         }
+        // One window of each length, the fuller one: alerts tell them apart by it.
+        func add(_ window: QuotaSourceWindow) {
+            guard let index = result.windows.firstIndex(where: { $0.minutes == window.minutes }) else { return result.windows.append(window) }
+            if window.usedPercentage > result.windows[index].usedPercentage { result.windows[index] = window }
+        }
         for limit in root["limits"] as? [[String: Any]] ?? [] {
             guard let span = limit["window"] as? [String: Any], let count = number(span["duration"]), count > 0, count < 100_000,
                   let unit = spans[span["timeUnit"] as? String ?? ""] else { continue }
-            if let window = window(limit["detail"] as? [String: Any], Int(count * unit)) { result.windows.append(window) }
+            if let window = window(limit["detail"] as? [String: Any], Int(count * unit)) { add(window) }
         }
-        if let window = window(root["usage"] as? [String: Any], week) { result.windows.append(window) }
+        if let window = window(root["usage"] as? [String: Any], week) { add(window) }
         result.windows.sort { $0.minutes < $1.minutes }
         return result.isEmpty ? nil : result
     }
@@ -273,17 +290,22 @@ extension QuotaSourceParser {
         return .success(.init(windows: windows, fetchedAt: now))
     }
 
-    /// StepFun Step Plan GET /step_plan/v1/usage.
+    /// StepFun Step Plan GET /step_plan/v1/usage. The buckets (the plan's own and
+    /// bought ones) are spent together, so they are one window; it changes when
+    /// the first of them ends.
     static func stepPlan(_ data: Data, now: Date) -> Result<QuotaSourceSnapshot, QuotaSourceError> {
         guard let root = object(data), let quota = root["quota"] as? [String: Any] else { return .failure(.unsupported) }
-        let windows: [QuotaSourceWindow] = (quota["credit_buckets"] as? [[String: Any]] ?? []).compactMap { bucket in
+        let buckets = (quota["credit_buckets"] as? [[String: Any]] ?? []).compactMap { bucket -> (left: Double, total: Double, end: Date?)? in
             guard let total = number(bucket["total"]), total > 0, let left = number(bucket["remaining"]) else { return nil }
-            return .init(minutes: month, usedPercentage: percentage((total - left) / total * 100),
-                         resetsAt: moment(bucket["resets_at_ms"]) ?? moment(bucket["expires_at_ms"]),
-                         isPeriod: true, credits: .init(remaining: left, total: total))
+            return (left, total, moment(bucket["resets_at_ms"]) ?? moment(bucket["expires_at_ms"]))
         }
-        guard !windows.isEmpty else { return .failure(.noPlan) }
-        return .success(.init(windows: windows, plan: text((root["plan"] as? [String: Any])?["name"]), fetchedAt: now))
+        guard !buckets.isEmpty else { return .failure(.noPlan) }
+        let left = buckets.reduce(0) { $0 + $1.left }, total = buckets.reduce(0) { $0 + $1.total }
+        let ends = buckets.compactMap(\.end)
+        let window = QuotaSourceWindow(minutes: month, usedPercentage: percentage((total - left) / total * 100),
+                                       resetsAt: ends.filter { $0 > now }.min() ?? ends.max(),
+                                       isPeriod: true, credits: .init(remaining: left, total: total))
+        return .success(.init(windows: [window], plan: text((root["plan"] as? [String: Any])?["name"]), fetchedAt: now))
     }
 
     /// GitHub GET /copilot_internal/user.
@@ -338,7 +360,9 @@ extension QuotaSourceParser {
         return windows.isEmpty ? .failure(.noPlan) : .success(.init(windows: windows, fetchedAt: now))
     }
 
-    /// Synthetic GET /v2/quotas. Newer plans have a weekly limit only.
+    /// Synthetic GET /v2/quotas. Newer plans have a weekly limit only. The limits
+    /// refill a few percent at a time: nextTickAt and nextRegenAt are the next
+    /// such step, not a reset, so there is no reset time.
     static func synthetic(_ data: Data, now: Date) -> QuotaSourceSnapshot? {
         guard let answer = object(data) else { return nil }
         let root = answer["data"] as? [String: Any] ?? answer
@@ -353,8 +377,7 @@ extension QuotaSourceParser {
             } else {
                 return nil
             }
-            return .init(minutes: length, usedPercentage: percentage(100 - left),
-                         resetsAt: date(quota["nextRegenAt"]) ?? date(quota["nextTickAt"]))
+            return .init(minutes: length, usedPercentage: percentage(100 - left))
         }
         if let weekly = window("planWeeklyLimit", week, isPoints: true) { return .init(windows: [weekly], fetchedAt: now) }
         let windows = [window("rollingFiveHourLimit", fiveHours), window("weeklyTokenLimit", week)].compactMap { $0 }
