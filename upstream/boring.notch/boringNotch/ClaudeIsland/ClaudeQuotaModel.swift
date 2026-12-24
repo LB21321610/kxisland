@@ -377,6 +377,8 @@ struct ClaudeQuotaReading: Equatable {
         let symbol: String
         /// 0...1 of the total left; 1 when there is no total.
         let fraction: Double
+        /// The user set an amount to be told below.
+        let hasLowAmount: Bool
     }
 
     let kind: Kind
@@ -449,7 +451,8 @@ extension ClaudeQuotaReading {
             text: QuotaSourceText.amount(balance),
             shortText: left.map(QuotaAmountText.short) ?? "∞",
             symbol: left == nil ? "" : balance.unit.symbol,
-            fraction: left.map { $0 <= 0 ? 0 : balance.remainingFraction ?? 1 } ?? 1
+            fraction: left.map { $0 <= 0 ? 0 : balance.remainingFraction ?? 1 } ?? 1,
+            hasLowAmount: lowBalance != nil
         )
     }
 }

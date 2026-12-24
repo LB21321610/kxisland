@@ -303,8 +303,8 @@ final class ClaudeQuotaAlertModel: ObservableObject {
                 newMarks[criticalKey] = stamp
                 if level == nil { level = .critical }
             }
-            // A balance has its own switch: the amount set for its source.
-            if lowEnabled || reading.balance != nil, used >= ClaudeQuotaAlertSettings.lowThreshold,
+            // A balance has its own switch: the amount set for its source, if any.
+            if lowEnabled || reading.balance?.hasLowAmount == true, used >= ClaudeQuotaAlertSettings.lowThreshold,
                Self.isNew(mark: mark(lowKey), resetsAt: reading.resetsAt) {
                 newMarks[lowKey] = stamp
                 if level == nil { level = .low }

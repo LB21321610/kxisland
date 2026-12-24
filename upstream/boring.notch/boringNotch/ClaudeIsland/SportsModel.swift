@@ -326,7 +326,8 @@ final class SportsModel: ObservableObject {
     // MARK: "Show in notch"
 
     func closedChoice(_ game: SportsGame) -> SportsRules.ClosedChoice {
-        SportsRules.closedChoice(game, pick: pick?.game, teams: teams, hidden: hidden, shown: SportsClosedModel.shared.shown?.game.id)
+        // The pick as it is now: what was saved with it is from when it was picked.
+        SportsRules.closedChoice(game, pick: pick.map { current($0.game.id) ?? $0.game }, teams: teams, hidden: hidden, shown: SportsClosedModel.shared.shown?.game.id)
     }
 
     /// Off: this game leaves the closed notch (a followed team's too, until its

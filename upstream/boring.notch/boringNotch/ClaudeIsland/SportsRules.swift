@@ -47,13 +47,16 @@ enum SportsRules {
     /// Each source numbers games its own way. A game keeps the ID it is already
     /// known by, so what the user picked, hid or opened stays with it when the
     /// source changes. A team plays once at a time: one shared team is enough.
+    /// Two numbers of the same source are always two games.
     static func keepingIDs(_ games: [SportsGame], known: [SportsGame], pick: SportsGame?) -> [SportsGame] {
         var index: [String: [SportsGame]] = [:]
         for game in (pick.map { [$0] } ?? []) + known {
             for key in teamKeys(game) { index[key, default: []].append(game) }
         }
         return games.map { game in
-            let same = teamKeys(game).flatMap { index[$0] ?? [] }.filter { abs($0.start.timeIntervalSince(game.start)) < sameStart }
+            let same = teamKeys(game).flatMap { index[$0] ?? [] }.filter {
+                abs($0.start.timeIntervalSince(game.start)) < sameStart && ($0.id == game.id || isTencentID($0.id) != isTencentID(game.id))
+            }
             let id = same.first { $0.id == pick?.id }?.id ?? (same.contains { $0.id == game.id } ? game.id : same.first?.id)
             guard let id, id != game.id else { return game }
             var game = game
@@ -64,8 +67,14 @@ enum SportsRules {
 
     private static func teamKeys(_ game: SportsGame) -> [String] {
         guard game.league.style == .teams, game.sides.count == 2 else { return [] }
-        return game.sides.map(\.id).filter { !$0.hasPrefix("qq:") }.map { "\(game.leagueID)|\($0)" }
+        return game.sides.filter { !$0.id.hasPrefix("qq:") && !isUndecided($0) }.map { "\(game.leagueID)|\($0.id)" }
     }
+
+    /// Who numbered the game: its `source` is only who answered last.
+    private static func isTencentID(_ id: String) -> Bool { id.contains("#qq:") }
+
+    /// ESPN's "TBD": -1 and -2 in every such game, another number in football.
+    private static func isUndecided(_ side: SportsSide) -> Bool { side.id.hasPrefix("-") || side.abbreviation == "TBD" }
 
     // MARK: What each sport reports
 

@@ -258,6 +258,8 @@ equal("button off", choice(torLive), .off)
 equal("button on when picked", choice(torLive, pick: torLive), .on)
 equal("button on for a team's game", choice(nba[0], teams: [raptors]), .on)
 equal("button off when hidden", choice(nba[0], teams: [raptors], hidden: [nba[0].id]), .off)
+equal("the picked game runs: another one is off, it can be brought forward", choice(nba[0], pick: gsLive, teams: [raptors]), .off)
+equal("the picked game is over: the team's next one is on", choice(nba[0], pick: with(gsLive) { $0.state = .final }, teams: [raptors]), .on)
 equal("button off while another one shows", choice(gsLive, teams: [raptors, warriors], shown: torLive), .off)
 
 // MARK: Asking again
@@ -394,6 +396,19 @@ check("keeps ESPN's ID, stays Tencent's", kept1.id == nba[0].id && kept1.eventID
 equal("and the other way round", SportsRules.keepingIDs(nba, known: [qqToronto], pick: nil).map(\.id), [qqToronto.id, nba[1].id, nba[2].id])
 equal("the picked game's ID wins", SportsRules.keepingIDs([nba[0]], known: nba, pick: qqToronto)[0].id, qqToronto.id)
 equal("the next day's game is another", SportsRules.keepingIDs([with(qqToronto) { $0.start += 86400 }], known: nba, pick: nil)[0].id, qqToronto.id)
+// Teams still to be decided: ESPN gives them all the same two numbers.
+let undecided = games("undecided.json", "basketball/mens-college-basketball")
+equal("undecided teams share their numbers", undecided.map { $0.sides.map(\.id) }, [["-2", "-1"], ["-2", "-1"], ["-2", "-1"]])
+equal("one of them picked: the others keep their IDs", SportsRules.keepingIDs(undecided, known: [], pick: undecided[0]).map(\.id), undecided.map(\.id))
+equal("or opened", SportsRules.keepingIDs(undecided, known: [undecided[2]], pick: nil).map(\.id), undecided.map(\.id))
+let halfDecided = [(0, "2305"), (1, "150")].map { index, team in with(undecided[index]) { $0.sides[1] = SportsSide(id: team, abbreviation: team, name: team); $0.start += Double(index) * 1800 } }
+equal("one team known, the other not", SportsRules.keepingIDs(halfDecided, known: [], pick: halfDecided[0]).map(\.id), halfDecided.map(\.id))
+let cupTies = ["401950953", "401950954"].map { id in with(nba[0]) { $0.id = "soccer/eng.trophy#\(id)"; $0.sides[0] = SportsSide(id: "131556", abbreviation: "TBD", name: "TBD Home"); $0.sides[1] = SportsSide(id: id, abbreviation: "X", name: id) } }
+    .map { game in SportsGame(id: game.id, leagueID: "soccer/eng.trophy", eventID: game.eventID, start: game.start, state: .scheduled, sides: game.sides) }
+equal("football has another number for them", SportsRules.keepingIDs(cupTies, known: [], pick: cupTies[0]).map(\.id), cupTies.map(\.id))
+let sameTeamSoon = with(nba[1]) { $0.sides[0] = nba[0].sides[0]; $0.start = nba[0].start + 3600 }
+equal("two games of one source are two games", SportsRules.keepingIDs([sameTeamSoon], known: [nba[0]], pick: nba[0])[0].id, nba[1].id)
+equal("a game first known by Tencent keeps that ID in ESPN's next answers", SportsRules.keepingIDs([nba[0]], known: [with(nba[0]) { $0.id = qqToronto.id }], pick: nil)[0].id, qqToronto.id)
 equal("a followed team is found", SportsTeam(leagueID: "basketball/nba", teamID: "28", abbreviation: "TOR", name: "Toronto Raptors").plays(in: qqToronto), true)
 let savedPick = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(SportsPick(game: nba[0]))) as! [String: Any]
 check("a pick saved by an older version still opens", (savedPick["game"] as! [String: Any])["source"] == nil && (try? JSONDecoder().decode(SportsPick.self, from: JSONSerialization.data(withJSONObject: savedPick)))?.game == nba[0])
