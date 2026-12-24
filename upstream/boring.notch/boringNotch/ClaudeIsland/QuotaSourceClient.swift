@@ -12,6 +12,13 @@ import Foundation
 final class QuotaSourceClient: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     static let shared = QuotaSourceClient()
 
+    private let local: QuotaSourceLocal
+
+    /// `local`: where the logins of command-line tools are (the tests use their own folder).
+    init(local: QuotaSourceLocal = QuotaSourceLocal()) {
+        self.local = local
+    }
+
     /// Longer answers are not a balance.
     static let maxBytes = 2 << 20
 
@@ -28,27 +35,151 @@ final class QuotaSourceClient: NSObject, URLSessionTaskDelegate, @unchecked Send
     // MARK: Read
 
     /// `backend`: what the relay was found to run last time; tried first.
-    func read(kind: QuotaSourceKind, base: URL, key: String, backend: QuotaRelayBackend? = nil) async -> Result<QuotaSourceSnapshot, QuotaSourceError> {
+    func read(kind: QuotaSourceKind, base: URL, key: String, backend: QuotaRelayBackend? = nil,
+              options: QuotaSourceOptions = .init()) async -> Result<QuotaSourceSnapshot, QuotaSourceError> {
         do {
-            switch kind {
-            case .relay:
-                return .success(try await readRelay(base, key: key, known: backend))
-            case .deepSeek:
-                return try parsed(QuotaSourceParser.deepSeek(try await get(base, "/user/balance", key: key), now: Date()))
-            case .moonshotCN, .moonshotGlobal:
-                let data = try await get(base, "/v1/users/me/balance", key: key)
-                return try parsed(QuotaSourceParser.moonshot(data, currency: kind == .moonshotCN ? "CNY" : "USD", now: Date()))
-            case .openRouter:
-                let info = try await get(base, "/api/v1/key", key: key)
-                let credits = try? await get(base, "/api/v1/credits", key: key)
-                return try parsed(QuotaSourceParser.openRouter(key: info, credits: credits, now: Date()))
-            case .zhipuCN, .zaiGlobal:
-                return QuotaSourceParser.zhipu(try await get(base, "/api/monitor/usage/quota/limit", key: key), now: Date())
-            }
+            return try await answer(kind, base, key, backend, options).map { $0.applying(budget: options.budget) }
         } catch let error as QuotaSourceError {
             return .failure(error)
         } catch {
             return .failure(.network(error.localizedDescription))
+        }
+    }
+
+    private func answer(_ kind: QuotaSourceKind, _ base: URL, _ key: String, _ backend: QuotaRelayBackend?,
+                        _ options: QuotaSourceOptions) async throws -> Result<QuotaSourceSnapshot, QuotaSourceError> {
+        typealias Parser = QuotaSourceParser
+        /// The common case: one address, the key as a bearer token.
+        func ask(_ path: String) async throws -> Data { try await get(base, path, key: key) }
+
+        switch kind {
+        case .relay:
+            return .success(try await readRelay(base, key: key, known: backend))
+        case .liteLLM:
+            let info = try await ask("/key/info")
+            let user = try? await ask("/user/info")
+            return try parsed(Parser.liteLLM(key: info, user: user, now: Date()))
+        case .custom:
+            let headers = [Self.header(options.keyHeader ?? .bearer, key)]
+            return Parser.custom(try await send(base, headers: headers), options: options, now: Date())
+
+        case .antigravity:
+            let local = local
+            return await withCheckedContinuation { continuation in
+                // Waits for a process: not on a thread that async work shares.
+                DispatchQueue.global(qos: .utility).async { continuation.resume(returning: local.antigravity()) }
+            }
+        case .geminiCLI:
+            return try await readGeminiCLI(base)
+        case .grokCLI:
+            let token = try local.grokToken().get()
+            let data = try await get(base, "/v1/billing?format=credits", key: token, headers: [("x-xai-token-auth", "xai-grok-cli")])
+            return try parsed(Parser.grokPlan(data, now: Date()))
+        case .miMoPlanCN, .miMoPlanSGP:
+            return try parsed(Parser.miMoPlan(try await ask("/v1/platform/token_plan"), now: Date()))
+        case .kimiCodeCN, .kimiCodeGlobal:
+            return try parsed(Parser.kimiCode(try await ask("/coding/v1/usages"), now: Date()))
+        case .miniMaxCN, .miniMaxGlobal:
+            return Parser.miniMax(try await ask("/backend/account/token_plan/remains_percent"), now: Date())
+        case .zhipuCN, .zaiGlobal:
+            return Parser.zhipu(try await ask("/api/monitor/usage/quota/limit"), now: Date())
+        case .stepPlan:
+            return Parser.stepPlan(try await ask("/step_plan/v1/usage"), now: Date())
+        case .copilot:
+            return Parser.copilot(try await ask("/copilot_internal/user"), now: Date())
+        case .openCodeGo:
+            return try parsed(Parser.openCodeGo(try await ask("/inference/go/v1/usage"), now: Date()))
+        case .mistral:
+            return Parser.mistral(try await get(base, "/v1/billing/budget", key: nil, headers: [("x-api-key", key)]), now: Date())
+        case .synthetic:
+            return try parsed(Parser.synthetic(try await ask("/v2/quotas"), now: Date()))
+        case .elevenLabs:
+            return try parsed(Parser.elevenLabs(try await get(base, "/v1/user/subscription", key: nil, headers: [("xi-api-key", key)]), now: Date()))
+
+        case .deepSeek:
+            return try parsed(Parser.deepSeek(try await ask("/user/balance"), now: Date()))
+        case .moonshotCN, .moonshotGlobal:
+            return try parsed(Parser.moonshot(try await ask("/v1/users/me/balance"), currency: kind == .moonshotCN ? "CNY" : "USD", now: Date()))
+        case .miMoAPI:
+            return try parsed(Parser.miMoBalance(try await ask("/v1/platform/balance"), now: Date()))
+        case .xAI:
+            guard let team = options.team.flatMap(QuotaSourceOptions.normalizeTeam) else { throw QuotaSourceError.unsupported }
+            let balance = try await ask("/v1/billing/teams/\(team)/prepaid/balance")
+            let preview = try? await ask("/v1/billing/teams/\(team)/postpaid/invoice/preview")
+            return try parsed(Parser.xAI(balance: balance, preview: preview, now: Date()))
+        case .stepFun:
+            return try parsed(Parser.stepFun(try await ask("/v1/accounts"), now: Date()))
+        case .openRouter:
+            let info = try await ask("/api/v1/key")
+            let credits = try? await ask("/api/v1/credits")
+            return try parsed(Parser.openRouter(key: info, credits: credits, now: Date()))
+        case .vercel:
+            return try parsed(Parser.vercel(try await ask("/v1/credits"), now: Date()))
+        case .zenMux:
+            // No plan, or no prepaid money: one of the two may be refused.
+            let plan: Data?
+            do { plan = try await ask("/api/v1/management/subscription/detail") } catch QuotaSourceError.http(let code) where (400..<500).contains(code) { plan = nil }
+            let balance = try? await ask("/api/v1/management/payg/balance")
+            return try parsed(Parser.zenMux(plan: plan, balance: balance, now: Date()))
+        case .novita, .ppio:
+            return try parsed(Parser.novita(try await ask("/openapi/v1/billing/balance/detail"), currency: kind == .ppio ? "CNY" : "USD", now: Date()))
+        case .deepInfra:
+            return try parsed(Parser.deepInfra(try await ask("/payment/checklist?compute_owed=true"), now: Date()))
+        case .venice:
+            let data: Data
+            do { data = try await ask("/api/v1/billing/balance") } catch QuotaSourceError.unauthorized { data = try await ask("/api/v1/api_keys/rate_limits") }
+            return try parsed(Parser.venice(data, now: Date()))
+        case .poe:
+            return try parsed(Parser.poe(try await ask("/usage/current_balance"), now: Date()))
+        case .aimlAPI:
+            return try parsed(Parser.aimlAPI(try await ask("/v2/billing"), now: Date()))
+
+        case .openAI:
+            let start = Int(Parser.monthStart(Date()).timeIntervalSince1970)
+            return .success(try await monthSpend(base, "/v1/organization/costs?start_time=\(start)&bucket_width=1d&limit=31", key: key, headers: [], inCents: false))
+        case .anthropic:
+            let start = ISO8601DateFormatter().string(from: Parser.monthStart(Date()))
+            return .success(try await monthSpend(base, "/v1/organizations/cost_report?starting_at=\(start)&bucket_width=1d&limit=31", key: nil,
+                                                 headers: [("x-api-key", key), ("anthropic-version", "2026-10-21")], inCents: true))
+        case .geminiAPI:
+            do {
+                return try parsed(Parser.geminiKey(try await get(base, "/v1beta/models?pageSize=1", key: nil, headers: [("x-goog-api-key", key)]), now: Date()))
+            } catch QuotaSourceError.http(400) {
+                // Google answers a wrong key with 400; nothing else in this request can be wrong.
+                throw QuotaSourceError.unauthorized
+            }
+        }
+    }
+
+    /// This month's bill, all pages of it.
+    private func monthSpend(_ base: URL, _ path: String, key: String?, headers: [(String, String)], inCents: Bool) async throws -> QuotaSourceSnapshot {
+        var spent = 0.0
+        var page: String?
+        for _ in 0..<20 {
+            let next = page.flatMap { $0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) }.map { "&page=\($0)" } ?? ""
+            guard let answer = QuotaSourceParser.costPage(try await get(base, path + next, key: key, headers: headers), inCents: inCents) else {
+                throw QuotaSourceError.unsupported
+            }
+            spent += answer.spent
+            guard let following = answer.next, following != page else { return QuotaSourceParser.monthSpend(spent, now: Date()) }
+            page = following
+        }
+        // Half a bill is not the bill.
+        throw QuotaSourceError.unsupported
+    }
+
+    private func readGeminiCLI(_ base: URL) async throws -> Result<QuotaSourceSnapshot, QuotaSourceError> {
+        let token = try local.geminiToken().get()
+        let who = Data(#"{"metadata":{"ideType":"GEMINI_CLI","pluginType":"GEMINI"}}"#.utf8)
+        let account = try await get(base, "/v1internal:loadCodeAssist", key: token, body: who)
+        let project = QuotaSourceParser.geminiProject(account)
+        let body = try JSONSerialization.data(withJSONObject: project.id.map { ["project": $0] } ?? [:])
+        do {
+            let quota = try await get(base, "/v1internal:retrieveUserQuota", key: token, body: body)
+            return try parsed(QuotaSourceParser.geminiQuota(quota, plan: project.plan, now: Date()))
+        } catch QuotaSourceError.unauthorized {
+            // The login was accepted a moment ago: it is the account that is not served.
+            throw QuotaSourceError.geminiRetired
         }
     }
 
@@ -82,22 +213,22 @@ final class QuotaSourceClient: NSObject, URLSessionTaskDelegate, @unchecked Send
     private func read(_ backend: QuotaRelayBackend, _ base: URL, key: String) async throws -> QuotaSourceSnapshot? {
         switch backend {
         case .newAPI:
-            let token = try await get(base, "/api/usage/token/", key: key)
+            let token = try await getRelay(base, "/api/usage/token/", key: key)
             // Checked before asking for the units, so another site gets one request.
             let raw = QuotaSourceParser.RelayUnits(rawPerUnit: 1, unit: .unknown)
             guard QuotaSourceParser.newAPI(token: token, units: raw, now: Date()) != nil else { return nil }
             // The amounts are raw numbers: without the units they mean nothing.
-            guard let units = QuotaSourceParser.relayUnits(try await get(base, "/api/status", key: nil)) else {
+            guard let units = QuotaSourceParser.relayUnits(try await getRelay(base, "/api/status", key: nil)) else {
                 throw QuotaSourceError.unsupported
             }
             return QuotaSourceParser.newAPI(token: token, units: units, now: Date())
         case .sub2API:
-            return QuotaSourceParser.sub2API(try await get(base, "/v1/usage", key: key), now: Date())
+            return QuotaSourceParser.sub2API(try await getRelay(base, "/v1/usage", key: key), now: Date())
         case .oneAPI:
-            let subscription = try await get(base, "/v1/dashboard/billing/subscription", key: key)
+            let subscription = try await getRelay(base, "/v1/dashboard/billing/subscription", key: key)
             guard QuotaSourceParser.object(subscription)?["hard_limit_usd"] != nil else { return nil }
-            let usage = try await get(base, "/v1/dashboard/billing/usage", key: key)
-            let status = try? await get(base, "/api/status", key: nil)
+            let usage = try await getRelay(base, "/v1/dashboard/billing/usage", key: key)
+            let status = try? await getRelay(base, "/api/status", key: nil)
             return QuotaSourceParser.oneAPI(subscription: subscription, usage: usage,
                                             units: status.flatMap(QuotaSourceParser.relayUnits), now: Date())
         }
@@ -105,11 +236,36 @@ final class QuotaSourceClient: NSObject, URLSessionTaskDelegate, @unchecked Send
 
     // MARK: Request
 
-    /// `key` nil: a public endpoint, asked without the key.
-    private func get(_ base: URL, _ path: String, key: String?) async throws -> Data {
+    private static func header(_ style: QuotaSourceOptions.KeyHeader, _ key: String) -> (String, String) {
+        switch style {
+        case .bearer: return ("Authorization", "Bearer \(key)")
+        case .xAPIKey: return ("x-api-key", key)
+        case .apiKey: return ("api-key", key)
+        }
+    }
+
+    /// `key` nil: a public endpoint, asked without the key, or one that wants it
+    /// in a header of its own (`headers`). With a `body` (JSON) it is a POST.
+    private func get(_ base: URL, _ path: String, key: String?, headers: [(String, String)] = [], body: Data? = nil) async throws -> Data {
+        guard let url = QuotaSourceAddress.join(base, path) else { throw QuotaSourceError.unsupported }
+        return try await send(url, headers: (key.map { [Self.header(.bearer, $0)] } ?? []) + headers, body: body)
+    }
+
+    /// The same for a relay, whose address is taken as it is: a site may well
+    /// serve "/api/api/…".
+    private func getRelay(_ base: URL, _ path: String, key: String?) async throws -> Data {
         guard let url = URL(string: base.absoluteString + path) else { throw QuotaSourceError.unsupported }
+        return try await send(url, headers: key.map { [Self.header(.bearer, $0)] } ?? [])
+    }
+
+    private func send(_ url: URL, headers: [(String, String)], body: Data? = nil) async throws -> Data {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-        if let key { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        if let body {
+            request.httpMethod = "POST"
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("kxisland", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)
@@ -126,7 +282,8 @@ final class QuotaSourceClient: NSObject, URLSessionTaskDelegate, @unchecked Send
         return data
     }
 
-    /// A redirect is followed only within the same scheme, host and port.
+    /// A redirect is followed only within the same scheme, host and port: the key
+    /// may be in any header, and all of them go along.
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
         guard let from = task.originalRequest, let source = from.url, let target = request.url,

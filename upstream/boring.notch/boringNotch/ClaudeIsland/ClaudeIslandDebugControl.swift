@@ -207,7 +207,8 @@ enum ClaudeIslandDebugControl {
             // tools/dev/quota-tests/server.py) / quota:sources:reset. Memory only.
             // quota:sources:settings and quota:sources:editor[:<id>] show the settings.
             // quota:sources:keychain:<port> saves one source for real, reads it from
-            // the pretend site and deletes it again.
+            // the pretend site and deletes it again. quota:sources:editor:new:<kind>
+            // opens the editor on one type.
             debugQuotaSources(String(command.dropFirst("quota:sources:".count)))
             return
         }
@@ -586,7 +587,8 @@ enum ClaudeIslandDebugControl {
             return
         }
         if argument.hasPrefix("editor") {
-            NotificationCenter.default.post(name: Notification.Name("kxisland.debugQuotaSourceEditor"), object: argument.split(separator: ":").dropFirst().first.map(String.init))
+            NotificationCenter.default.post(name: Notification.Name("kxisland.debugQuotaSourceEditor"), object: argument.split(separator: ":").dropFirst().first.map(String.init),
+                                            userInfo: ["kind": argument.split(separator: ":").dropFirst(2).first.map(String.init) ?? ""])
             return
         }
         if argument.hasPrefix("keychain:") {
@@ -620,6 +622,30 @@ enum ClaudeIslandDebugControl {
                 (QuotaSource(id: "demo-unlimited", kind: .relay, name: "relay two"),
                  QuotaSourceSnapshot(balances: [.init(scope: .key, used: 14.2, unit: usd, isUnlimited: true)], backend: .oneAPI, fetchedAt: now), nil),
                 (QuotaSource(id: "demo-error", kind: .openRouter, name: "OpenRouter"), nil, .unauthorized),
+            ]
+            model.debugDemo(demo)
+        } else if argument == "demo2" {
+            // The services added later: plans, credits, spending, a key without a balance.
+            let usd = QuotaUnit.currency("USD")
+            let demo: [Demo] = [
+                (QuotaSource(id: "demo-gemini", kind: .antigravity, name: "Gemini"),
+                 QuotaSourceSnapshot(windows: [.init(minutes: 300, usedPercentage: 35, resetsAt: now.addingTimeInterval(7_000), pool: "Gemini"),
+                                               .init(minutes: 10_080, usedPercentage: 61, resetsAt: now.addingTimeInterval(300_000), pool: "Gemini"),
+                                               .init(minutes: 300, usedPercentage: 0, pool: "Claude/GPT")], fetchedAt: now), nil),
+                (QuotaSource(id: "demo-grok", kind: .grokCLI, name: "Grok"),
+                 QuotaSourceSnapshot(windows: [.init(minutes: 10_080, usedPercentage: 30, resetsAt: now.addingTimeInterval(200_000))], plan: "SuperGrok", fetchedAt: now), nil),
+                (QuotaSource(id: "demo-mimo", kind: .miMoPlanCN, name: "MiMo"),
+                 QuotaSourceSnapshot(windows: [.init(minutes: 43_200, usedPercentage: 15, resetsAt: now.addingTimeInterval(1_500_000), isPeriod: true,
+                                                     credits: .init(remaining: 8_500_000, total: 10_000_000))], plan: "pro", fetchedAt: now), nil),
+                (QuotaSource(id: "demo-mimoapi", kind: .miMoAPI, name: "MiMo API", lowBalance: 10),
+                 QuotaSourceSnapshot(balances: [.init(scope: .account, remaining: 88.5, unit: .currency("CNY"))], fetchedAt: now), nil),
+                (QuotaSource(id: "demo-openai", kind: .openAI, name: "OpenAI API", options: .init(budget: 50)),
+                 QuotaSourceSnapshot(balances: [.init(scope: .account, used: 12.3, unit: usd, isMonthSpend: true)], fetchedAt: now).applying(budget: 50), nil),
+                (QuotaSource(id: "demo-claude", kind: .anthropic, name: "Claude API"),
+                 QuotaSourceSnapshot(balances: [.init(scope: .account, used: 3.21, unit: usd, isMonthSpend: true)], fetchedAt: now), nil),
+                (QuotaSource(id: "demo-geminikey", kind: .geminiAPI, name: "Gemini API"), QuotaSourceSnapshot(isKeyOnly: true, fetchedAt: now), nil),
+                (QuotaSource(id: "demo-custom", kind: .custom, name: "api.example.com", address: "https://api.example.com/v1/balance",
+                             options: .init(remainingPath: "data.balance", currency: "USD")), nil, .noField),
             ]
             model.debugDemo(demo)
         } else if argument.hasPrefix("site:") {

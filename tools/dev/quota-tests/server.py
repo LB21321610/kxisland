@@ -7,6 +7,7 @@ port stands for another host: it only counts the keys that reach it.
 import json
 import sys
 import threading
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 KEY = "Bearer sk-test"
@@ -30,8 +31,29 @@ SITES = {
     },
     "sub2api": {"/v1/usage": {"mode": "unrestricted", "isValid": True, "planName": "x", "remaining": 7.5, "balance": 7.5}},
     "openrouter": {"/api/v1/key": {"data": {"usage": 3, "limit": 10, "limit_remaining": 7}}},
+    "mimoplan": {"/v1/platform/token_plan": {"object": "token_plan", "plan_code": "pro", "period": {"start_at": "2026-09-21 23:59:59", "end_at": "2027-09-21 23:59:59"},
+                                              "quota": {"total_credits": 10000000, "used_credits": 1500000, "remaining_credits": 8500000}}},
+    "mimo": {"/v1/platform/balance": {"object": "balance", "is_available": True, "balance_infos": [{"currency": "CNY", "frozen_balance": "0.50", "total_available": "500.50"}]}},
+    "xai": {"/v1/billing/teams/team-1/prepaid/balance": {"total": {"val": "-1000"}}},
+    "venice": {"/api/v1/api_keys/rate_limits": {"data": {"balances": {"USD": 4.5, "DIEM": 0}}}},
+    "zenmux": {"/api/v1/management/payg/balance": {"success": True, "data": {"currency": "usd", "total_credits": 12.5}}},
+    "litellm": {"/key/info": {"info": {"spend": 3, "max_budget": 10}}},
+    "custom": {"/me?unit=cent": {"wallet": [{"left": "1250"}]}},
+    # Two pages, in dollars.
+    "openai": {"/v1/organization/costs": {"data": [{"results": [{"amount": {"value": 1.5}}, {"amount": {"value": "2.5"}}]}], "has_more": True, "next_page": "p/2"},
+               "/v1/organization/costs#p/2": {"data": [{"results": [{"amount": {"value": 6}}]}], "has_more": False, "next_page": None}},
     # Units missing: the raw numbers must not be shown.
     "nounits": {"/api/usage/token/": {"data": {"object": "token_usage", "total_available": 4000000}}, "/api/status": {"data": {}}},
+}
+
+
+# Services that want the key in a header of their own: (header, answers).
+OWN_HEADER = {
+    "anthropic": ("x-api-key", {"/v1/organizations/cost_report": {"data": [{"results": [{"amount": "123.45"}, {"amount": "76.55"}]}], "has_more": False}}),
+    "mistral": ("x-api-key", {"/v1/billing/budget": {"api_budget": {"usage_percentage": 20, "initial_budget": 100, "currency": "EUR"}}}),
+    "eleven": ("xi-api-key", {"/v1/user/subscription": {"character_count": 2500, "character_limit": 10000, "tier": "starter"}}),
+    "gemini": ("x-goog-api-key", {"/v1beta/models": {"models": [{"name": "models/x"}]}}),
+    "customheader": ("api-key", {"/me": {"left": 5}}),
 }
 
 
@@ -64,17 +86,43 @@ class Site(BaseHTTPRequestHandler):
             return self.answer(200, b"<!doctype html><title>hi</title>")
         if path == "/api/status" and self.headers.get("Authorization"):
             status_keys.append(1)
+        plain, _, query = path.partition("?")
+        if site in OWN_HEADER:
+            header, answers = OWN_HEADER[site]
+            if self.headers.get(header) != "sk-test" or self.headers.get("Authorization"):
+                return self.answer(400 if site == "gemini" else 401, b"{}")
+            return self.answer(200, json.dumps(answers[plain]).encode()) if plain in answers else self.answer(404, b"{}")
+        if site == "grok":  # the login of the command-line tool, not a key
+            if self.headers.get("Authorization") != "Bearer grok-token" or self.headers.get("x-xai-token-auth") != "xai-grok-cli":
+                return self.answer(401, b"{}")
+            return self.answer(200, json.dumps({"config": {"creditUsagePercent": 30, "currentPeriod": {"start": "2026-12-20T00:00:00Z", "end": "2026-12-27T00:00:00Z"}}}).encode())
+        if site == "venice" and path == "/api/v1/billing/balance":  # admin keys only
+            return self.answer(401, b"{}")
         answers = SITES.get(site, {})
+        if path not in answers and plain in answers:
+            page = urllib.parse.parse_qs(query).get("page")
+            path = plain + ("#" + page[0] if page else "")
         if path not in answers:
             return self.answer(404, b"{}")
         if path != "/api/status" and self.headers.get("Authorization") != KEY:
             return self.answer(401, b"{}")
         self.answer(200, json.dumps(answers[path]).encode())
 
+    def do_POST(self):  # Gemini CLI's two questions
+        site, _, rest = self.path[1:].partition("/")
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        if self.headers.get("Authorization") != "Bearer gemini-token":
+            return self.answer(401, b"{}")
+        if rest == "v1internal:loadCodeAssist" and body["metadata"]["pluginType"] == "GEMINI":
+            return self.answer(200, json.dumps({"cloudaicompanionProject": "proj-1", "currentTier": {"name": "Standard"}}).encode())
+        if site == "geminicli" and body == {"project": "proj-1"}:
+            return self.answer(200, json.dumps({"buckets": [{"modelId": "gemini-3-pro", "remainingFraction": 0.25, "resetTime": "2026-12-24T00:00:00Z"}]}).encode())
+        self.answer(403, b"{}")
+
 
 class Other(Site):
     def do_GET(self):
-        if self.headers.get("Authorization"):
+        if any(self.headers.get(name) for name in ("Authorization", "x-api-key", "api-key", "x-goog-api-key", "xi-api-key")):
             leaked.append(1)
         self.answer(200, json.dumps(SITES["sub2api"]["/v1/usage"]).encode())
 

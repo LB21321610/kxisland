@@ -6,10 +6,10 @@
 
 The Usage tab's cost estimate follows [CodexBar](https://github.com/steipete/CodexBar) by Peter Steinberger (MIT): how Claude Code log lines are filtered and de-duplicated (including "incomplete" streaming rows and replies repeated in subagent files), the cost formula (1-hour cache writes at twice the input price, long-context tiers), model ID normalising, and the models.dev price cache (24-hour refresh, 15-minute retry, merging with the old cache). No CodexBar code is copied; kxisland's Swift is written from those rules.
 
-The other AI services in the Usage tab (relay sites, DeepSeek, Kimi, OpenRouter, GLM) were chosen with CodexBar's provider list as a guide, and the GLM Coding Plan answer is read the way CodexBar reads it. Again no code is copied.
+The other AI services in the Usage tab were chosen with CodexBar's provider list as a guide. Where a service does not document its balance, the answer is read the way CodexBar reads it: GLM Coding Plan, Grok CLI, Gemini CLI, Antigravity CLI, Kimi Code, GitHub Copilot, Mistral, Synthetic, DeepInfra, Venice, Poe, Vercel, ZenMux, ElevenLabs, LiteLLM. Again no code is copied.
 
 用量标签页的费用估算参考了 CodexBar 的做法：日志去重、计价规则、模型 ID 规范化和 models.dev 价格缓存。
-其他 AI 服务（中转站、DeepSeek、Kimi、OpenRouter、智谱 GLM）的选择参考了 CodexBar 的列表，智谱套餐返回内容的读法也参考了它，没有复制代码。
+其他 AI 服务的选择参考了 CodexBar 的列表；没有公开余额文档的服务（智谱套餐、Grok CLI、Gemini CLI、Antigravity CLI、Kimi Code、GitHub Copilot 等），返回内容的读法也参考了它，没有复制代码。
 
 CodexBar licence:
 

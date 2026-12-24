@@ -9,8 +9,9 @@
 //    are in one Keychain item and nowhere else.
 //  - The Keychain is read silently. Only something the user clicked (Refresh
 //    now, Save) may make macOS ask.
-//  - Every source is read every 5 minutes: new-api allows about 20 of these
-//    requests in 20 minutes per address. A refusal waits longer.
+//  - A source is read every 5 minutes: new-api allows about 20 of these
+//    requests in 20 minutes per address. A refusal waits longer, and so does a
+//    command-line tool that has to be started (QuotaSourceKind.interval).
 //
 
 import AppKit
@@ -22,7 +23,8 @@ struct QuotaSource: Codable, Identifiable, Equatable, Sendable {
     var id = UUID().uuidString
     var kind: QuotaSourceKind
     var name: String
-    /// A relay's address, already normalized; nil for an official service.
+    /// The address the user typed, already normalized: a relay's, a custom
+    /// source's whole one, or another one for an official service. Nil: its own.
     var address: String?
     /// Alert when the balance falls below this, in the source's own unit.
     var lowBalance: Double?
@@ -33,8 +35,16 @@ struct QuotaSource: Codable, Identifiable, Equatable, Sendable {
     var backend: QuotaRelayBackend?
     /// The currencies that have held money, for a service with several.
     var fundedCurrencies: [String]?
+    /// Nil when the service needs nothing else.
+    var options: QuotaSourceOptions?
 
-    var base: URL? { kind.officialBase ?? address.flatMap(QuotaSourceAddress.normalize) }
+    var base: URL? { Self.base(kind, address: address) }
+
+    /// Nil when the address is missing or no key may go there.
+    static func base(_ kind: QuotaSourceKind, address: String?) -> URL? {
+        guard let address, !address.isEmpty, kind.allowsOtherAddress || kind.officialBase == nil else { return kind.officialBase }
+        return kind == .custom ? QuotaSourceAddress.endpoint(address) : QuotaSourceAddress.normalize(address)
+    }
 
     func lowBalance(in unit: QuotaUnit) -> Double? {
         guard let lowBalances, let code = unit.currencyCode else { return lowBalance }
@@ -149,9 +159,6 @@ final class QuotaSourceModel: ObservableObject {
     @Published private(set) var errors: [String: QuotaSourceError] = [:]
     @Published private(set) var reading: Set<String> = []
 
-    static let interval: TimeInterval = 5 * 60
-    /// A read this recent is not repeated because the tab opened.
-    static let freshFor: TimeInterval = 60
     static let minManualInterval: TimeInterval = 5
     /// A wrong key or address does not fix itself.
     static let refusedInterval: TimeInterval = 60 * 60
@@ -183,7 +190,7 @@ final class QuotaSourceModel: ObservableObject {
         ) { _ in
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(5)) // the network comes back first
-                QuotaSourceModel.shared.refresh(olderThan: QuotaSourceModel.freshFor)
+                QuotaSourceModel.shared.refresh()
             }
         }
         restartTimer()
@@ -207,19 +214,19 @@ final class QuotaSourceModel: ObservableObject {
         let now = Date()
         let due = sources.filter { (nextRead[$0.id] ?? .distantPast) <= now }
         guard !due.isEmpty else { return }
-        await loadKeys(allowPrompt: false)
+        if due.contains(where: \.kind.usesKey) { await loadKeys(allowPrompt: false) }
         due.forEach(read)
     }
 
     /// The Usage tab opened, or the Mac woke up.
-    func refresh(olderThan age: TimeInterval) {
+    func refresh() {
         let now = Date()
         let old = sources.filter { source in
-            lastRead[source.id].map { now.timeIntervalSince($0) > age } ?? true && errors[source.id] != .unauthorized
+            lastRead[source.id].map { now.timeIntervalSince($0) > source.kind.freshFor } ?? true && errors[source.id] != .unauthorized
         }
         guard !old.isEmpty else { return }
         Task {
-            await loadKeys(allowPrompt: false)
+            if old.contains(where: \.kind.usesKey) { await loadKeys(allowPrompt: false) }
             old.forEach(read)
         }
     }
@@ -227,7 +234,7 @@ final class QuotaSourceModel: ObservableObject {
     /// "Refresh now": may make macOS ask for the Keychain item.
     func refreshNow() {
         Task {
-            await loadKeys(allowPrompt: true)
+            if sources.contains(where: \.kind.usesKey) { await loadKeys(allowPrompt: true) }
             let now = Date()
             sources.filter { now.timeIntervalSince(lastRead[$0.id] ?? .distantPast) > Self.minManualInterval }.forEach(read)
         }
@@ -243,13 +250,17 @@ final class QuotaSourceModel: ObservableObject {
         let id = source.id
         let now = Date()
         guard !reading.contains(id), (blockedUntil[id] ?? .distantPast) <= now else { return }
-        guard let keys else { return finish(source, .failure(.needsKeychainAccess)) }
-        guard let key = keys[id], !key.isEmpty else { return finish(source, .failure(.missingKey)) }
+        var key = ""
+        if source.kind.usesKey {
+            guard let keys else { return finish(source, .failure(.needsKeychainAccess)) }
+            guard let saved = keys[id], !saved.isEmpty else { return finish(source, .failure(.missingKey)) }
+            key = saved
+        }
         guard let base = source.base else { return finish(source, .failure(.unsupported)) }
         reading.insert(id)
         let started = generation[id, default: 0]
         Task {
-            let result = await QuotaSourceClient.shared.read(kind: source.kind, base: base, key: key, backend: source.backend)
+            let result = await QuotaSourceClient.shared.read(kind: source.kind, base: base, key: key, backend: source.backend, options: source.options ?? .init())
             guard generation[id, default: 0] == started else { return }
             reading.remove(id)
             finish(source, result)
@@ -263,7 +274,7 @@ final class QuotaSourceModel: ObservableObject {
         lastRead[id] = now
         switch result {
         case let .success(snapshot):
-            nextRead[id] = now.addingTimeInterval(Self.interval)
+            nextRead[id] = now.addingTimeInterval(source.kind.interval)
             snapshots[id] = snapshot
             if errors[id] != nil { errors[id] = nil }
             var found = sources[index]
@@ -282,10 +293,11 @@ final class QuotaSourceModel: ObservableObject {
                 let wait = min(max(retryAfter ?? 0, Self.rateLimitInterval), Self.refusedInterval)
                 nextRead[id] = now.addingTimeInterval(wait)
                 blockedUntil[id] = nextRead[id]
-            case .unauthorized, .unsupported, .noPlan, .redirected, .missingKey:
+            case .unauthorized, .unsupported, .noPlan, .redirected, .missingKey, .noField, .geminiRetired:
                 nextRead[id] = now.addingTimeInterval(Self.refusedInterval)
-            case .http, .network, .needsKeychainAccess:
-                nextRead[id] = now.addingTimeInterval(Self.interval)
+            // A login or a tool can come back at any time, and looking costs little.
+            case .http, .network, .needsKeychainAccess, .needsTool, .needsLogin:
+                nextRead[id] = now.addingTimeInterval(source.kind.interval)
             }
             if errors[id] != error { errors[id] = error }
         }
@@ -305,7 +317,8 @@ final class QuotaSourceModel: ObservableObject {
 
     /// One read with these values, saving nothing (the editor's Test button).
     /// `key` nil: the saved key of `id`.
-    func test(id: String, kind: QuotaSourceKind, base: URL, key: String?) async -> Result<QuotaSourceSnapshot, QuotaSourceError> {
+    func test(id: String, kind: QuotaSourceKind, base: URL, key: String?, options: QuotaSourceOptions = .init()) async -> Result<QuotaSourceSnapshot, QuotaSourceError> {
+        guard kind.usesKey else { return await QuotaSourceClient.shared.read(kind: kind, base: base, key: "", options: options) }
         var key = key
         if key == nil {
             await loadKeys(allowPrompt: true)
@@ -313,7 +326,7 @@ final class QuotaSourceModel: ObservableObject {
             key = keys[id]
         }
         guard let key, !key.isEmpty else { return .failure(.missingKey) }
-        return await QuotaSourceClient.shared.read(kind: kind, base: base, key: key)
+        return await QuotaSourceClient.shared.read(kind: kind, base: base, key: key, options: options)
     }
 
     /// Adds or changes a source. `key` nil keeps the saved one. False when the
@@ -322,12 +335,13 @@ final class QuotaSourceModel: ObservableObject {
         #if DEBUG
         guard !isDemo else { return false }
         #endif
-        if let key {
+        let old = sources.first { $0.id == source.id }
+        // A service that needs no key does not leave the old one behind.
+        if key != nil || (!source.kind.usesKey && old?.kind.usesKey == true) {
             let id = source.id
             guard let updated = await QuotaSourceKeychain.update({ $0[id] = key }) else { return false }
             keys = updated
         }
-        let old = sources.first { $0.id == source.id }
         // Another key can be another account.
         var source = source
         source.fundedCurrencies = key == nil && old?.kind == source.kind ? old?.fundedCurrencies : nil
@@ -337,9 +351,9 @@ final class QuotaSourceModel: ObservableObject {
             sources.append(source)
         }
         persist()
-        if key != nil || old?.kind != source.kind || old?.address != source.address {
+        if key != nil || old?.kind != source.kind || old?.address != source.address || old?.options != source.options {
             forget(source.id)
-            if keys == nil { await loadKeys(allowPrompt: true) }
+            if keys == nil, source.kind.usesKey { await loadKeys(allowPrompt: true) }
             read(source)
             restartTimer()
         } else {
@@ -356,8 +370,10 @@ final class QuotaSourceModel: ObservableObject {
         guard !isDemo else { return false }
         #endif
         let id = source.id
-        guard let updated = await QuotaSourceKeychain.update({ $0[id] = nil }) else { return false }
-        keys = updated
+        if source.kind.usesKey {
+            guard let updated = await QuotaSourceKeychain.update({ $0[id] = nil }) else { return false }
+            keys = updated
+        }
         sources.removeAll { $0.id == id }
         forget(id)
         persist()
@@ -409,7 +425,7 @@ final class QuotaSourceModel: ObservableObject {
         let provider = ClaudeQuotaReading.Provider.source(id: source.id, name: source.name)
         let windows = snapshot.windows.map {
             ClaudeQuotaReading(kind: .init(windowMinutes: $0.minutes), usedPercentage: $0.usedPercentage, resetsAt: $0.resetsAt,
-                               provider: provider, cachedAt: snapshot.fetchedAt, showsProvider: true)
+                               provider: $0.pool.map { .source(id: source.id + "." + $0, name: "\(source.name) \($0)") } ?? provider, cachedAt: snapshot.fetchedAt, showsProvider: true)
         }
         return windows + balances.filter { $0.remaining != nil || $0.isUnlimited }.map {
             ClaudeQuotaReading(balance: $0, currency: source.kind.currencies.isEmpty ? nil : $0.unit.currencyCode,
@@ -445,15 +461,55 @@ final class QuotaSourceModel: ObservableObject {
 }
 
 enum QuotaSourceText {
+    static func group(_ group: QuotaSourceKind.Group) -> String {
+        switch group {
+        case .ownAddress: return String(localized: "Your own address")
+        case .plan: return String(localized: "Plans")
+        case .balance: return String(localized: "Prepaid balance")
+        case .spending: return String(localized: "No balance to read")
+        }
+    }
+
     static func kind(_ kind: QuotaSourceKind) -> String {
         switch kind {
         case .relay: return String(localized: "Relay site (new-api, one-api, sub2api)")
+        case .liteLLM: return "LiteLLM"
+        case .custom: return String(localized: "Custom (any address)")
+        case .antigravity: return String(localized: "Gemini (Antigravity CLI login)")
+        case .geminiCLI: return String(localized: "Gemini CLI (work or school account)")
+        case .grokCLI: return String(localized: "Grok (Grok CLI login)")
+        case .miMoPlanCN: return String(localized: "Xiaomi MiMo Token Plan (China)")
+        case .miMoPlanSGP: return String(localized: "Xiaomi MiMo Token Plan (Singapore)")
+        case .kimiCodeCN: return String(localized: "Kimi Code (China, kimi.com)")
+        case .kimiCodeGlobal: return String(localized: "Kimi Code (international, kimi.ai)")
+        case .miniMaxCN: return String(localized: "MiniMax plan (China, minimax.cn)")
+        case .miniMaxGlobal: return String(localized: "MiniMax plan (international, minimax.io)")
+        case .zhipuCN: return String(localized: "GLM Coding Plan (China, bigmodel.cn)")
+        case .zaiGlobal: return String(localized: "GLM Coding Plan (international, z.ai)")
+        case .stepPlan: return String(localized: "StepFun Step Plan")
+        case .copilot: return "GitHub Copilot"
+        case .openCodeGo: return "OpenCode Go"
+        case .mistral: return "Mistral"
+        case .synthetic: return "Synthetic"
+        case .elevenLabs: return "ElevenLabs"
         case .deepSeek: return "DeepSeek"
         case .moonshotCN: return String(localized: "Kimi Open Platform (China)")
         case .moonshotGlobal: return String(localized: "Kimi Open Platform (international)")
+        case .miMoAPI: return String(localized: "Xiaomi MiMo API")
+        case .xAI: return String(localized: "Grok API (xAI)")
+        case .stepFun: return String(localized: "StepFun API")
         case .openRouter: return "OpenRouter"
-        case .zhipuCN: return String(localized: "GLM Coding Plan (China, bigmodel.cn)")
-        case .zaiGlobal: return String(localized: "GLM Coding Plan (international, z.ai)")
+        case .vercel: return "Vercel AI Gateway"
+        case .zenMux: return "ZenMux"
+        case .novita: return "Novita AI"
+        case .ppio: return "PPIO"
+        case .deepInfra: return "DeepInfra"
+        case .venice: return "Venice"
+        case .poe: return "Poe"
+        case .aimlAPI: return "AI/ML API"
+        case .openAI: return String(localized: "OpenAI API (spending)")
+        case .anthropic: return String(localized: "Claude API (spending)")
+        case .geminiAPI: return String(localized: "Gemini API (checks the key only)")
         }
     }
 
@@ -461,11 +517,48 @@ enum QuotaSourceText {
     static func defaultName(_ kind: QuotaSourceKind, base: URL?) -> String {
         switch kind {
         case .relay: return base?.host ?? String(localized: "Relay")
-        case .deepSeek: return "DeepSeek"
+        case .custom: return base?.host ?? String(localized: "Custom")
+        case .antigravity, .geminiCLI: return "Gemini"
+        case .geminiAPI: return "Gemini API"
+        case .grokCLI: return "Grok"
+        case .xAI: return "Grok API"
+        case .miMoPlanCN, .miMoPlanSGP: return "MiMo"
+        case .miMoAPI: return "MiMo API"
+        case .kimiCodeCN, .kimiCodeGlobal: return "Kimi Code"
         case .moonshotCN, .moonshotGlobal: return "Kimi"
-        case .openRouter: return "OpenRouter"
+        case .miniMaxCN, .miniMaxGlobal: return "MiniMax"
         case .zhipuCN: return "GLM"
         case .zaiGlobal: return "z.ai"
+        case .stepPlan: return "Step Plan"
+        case .stepFun: return "StepFun"
+        case .copilot: return "Copilot"
+        case .openAI: return "OpenAI API"
+        case .anthropic: return "Claude API"
+        case .vercel: return "Vercel"
+        case .novita: return "Novita"
+        case .liteLLM, .openCodeGo, .mistral, .synthetic, .elevenLabs, .deepSeek, .openRouter, .zenMux, .ppio, .deepInfra, .venice, .poe, .aimlAPI:
+            return self.kind(kind)
+        }
+    }
+
+    /// Which key to paste, where that is not obvious; or whose login is used.
+    static func hint(_ kind: QuotaSourceKind) -> String? {
+        switch kind {
+        case .antigravity: return String(localized: "Uses Antigravity CLI 1.5.22 or later on this Mac, every 15 minutes. Install it and run “agy login” once.")
+        case .geminiCLI: return String(localized: "Uses the login of Gemini CLI on this Mac. Google only serves work and school accounts here; for a personal account choose Antigravity CLI. The login lasts an hour after Gemini CLI was last used.")
+        case .grokCLI: return String(localized: "Uses the login of Grok CLI on this Mac: run “grok login” once. If it runs out, open Grok CLI to renew it.")
+        case .miMoPlanCN, .miMoPlanSGP: return String(localized: "The key of your Token Plan starts with tp-. China or Singapore is in the address shown with it.")
+        case .miMoAPI: return String(localized: "The normal API key, which starts with sk-.")
+        case .xAI: return String(localized: "Needs a management key (xAI Console > Settings > Management Keys) and the team ID. A normal API key cannot read the balance.")
+        case .kimiCodeCN, .kimiCodeGlobal: return String(localized: "The key from the Kimi Code console, not the one of the Open Platform.")
+        case .miniMaxCN, .miniMaxGlobal: return String(localized: "The key of your plan, not the pay-as-you-go one.")
+        case .copilot: return String(localized: "Paste a GitHub login token: the output of “gh auth token” in Terminal. This GitHub address is not documented and may stop working.")
+        case .zenMux: return String(localized: "Needs a management key; a normal API key cannot read the balance.")
+        case .openAI: return String(localized: "Needs an admin key (sk-admin-…). OpenAI only tells what was spent: enter a monthly budget to see what is left of it.")
+        case .anthropic: return String(localized: "Needs an admin key (sk-ant-admin…), which only organizations have. Anthropic only tells what was spent: enter a monthly budget to see what is left of it.")
+        case .geminiAPI: return String(localized: "Google has no way to read the balance of an API key; it is shown in AI Studio only. kxisland can check that the key works.")
+        case .custom: return String(localized: "The whole address that answers with JSON. Name the fields with dots, for example data.balance or list.0.amount.")
+        default: return nil
         }
     }
 
@@ -481,6 +574,10 @@ enum QuotaSourceText {
         case .noPlan: return String(localized: "This account has no Coding Plan")
         case .unsupported: return String(localized: "The answer has no balance kxisland can read")
         case .redirected: return String(localized: "The address leads to another site; the key was not sent there")
+        case .noField: return String(localized: "The answer has no number in that field")
+        case let .needsTool(name): return String(localized: "\(name) is missing or too old")
+        case let .needsLogin(command): return String(localized: "Not logged in: run “\(command)” in Terminal")
+        case .geminiRetired: return String(localized: "Google no longer serves this account through Gemini CLI: use Antigravity CLI")
         case let .http(code): return String(localized: "The service answered with error \(code)")
         case let .network(reason): return String(localized: "Failed: \(reason)")
         }
@@ -489,11 +586,16 @@ enum QuotaSourceText {
     static func amount(_ balance: QuotaBalance) -> String {
         if let remaining = balance.remaining { return QuotaAmountText.full(remaining, unit: balance.unit) }
         if balance.isUnlimited { return String(localized: "Unlimited") }
+        if balance.isMonthSpend, let used = balance.used { return QuotaAmountText.full(used, unit: balance.unit) }
         return "—"
     }
 
     /// "this key · used $2.00", what the amount stands for.
     static func detail(_ balance: QuotaBalance) -> String {
+        if balance.isMonthSpend {
+            guard let total = balance.total, let used = balance.used else { return String(localized: "spent this month") }
+            return String(localized: "of \(QuotaAmountText.full(total, unit: balance.unit)) this month · used \(QuotaAmountText.full(used, unit: balance.unit))")
+        }
         var parts: [String] = []
         switch balance.scope {
         case .key: parts.append(String(localized: "this key"))
@@ -501,6 +603,7 @@ enum QuotaSourceText {
         case .unknown: break
         }
         if balance.unit == .tokens { parts.append(String(localized: "tokens")) }
+        if balance.unit == .credits { parts.append(String(localized: "credits")) }
         if let used = balance.used { parts.append(String(localized: "used \(QuotaAmountText.full(used, unit: balance.unit))")) }
         return parts.joined(separator: " · ")
     }
@@ -512,8 +615,13 @@ enum QuotaSourceText {
 
     /// "$8.00 left", "$5.00 · ¥20.00 left", "5h 12% · 7d 44%", for the settings list.
     static func summary(_ snapshot: QuotaSourceSnapshot) -> String {
-        var parts = snapshot.windows.map {
-            "\(ClaudeQuotaReading(kind: .init(windowMinutes: $0.minutes), usedPercentage: 0, resetsAt: nil).label.lowercased()) \(Int($0.usedPercentage.rounded()))%"
+        if snapshot.isKeyOnly { return String(localized: "The key works; no balance to read") }
+        var pool: String?
+        var parts = snapshot.windows.map { window in
+            // The models' name once, before the first of their windows.
+            let name = window.pool == pool ? "" : window.pool.map { $0 + " " } ?? ""
+            pool = window.pool
+            return "\(name)\(ClaudeQuotaReading(kind: .init(windowMinutes: window.minutes), usedPercentage: 0, resetsAt: nil).label.lowercased()) \(Int(window.usedPercentage.rounded()))%"
         }
         if let balance = snapshot.mainBalance {
             if balance.remaining != nil {
@@ -521,6 +629,8 @@ enum QuotaSourceText {
                 parts.append(String(localized: "\(amounts) left"))
             } else if balance.isUnlimited {
                 parts.append(amount(balance))
+            } else if balance.isMonthSpend {
+                parts.append(String(localized: "\(amount(balance)) spent this month"))
             } else {
                 parts.append(detail(balance))
             }

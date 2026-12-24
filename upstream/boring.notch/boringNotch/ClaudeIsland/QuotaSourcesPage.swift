@@ -65,7 +65,7 @@ struct QuotaSourcesPage: View {
         .padding(.top, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .transition(.opacity)
-        .onAppear { model.refresh(olderThan: QuotaSourceModel.freshFor) }
+        .onAppear { model.refresh() }
     }
 
     private var columns: [GridItem] {
@@ -119,6 +119,12 @@ private struct QuotaSourceBlock: View {
             }
             if let snapshot {
                 VStack(alignment: .leading, spacing: 7) {
+                    if snapshot.isKeyOnly {
+                        Text("The key works; no balance to read")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.gray)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     ForEach(Array(snapshot.windows.enumerated()), id: \.offset) { _, window in
                         ClaudeUsageBarRow(content: row(window), palette: palette)
                     }
@@ -165,7 +171,9 @@ private struct QuotaSourceBlock: View {
     }
 
     private func row(_ window: QuotaSourceWindow) -> ClaudeUsageBarRow.Content {
-        let label = window.minutes == 1440 ? String(localized: "Today left") : ClaudeUsageTabContent.codexWindowLabel(window.minutes)
+        let span = window.isPeriod ? String(localized: "This period left")
+            : window.minutes == 1440 ? String(localized: "Today left") : ClaudeUsageTabContent.codexWindowLabel(window.minutes)
+        let label = window.pool.map { "\($0) · \(span)" } ?? span
         // The window has started over since the last read: the old number no longer holds.
         if let resetsAt = window.resetsAt, resetsAt <= now { return .missing(label: label) }
         let left = max(0, 100 - min(Int(window.usedPercentage.rounded()), 100))
@@ -177,6 +185,10 @@ private struct QuotaSourceBlock: View {
                 : seconds < 7 * 86_400
                 ? String(localized: "Resets \(ClaudeUsageTabContent.weekday(resetsAt))")
                 : String(localized: "Resets \(ClaudeUsageTabContent.monthDay(resetsAt))")
+        }
+        if let credits = window.credits {
+            let amounts = String(localized: "\(QuotaAmountText.full(credits.remaining, unit: .credits)) of \(QuotaAmountText.full(credits.total, unit: .credits))")
+            detail = [amounts, detail].compactMap { $0 }.joined(separator: " · ")
         }
         return .init(
             label: label, value: "\(left)%", detail: detail,

@@ -1385,7 +1385,9 @@ final class ClaudeQuotaModel: ObservableObject {
             guard let source = model.sources.first(where: { $0.id == id }) else { return nil }
             let readings = model.readings(of: source)
             if let currency { return readings.first { $0.kind == .balance(currency: currency) } }
-            let windows = readings.filter { $0.balance == nil }
+            // Models counted apart are not compared: the first group is shown.
+            let first = readings.first { $0.balance == nil }?.provider
+            let windows = readings.filter { $0.balance == nil && $0.provider == first }
             guard !windows.isEmpty else { return readings.first }
             switch window {
             case .fiveHour: return windows.first
