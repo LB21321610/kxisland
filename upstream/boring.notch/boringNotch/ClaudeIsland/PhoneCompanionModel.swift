@@ -763,6 +763,8 @@ final class PhoneCompanionModel: ObservableObject {
 
     private func alertPart() -> PhoneSnapshot.Alert? {
         guard let alert = ClaudeQuotaAlertModel.shared.current else { return nil }
+        // The phone page only knows Claude and Codex.
+        if case .source = alert.provider { return nil }
         switch alert.level {
         case .low, .critical, .exhausted:
             return .init(kind: alert.level.rawValue, provider: alert.provider == .codex ? "codex" : "claude", at: PhoneSnapshot.ms(alert.createdAt))

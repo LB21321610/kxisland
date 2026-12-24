@@ -189,7 +189,7 @@ struct ClaudeQuotaGauge: View {
                     paletteB: ClaudeQuotaPalette.of(paletteB),
                     valueText: pastReset ? nil : ringValueText(now: now),
                     percentValue: shownPercentage,
-                    fraction: pastReset ? 0 : min(max(shownPercentage / 100, 0), 1),
+                    fraction: pastReset ? 0 : shownFraction,
                     numberTint: isLowAlerting(pastReset: pastReset) ? ClaudeQuotaAlertStyle.low : nil,
                     breath: breath,
                     reduceMotion: reduceMotion,
@@ -201,13 +201,14 @@ struct ClaudeQuotaGauge: View {
                 paletteMix: paletteMix,
                 paletteA: ClaudeQuotaPalette.of(paletteA),
                 paletteB: ClaudeQuotaPalette.of(paletteB),
-                label: reading.label,
+                label: reading.balance?.symbol ?? reading.label,
                 labelTint: isLowAlerting(pastReset: pastReset) ? ClaudeQuotaAlertStyle.low : nil,
                 providerGlyph: reading.showsProvider ? Self.glyph(for: reading.provider) : nil,
                 valueText: pastReset ? nil : valueText(now: now),
+                showsPercent: reading.balance == nil,
                 percentValue: shownPercentage,
-                fraction: pastReset ? 0 : min(max(shownPercentage / 100, 0), 1),
-                tickPositions: showsRemaining
+                fraction: pastReset ? 0 : shownFraction,
+                tickPositions: reading.balance != nil ? [] : showsRemaining
                     ? [100 - ClaudeQuotaTier.highThreshold, 100 - ClaudeQuotaTier.criticalThreshold]
                     : [ClaudeQuotaTier.highThreshold, ClaudeQuotaTier.criticalThreshold],
                 numberGlows: tier >= .high && !pastReset,
@@ -266,9 +267,15 @@ struct ClaudeQuotaGauge: View {
         showsRemaining ? max(0, 100 - reading.usedPercentage) : reading.usedPercentage
     }
 
+    /// Length of the bar or ring. A balance always draws what is left.
+    private var shownFraction: Double {
+        reading.balance?.fraction ?? min(max(shownPercentage / 100, 0), 1)
+    }
+
     private var roundedUsed: Int { min(Int(reading.usedPercentage.rounded()), 99) }
 
     private func valueText(now: Date) -> String {
+        if let balance = reading.balance { return balance.shortText }
         guard tier == .exhausted else {
             return "\(showsRemaining ? 100 - roundedUsed : roundedUsed)"
         }
@@ -279,6 +286,11 @@ struct ClaudeQuotaGauge: View {
     /// The ring's number: the percentage, or when used up the time to the
     /// reset in one unit ("42m", "3h", "2d"), which fits inside the ring.
     private func ringValueText(now: Date) -> String {
+        if let balance = reading.balance {
+            // The sign tells money from a percentage; long amounts leave it out to stay readable.
+            let text = balance.symbol + balance.shortText
+            return text.count <= 4 ? text : balance.shortText
+        }
         guard tier == .exhausted else {
             return "\(showsRemaining ? 100 - roundedUsed : roundedUsed)"
         }
@@ -304,7 +316,11 @@ struct ClaudeQuotaGauge: View {
 
     /// SF Symbol drawn before the label when gauges of both tools are shown.
     static func glyph(for provider: ClaudeQuotaReading.Provider) -> String {
-        provider == .codex ? "chevron.left.forwardslash.chevron.right" : "sparkle"
+        switch provider {
+        case .claude: return "sparkle"
+        case .codex: return "chevron.left.forwardslash.chevron.right"
+        case .source: return "circle.hexagongrid.fill"
+        }
     }
 
     private func accessibilityText(now: Date, pastReset: Bool) -> String {
@@ -315,6 +331,9 @@ struct ClaudeQuotaGauge: View {
         }
         if pastReset {
             return String(localized: "\(tool) \(window) usage unknown, waiting for new data")
+        }
+        if let balance = reading.balance {
+            return String(localized: "\(tool) balance \(balance.text)")
         }
         let percent = showsRemaining
             ? String(localized: "\(Int(shownPercentage.rounded()))% left")
@@ -343,6 +362,8 @@ private struct ClaudeQuotaGaugeFace: View, Animatable {
     let providerGlyph: String?
     /// Number shown; nil means "—" (reset time passed).
     let valueText: String?
+    /// Off for a balance: its number is an amount.
+    let showsPercent: Bool
     let percentValue: Double
     let fraction: Double
     /// Threshold tick marks, in percent of the bar width.
@@ -455,7 +476,7 @@ private struct ClaudeQuotaGaugeFace: View, Animatable {
     @ViewBuilder
     private var numberText: some View {
         if let valueText {
-            let isPercent = valueText.allSatisfy(\.isNumber)
+            let isPercent = showsPercent && valueText.allSatisfy(\.isNumber)
             (Text(valueText)
                 .font(.system(size: 12, weight: .bold, design: .monospaced).monospacedDigit())
              + Text(isPercent ? "%" : "")

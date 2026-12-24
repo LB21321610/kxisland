@@ -317,6 +317,7 @@ struct SettingsSearchEntry: Identifiable {
         .init("Show usage in the closed notch", .ai, .aiUsage, "额度 quota limit"),
         .init("Closed notch shows", .ai, .aiUsage, "codex claude 额度"),
         .init("Usage tab shows", .ai, .aiUsage, "codex claude 额度"),
+        .init("Add an AI service", .ai, .aiUsage, "中转站 余额 额度 key relay balance newapi oneapi sub2api deepseek kimi moonshot openrouter glm 智谱 z.ai"),
         .init("Style", .ai, .aiUsage, "圆环 条形 ring bar 额度"),
         .init("Window", .ai, .aiUsage, "5 小时 7 天 5h 7d 额度"),
         .init("Colours", .ai, .aiUsage, "配色 霓虹 极光 额度"),

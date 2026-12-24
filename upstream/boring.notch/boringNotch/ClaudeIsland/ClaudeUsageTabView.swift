@@ -15,9 +15,16 @@ import SwiftUI
 struct ClaudeUsageTabView: View {
     @ObservedObject private var quota = ClaudeQuotaModel.shared
     @ObservedObject private var cost = ClaudeCostModel.shared
+    @ObservedObject private var sources = QuotaSourceModel.shared
+    /// The page of the sources added in Settings, opened with the button in the top row.
+    @State private var showsSources = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
+            if quota.tabProvider == .sources || (showsSources && !sources.sources.isEmpty) {
+                QuotaSourcesPage(palette: quota.palette, now: context.date,
+                                 onBack: quota.tabProvider == .sources ? nil : { showsSources = false })
+            } else {
             ClaudeUsageTabContent(
                 snapshot: quota.snapshot,
                 snapshotSource: quota.snapshotSource,
@@ -39,8 +46,10 @@ struct ClaudeUsageTabView: View {
                 onRefresh: {
                     ClaudeQuotaModel.shared.reloadNow(reason: "usage tab", userInitiated: true)
                     ClaudeCostModel.shared.scan(reason: "refresh button")
-                }
+                },
+                onShowSources: sources.sources.isEmpty ? nil : { showsSources = true }
             )
+            }
         }
         .onAppear {
             ClaudeQuotaModel.shared.setUsageTabVisible(true)
@@ -75,6 +84,8 @@ struct ClaudeUsageTabContent: View {
     var planAdvice: ClaudePlanAdvice? = nil
     let now: Date
     let onRefresh: () -> Void
+    /// Opens the page of other AI sources; nil when none was added.
+    var onShowSources: (() -> Void)? = nil
     @AppStorage(ClaudeUsageRightPane.key) private var rightPane: ClaudeUsageRightPane = .cost
     /// The page on screen. Follows `rightPane` inside an animation: a change
     /// of the stored setting alone reaches the view outside the click's
@@ -245,6 +256,9 @@ struct ClaudeUsageTabContent: View {
                     .foregroundStyle(.gray)
                     .lineLimit(1)
             }
+            if let onShowSources {
+                QuotaPageButton(symbol: "circle.hexagongrid.fill", label: "Other AI", action: onShowSources)
+            }
             Button(action: onRefresh) {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 10, weight: .semibold))
@@ -310,6 +324,9 @@ struct ClaudeUsageTabContent: View {
                 .font(.system(size: 10))
                 .foregroundStyle(.gray)
                 .lineLimit(1)
+            if let onShowSources {
+                QuotaPageButton(symbol: "circle.hexagongrid.fill", label: "Other AI", action: onShowSources)
+            }
             Button(action: onRefresh) {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 10, weight: .semibold))

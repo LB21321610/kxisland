@@ -70,6 +70,9 @@ enum QuotaProviderChoice: String, CaseIterable, Identifiable {
     case claude
     case codex
     case both
+    /// The Usage tab: the sources added in Settings (QuotaSourceModel). The
+    /// closed notch: one chosen tool or source on each side of the camera.
+    case sources
 
     var id: String { rawValue }
 
@@ -78,11 +81,41 @@ enum QuotaProviderChoice: String, CaseIterable, Identifiable {
         case .claude: return "Claude"
         case .codex: return "Codex"
         case .both: return String(localized: "Both")
+        case .sources: return String(localized: "Other AI")
         }
     }
 
-    var showsClaude: Bool { self != .codex }
-    var showsCodex: Bool { self != .claude }
+    var showsClaude: Bool { self == .claude || self == .both }
+    var showsCodex: Bool { self == .codex || self == .both }
+}
+
+/// What one side of the closed notch shows when `QuotaProviderChoice.sources` is chosen.
+enum QuotaSlotChoice: RawRepresentable, Hashable {
+    case none
+    case claude
+    case codex
+    /// QuotaSource.id
+    case source(String)
+
+    init?(rawValue: String) {
+        switch rawValue {
+        case "": self = .none
+        case "claude": self = .claude
+        case "codex": self = .codex
+        default:
+            guard rawValue.hasPrefix("source:") else { return nil }
+            self = .source(String(rawValue.dropFirst("source:".count)))
+        }
+    }
+
+    var rawValue: String {
+        switch self {
+        case .none: return ""
+        case .claude: return "claude"
+        case .codex: return "codex"
+        case let .source(id): return "source:" + id
+        }
+    }
 }
 
 /// kxisland: how each window is drawn in the closed notch. The ring is as
@@ -173,6 +206,34 @@ enum ClaudeQuotaSettings {
 
     static var style: ClaudeQuotaGaugeStyle {
         UserDefaults.standard.string(forKey: styleKey).flatMap(ClaudeQuotaGaugeStyle.init(rawValue:)) ?? .ring
+    }
+
+    /// The two sides of the closed notch (QuotaSlotChoice), used with `.sources`.
+    static let leftSlotKey = "kxisland.quotaLeftSlot"
+    static let rightSlotKey = "kxisland.quotaRightSlot"
+
+    static var leftSlot: QuotaSlotChoice {
+        UserDefaults.standard.string(forKey: leftSlotKey).flatMap(QuotaSlotChoice.init(rawValue:)) ?? .claude
+    }
+
+    static var rightSlot: QuotaSlotChoice {
+        UserDefaults.standard.string(forKey: rightSlotKey).flatMap(QuotaSlotChoice.init(rawValue:)) ?? .none
+    }
+
+    /// A source was deleted: nothing keeps pointing at it.
+    static func sourceRemoved(_ id: String, isLast: Bool) {
+        let defaults = UserDefaults.standard
+        if leftSlot == .source(id) { defaults.set(QuotaSlotChoice.none.rawValue, forKey: leftSlotKey) }
+        if rightSlot == .source(id) { defaults.set(QuotaSlotChoice.none.rawValue, forKey: rightSlotKey) }
+        // Its alert marks and watched reset times.
+        let prefix = ClaudeQuotaReading.Provider.source(id: id, name: "").storageKey + "."
+        for key in [ClaudeQuotaAlertSettings.marksKey, ClaudeQuotaAlertSettings.resetWatchKey] {
+            guard let stored = defaults.dictionary(forKey: key), stored.keys.contains(where: { $0.hasPrefix(prefix) }) else { continue }
+            defaults.set(stored.filter { !$0.key.hasPrefix(prefix) }, forKey: key)
+        }
+        guard isLast else { return }
+        if tabProvider == .sources { defaults.removeObject(forKey: tabProviderKey) }
+        if closedProvider == .sources, leftSlot == .none, rightSlot == .none { defaults.removeObject(forKey: closedProviderKey) }
     }
 
     static var closedProvider: QuotaProviderChoice {
@@ -270,6 +331,8 @@ struct ClaudeQuotaReading: Equatable {
         case sevenDay
         /// A Codex window of any other length.
         case minutes(Int)
+        /// An amount left instead of a window (`ClaudeQuotaReading.balance`).
+        case balance
 
         init(windowMinutes: Int) {
             switch windowMinutes {
@@ -283,6 +346,37 @@ struct ClaudeQuotaReading: Equatable {
     enum Provider: Equatable {
         case claude
         case codex
+        /// A source added in Settings (QuotaSource).
+        case source(id: String, name: String)
+
+        var name: String {
+            switch self {
+            case .claude: return "Claude"
+            case .codex: return "Codex"
+            case let .source(_, name): return name
+            }
+        }
+
+        /// Names the tool in stored alert marks; a renamed source keeps its own.
+        var storageKey: String {
+            switch self {
+            case .claude: return "claude"
+            case .codex: return "codex"
+            case let .source(id, _): return "source-" + id
+            }
+        }
+    }
+
+    /// What a balance shows in place of a percentage.
+    struct Balance: Equatable {
+        /// "$12.34"
+        let text: String
+        /// "12", for the closed notch.
+        let shortText: String
+        /// "$", drawn apart from the number.
+        let symbol: String
+        /// 0...1 of the total left; 1 when there is no total.
+        let fraction: Double
     }
 
     let kind: Kind
@@ -295,6 +389,7 @@ struct ClaudeQuotaReading: Equatable {
     var cachedAt: Date?
     /// Draw the provider's glyph before the label (gauges of both tools, or Codex).
     var showsProvider = false
+    var balance: Balance?
 
     static func missing(_ kind: Kind) -> Self {
         Self(kind: kind, usedPercentage: 0, resetsAt: nil, isMissing: true)
@@ -308,8 +403,12 @@ struct ClaudeQuotaReading: Equatable {
             if minutes % 1440 == 0 { return "\(minutes / 1440)D" }
             if minutes % 60 == 0 { return "\(minutes / 60)H" }
             return "\(minutes)M"
+        case .balance: return String(localized: "Balance")
         }
     }
+
+    /// The window in stored alert marks: like `label`, but the same in every language.
+    var storageLabel: String { kind == .balance ? "balance" : label }
 
     var spokenWindow: String {
         switch kind {
@@ -318,15 +417,40 @@ struct ClaudeQuotaReading: Equatable {
         case let .minutes(minutes):
             if minutes % 1440 == 0 { return String(localized: "\(minutes / 1440)-day") }
             return String(localized: "\(max(1, minutes / 60))-hour")
+        case .balance: return String(localized: "Balance")
         }
     }
 
-    /// "Claude" / "Codex", for spoken text.
-    var providerName: String { provider == .codex ? "Codex" : "Claude" }
+    /// "Claude" / "Codex" / a source's name.
+    var providerName: String { provider.name }
 
     func isPastReset(now: Date) -> Bool {
         guard let resetsAt else { return false }
         return resetsAt <= now
+    }
+}
+
+extension ClaudeQuotaReading {
+    /// A balance as a reading. It has no percentage, so `usedPercentage` only
+    /// carries its state for the colours and the alerts: fine (0), below the
+    /// user's amount (the low alert's threshold), nothing left (100).
+    init(balance: QuotaBalance, lowBalance: Double?, provider: Provider, cachedAt: Date) {
+        let left = balance.remaining
+        let state: Double
+        if let left, left <= 0 {
+            state = ClaudeQuotaAlertSettings.exhaustedThreshold
+        } else if let left, let lowBalance, left < lowBalance {
+            state = ClaudeQuotaAlertSettings.lowThreshold
+        } else {
+            state = 0
+        }
+        self.init(kind: .balance, usedPercentage: state, resetsAt: nil, provider: provider, cachedAt: cachedAt, showsProvider: true)
+        self.balance = Balance(
+            text: QuotaSourceText.amount(balance),
+            shortText: left.map(QuotaAmountText.short) ?? "∞",
+            symbol: left == nil ? "" : balance.unit.symbol,
+            fraction: left.map { $0 <= 0 ? 0 : balance.remainingFraction ?? 1 } ?? 1
+        )
     }
 }
 
@@ -370,6 +494,8 @@ final class ClaudeQuotaModel: ObservableObject {
 
     // Codex (see CodexQuota.swift)
     @Published private(set) var closedProvider = ClaudeQuotaSettings.closedProvider
+    @Published private(set) var leftSlot = ClaudeQuotaSettings.leftSlot
+    @Published private(set) var rightSlot = ClaudeQuotaSettings.rightSlot
     @Published private(set) var style = ClaudeQuotaSettings.style
     @Published private(set) var tabProvider = ClaudeQuotaSettings.tabProvider
     @Published private(set) var useCodexAccount = ClaudeQuotaSettings.useCodexAccount
@@ -404,6 +530,7 @@ final class ClaudeQuotaModel: ObservableObject {
     /// Last "Refresh now" that read through Claude Code during the account backoff.
     private var lastBackoffRefresh: Date?
     private var observers: [NSObjectProtocol] = []
+    private var sourcesObserver: AnyCancellable?
     private var isStarted = false
     /// The Usage tab is on screen: it needs the quota even when the
     /// closed-notch gauges are turned off.
@@ -419,7 +546,7 @@ final class ClaudeQuotaModel: ObservableObject {
 
     /// Something on screen (or in the closed notch) shows Claude's usage, or an alert needs it.
     private var needsClaude: Bool {
-        (isEnabled && closedProvider.showsClaude) || (isUsageTabVisible && tabProvider.showsClaude) || alertsEnabled
+        (isEnabled && closedShows(.claude)) || (isUsageTabVisible && tabProvider.showsClaude) || alertsEnabled
     }
 
     /// Same for Codex.
@@ -431,7 +558,13 @@ final class ClaudeQuotaModel: ObservableObject {
     /// Codex account asked (`codex app-server`); for the alerts alone the
     /// session logs are enough, since Codex writes its limits on every turn.
     private var isCodexShown: Bool {
-        (isEnabled && closedProvider.showsCodex) || (isUsageTabVisible && tabProvider.showsCodex)
+        (isEnabled && closedShows(.codex)) || (isUsageTabVisible && tabProvider.showsCodex)
+    }
+
+    /// The closed notch shows this tool, by the simple choice or in one of its two slots.
+    func closedShows(_ tool: QuotaSlotChoice) -> Bool {
+        if closedProvider == .sources { return leftSlot == tool || rightSlot == tool }
+        return tool == .claude ? closedProvider.showsClaude : tool == .codex && closedProvider.showsCodex
     }
 
     private init() {}
@@ -443,6 +576,12 @@ final class ClaudeQuotaModel: ObservableObject {
         isStarted = true
         loadHistoryIfNeeded()
         ClaudeQuotaAlertModel.shared.start()
+        QuotaSourceModel.shared.start()
+        // The closed notch follows this model; pass on changes of a shown source.
+        sourcesObserver = QuotaSourceModel.shared.objectWillChange.sink { [weak self] _ in
+            guard let self, self.closedProvider == .sources else { return }
+            self.objectWillChange.send()
+        }
 
         observers.append(NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: nil, queue: .main
@@ -508,10 +647,15 @@ final class ClaudeQuotaModel: ObservableObject {
         let closedProvider = ClaudeQuotaSettings.closedProvider
         let tabProvider = ClaudeQuotaSettings.tabProvider
         let useCodexAccount = ClaudeQuotaSettings.useCodexAccount
+        let leftSlot = ClaudeQuotaSettings.leftSlot
+        let rightSlot = ClaudeQuotaSettings.rightSlot
         if closedProvider != self.closedProvider || tabProvider != self.tabProvider
+            || leftSlot != self.leftSlot || rightSlot != self.rightSlot
             || useCodexAccount != self.useCodexAccount {
             let needed = (needsClaude, needsCodex)
             self.closedProvider = closedProvider
+            self.leftSlot = leftSlot
+            self.rightSlot = rightSlot
             self.tabProvider = tabProvider
             if useCodexAccount != self.useCodexAccount {
                 self.useCodexAccount = useCodexAccount
@@ -1196,6 +1340,31 @@ final class ClaudeQuotaModel: ObservableObject {
             let codex = singleCodexReading
             if let claude, let codex { return (claude, codex) }
             return (nil, claude ?? codex)
+        case .sources:
+            let left = slotReading(leftSlot)
+            let right = slotReading(rightSlot)
+            if let left, let right { return (left, right) }
+            return (nil, left ?? right)
+        }
+    }
+
+    /// One tool's or source's gauge; nil when it has no data.
+    private func slotReading(_ slot: QuotaSlotChoice) -> ClaudeQuotaReading? {
+        switch slot {
+        case .none: return nil
+        case .claude: return singleClaudeReading.map { marked($0) }
+        case .codex: return singleCodexReading
+        case let .source(id):
+            let model = QuotaSourceModel.shared
+            guard let source = model.sources.first(where: { $0.id == id }) else { return nil }
+            let readings = model.readings(of: source)
+            let windows = readings.filter { $0.kind != .balance }
+            guard !windows.isEmpty else { return readings.first }
+            switch window {
+            case .fiveHour: return windows.first
+            case .sevenDay: return windows.last
+            case .both, .higher: return Self.higher(windows)
+            }
         }
     }
 

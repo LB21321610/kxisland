@@ -202,6 +202,15 @@ enum ClaudeIslandDebugControl {
             ClaudeIslandModel.logger.notice("debug \(command, privacy: .public) installed=\(setup.isInstalled, privacy: .public) feature=\(setup.status?.featureFlagEnabled ?? false, privacy: .public) message=\(setup.lastMessage ?? "-", privacy: .public) error=\(setup.lastError ?? "-", privacy: .public)")
             return
         }
+        if command.hasPrefix("quota:sources:") {
+            // quota:sources:demo (fixed answers) / quota:sources:site:<port> (ask
+            // tools/dev/quota-tests/server.py) / quota:sources:reset. Memory only.
+            // quota:sources:settings and quota:sources:editor[:<id>] show the settings.
+            // quota:sources:keychain:<port> saves one source for real, reads it from
+            // the pretend site and deletes it again.
+            debugQuotaSources(String(command.dropFirst("quota:sources:".count)))
+            return
+        }
         if command == "quota:codex" {
             let quota = ClaudeQuotaModel.shared
             let readings = quota.readings
@@ -567,6 +576,62 @@ enum ClaudeIslandDebugControl {
         ClaudeIslandModel.logger.notice("shelfstate after=\(argument, privacy: .public) boringShelf=\(Defaults[.boringShelf], privacy: .public) openShelfByDefault=\(Defaults[.openShelfByDefault], privacy: .public) openLastTab=\(BoringViewCoordinator.shared.openLastTabByDefault, privacy: .public) items=\(shelf.items.count, privacy: .public) view=\(String(describing: BoringViewCoordinator.shared.currentView), privacy: .public) notch=\(String(describing: vm?.notchState), privacy: .public)")
     }
 
+    private static func debugQuotaSources(_ argument: String) {
+        let model = QuotaSourceModel.shared
+        let now = Date()
+        typealias Demo = (source: QuotaSource, snapshot: QuotaSourceSnapshot?, error: QuotaSourceError?)
+        if argument == "settings" {
+            SettingsWindowController.shared.showWindow()
+            SettingsNavigator.shared.go(to: .ai, sub: .aiUsage, row: "Add an AI service")
+            return
+        }
+        if argument.hasPrefix("editor") {
+            NotificationCenter.default.post(name: Notification.Name("kxisland.debugQuotaSourceEditor"), object: argument.split(separator: ":").dropFirst().first.map(String.init))
+            return
+        }
+        if argument.hasPrefix("keychain:") {
+            let source = QuotaSource(id: "debug-keychain", kind: .relay, name: "debug", address: "http://127.0.0.1:\(argument.dropFirst("keychain:".count))/newapi")
+            Task { @MainActor in
+                let saved = await model.save(source, key: "sk-test")
+                try? await Task.sleep(for: .seconds(2))
+                let answer = model.snapshots[source.id].map(QuotaSourceText.summary) ?? model.errors[source.id].map(QuotaSourceText.error) ?? "none"
+                let stored = await QuotaSourceKeychain.load(allowPrompt: false)?.keys.sorted() ?? ["unreadable"]
+                let plain = UserDefaults.standard.data(forKey: QuotaSourceSettings.sourcesKey).map { String(decoding: $0, as: UTF8.self).contains("sk-test") } ?? false
+                let removed = await model.remove(source)
+                let left = await QuotaSourceKeychain.load(allowPrompt: false)?.count ?? -1
+                ClaudeIslandModel.logger.notice("debug quota:sources:keychain saved=\(saved, privacy: .public) answer=\(answer, privacy: .public) stored=\(stored, privacy: .public) keyInSettings=\(plain, privacy: .public) removed=\(removed, privacy: .public) keysLeft=\(left, privacy: .public) listLeft=\(QuotaSourceSettings.load().count, privacy: .public)")
+            }
+            return
+        }
+        if argument == "reset" {
+            model.debugDemo(nil)
+        } else if argument == "demo" {
+            let usd = QuotaUnit.currency("USD"), cny = QuotaUnit.currency("CNY")
+            let demo: [Demo] = [
+                (QuotaSource(id: "demo-relay", kind: .relay, name: "api.example.com", lowBalance: 5),
+                 QuotaSourceSnapshot(balances: [.init(scope: .account, remaining: 36.52, used: 120.4, unit: usd),
+                                                .init(scope: .key, remaining: 8, used: 2, total: 10, unit: usd)], backend: .newAPI, fetchedAt: now), nil),
+                (QuotaSource(id: "demo-deepseek", kind: .deepSeek, name: "DeepSeek", lowBalance: 10),
+                 QuotaSourceSnapshot(balances: [.init(scope: .account, remaining: 3.27, unit: cny)], fetchedAt: now), nil),
+                (QuotaSource(id: "demo-glm", kind: .zhipuCN, name: "GLM"),
+                 QuotaSourceSnapshot(windows: [.init(minutes: 300, usedPercentage: 42, resetsAt: now.addingTimeInterval(7_000)),
+                                               .init(minutes: 10_080, usedPercentage: 81, resetsAt: now.addingTimeInterval(300_000))], plan: "pro", fetchedAt: now), nil),
+                (QuotaSource(id: "demo-unlimited", kind: .relay, name: "relay two"),
+                 QuotaSourceSnapshot(balances: [.init(scope: .key, used: 14.2, unit: usd, isUnlimited: true)], backend: .oneAPI, fetchedAt: now), nil),
+                (QuotaSource(id: "demo-error", kind: .openRouter, name: "OpenRouter"), nil, .unauthorized),
+            ]
+            model.debugDemo(demo)
+        } else if argument.hasPrefix("site:") {
+            let port = argument.dropFirst("site:".count)
+            let demo: [Demo] = ["newapi", "oneapi", "sub2api", "busy", "elsewhere"].map {
+                (QuotaSource(id: "site-\($0)", kind: .relay, name: $0, address: "http://127.0.0.1:\(port)/\($0)"), nil, nil)
+            }
+            model.debugDemo(demo)
+        }
+        let readings = ClaudeQuotaModel.shared.readings
+        ClaudeIslandModel.logger.notice("debug quota:sources count=\(model.sources.count, privacy: .public) answers=\(model.sources.map { source in "\(source.name)=" + (model.snapshots[source.id].map(QuotaSourceText.summary) ?? model.errors[source.id].map(QuotaSourceText.error) ?? "none") }.joined(separator: "; "), privacy: .public) left=\(readings.left?.balance?.text ?? readings.left?.label ?? "nil", privacy: .public) right=\(readings.right?.balance?.text ?? readings.right?.label ?? "nil", privacy: .public)")
+    }
+
     /// Usage alerts: `quota:alertstate` (log settings, marks, queue),
     /// `quota:alertclear` (forget the marks), `quota:alertsound` (play the sound),
     /// `quota:alertshow:<low|critical|exhausted|reset>:<claude|codex>:<minutes>` (show without marks),
@@ -618,6 +683,7 @@ enum ClaudeIslandDebugControl {
                        ClaudeQuotaSettings.legacyAutoRenewKey,
                        ClaudeQuotaSettings.closedProviderKey, ClaudeQuotaSettings.tabProviderKey,
                        ClaudeQuotaSettings.useCodexAccountKey, ClaudeQuotaSettings.planKey,
+                       ClaudeQuotaSettings.leftSlotKey, ClaudeQuotaSettings.rightSlotKey,
                        ClaudeUsageRightPane.key, ClaudeQuotaAlertSettings.planNoticeKey,
                        ClaudeQuotaAlertSettings.lowEnabledKey, ClaudeQuotaAlertSettings.exhaustedSoundKey,
                        ClaudeQuotaAlertSettings.criticalEnabledKey, ClaudeQuotaAlertSettings.resetNoticeKey,

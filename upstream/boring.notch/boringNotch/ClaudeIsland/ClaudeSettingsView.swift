@@ -25,6 +25,7 @@ struct ClaudeSettingsView: View {
     @AppStorage(ClaudeCompletionSettings.styleKey) private var completionStyle: ClaudeCompletionStyle = ClaudeCompletionSettings.style
     @AppStorage(ClaudePopoutSettings.completionSecondsKey) private var completionSeconds = 5
     @ObservedObject private var quota = ClaudeQuotaModel.shared
+    @ObservedObject private var quotaSources = QuotaSourceModel.shared
     @ObservedObject private var cost = ClaudeCostModel.shared
     @AppStorage(ClaudeQuotaSettings.enabledKey) private var quotaEnabled = true
     @AppStorage(ClaudeQuotaSettings.windowKey) private var quotaWindow: ClaudeQuotaWindowChoice = .both
@@ -208,8 +209,9 @@ struct ClaudeSettingsView: View {
             Group {
                 SettingsToggle("Also show usage when the notch is idle", isOn: $quotaShowWhenIdle)
                 SettingsRow("Closed notch shows", title: Text("Tool")) {
-                    SettingsChoice(selection: $closedProvider, options: QuotaProviderChoice.allCases) { Text($0.title) }
+                    SettingsChoice(selection: $closedProvider, options: providerOptions(closedProvider)) { Text($0.title) }
                 }
+                if closedProvider == .sources { QuotaSlotSettingsRows() }
                 SettingsRow("Style", info: "Rings are as wide as the album art, so the closed notch covers less of the menu bar. Bars also show the window (5H / 7D).") {
                     SettingsChoice(selection: $quotaStyle, options: ClaudeQuotaGaugeStyle.allCases) { Text($0.title) }
                 }
@@ -235,7 +237,7 @@ struct ClaudeSettingsView: View {
 
         SettingsSection("In the Usage tab") {
             SettingsRow("Usage tab shows", title: Text("Tool")) {
-                SettingsChoice(selection: $tabProvider, options: QuotaProviderChoice.allCases) { Text($0.title) }
+                SettingsChoice(selection: $tabProvider, options: providerOptions(tabProvider)) { Text($0.title) }
             }
             SettingsRow("Claude plan", info: "For the plan suggestion in the Usage tab (Quota record). Automatic reads it from Claude Code's login. Suggestions only: nothing is bought or changed.") {
                 SettingsMenu(label: "Claude plan", selection: $claudePlan) {
@@ -250,6 +252,8 @@ struct ClaudeSettingsView: View {
                 }
             }
         }
+
+        QuotaSourceSettingsSection()
 
         SettingsSection("Where Claude's numbers come from", info: "With account reading on, the notch asks Anthropic for your plan usage (the same numbers as /usage in Claude Code) using Claude Code's login in your Keychain, at most once a minute. The first time, click Refresh now and allow Keychain access. When the Keychain can't be used, the usage can be read through Claude Code instead. The Claude Code status line is used too; whichever is newer wins.") {
             SettingsRow("Current") {
@@ -287,7 +291,7 @@ struct ClaudeSettingsView: View {
         SettingsSection("Where Codex's numbers come from") {
             SettingsRow("Current Codex usage", title: Text("Current")) {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
-                    status(closedProvider.showsCodex || tabProvider.showsCodex || lowUsageAlert || usedUpSound
+                    status(quota.closedShows(.codex) || tabProvider.showsCodex || lowUsageAlert || usedUpSound
                         ? Self.codexSummary(quota.codexSnapshot, source: quota.codexSource, failure: useCodexAccount ? quota.codexAccountFailure : nil, now: context.date)
                         : String(localized: "Not read: choose Codex or Both above to show it"))
                 }
@@ -297,6 +301,11 @@ struct ClaudeSettingsView: View {
                 info: "Starts Codex in the background for about a second (no session, nothing sent to the model) and asks for your rate limits with Codex's own login, at most every 5 minutes while Codex usage is shown. Without it, the numbers come from Codex's session logs and only change when Codex answers."
             )
         }
+    }
+
+    /// "Other AI" is offered once a service was added (or while it is chosen).
+    private func providerOptions(_ current: QuotaProviderChoice) -> [QuotaProviderChoice] {
+        QuotaProviderChoice.allCases.filter { $0 != .sources || current == .sources || !quotaSources.sources.isEmpty }
     }
 
     private func status(_ text: String, tint: Color = .secondary) -> some View {
@@ -312,7 +321,7 @@ struct ClaudeSettingsView: View {
 
     @ViewBuilder
     private var alerts: some View {
-        SettingsSection("Usage alerts", info: "Alerts cover Claude and Codex, every window. While an alert is on, usage is read even when the usage bar is off or shows only one tool.") {
+        SettingsSection("Usage alerts", info: "Alerts cover Claude, Codex and other AI services, every window. A balance alerts below the amount you set for that service. While an alert is on, usage is read even when the usage bar is off or shows only one tool.") {
             SettingsToggle(
                 "Low usage", title: Text("Alert at \(Int(ClaudeQuotaAlertSettings.lowThreshold))% used (no sound)"), isOn: $lowUsageAlert,
                 info: "A short line slides out under the camera, and the gauge for that window flashes if it is in the closed notch; its label turns orange. Once per window."

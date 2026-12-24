@@ -237,6 +237,7 @@ struct StageClaude: View {
 
 /// The closed notch with the usage gauges, drawn by the real gauge from example numbers.
 struct StageUsage: View {
+    @ObservedObject private var quota = ClaudeQuotaModel.shared
     @AppStorage(ClaudeLiveActivitySettings.enabledKey) private var indicator = true
     @AppStorage(ClaudeQuotaSettings.enabledKey) private var isOn = true
     @AppStorage(ClaudeQuotaSettings.closedProviderKey) private var provider: QuotaProviderChoice = .claude
@@ -262,7 +263,14 @@ struct StageUsage: View {
     private var fiveHour: ClaudeQuotaReading { reading(.fiveHour, 34, provider == .codex ? .codex : .claude) }
     private var sevenDay: ClaudeQuotaReading { reading(.sevenDay, 61, provider == .codex ? .codex : .claude) }
 
+    /// The "Other AI" choice: the real gauges, or examples while there is no data.
+    private var chosen: (left: ClaudeQuotaReading?, right: ClaudeQuotaReading?) {
+        let real = quota.readings
+        return real.right == nil ? (nil, reading(.fiveHour, 34, .claude)) : real
+    }
+
     private var left: ClaudeQuotaReading? {
+        if provider == .sources { return chosen.left }
         if provider == .both { return reading(window == .sevenDay ? .sevenDay : .fiveHour, 34, .claude) }
         switch window {
         case .both, .fiveHour: return fiveHour
@@ -271,6 +279,7 @@ struct StageUsage: View {
     }
 
     private var right: ClaudeQuotaReading? {
+        if provider == .sources { return chosen.right }
         if provider == .both { return reading(window == .sevenDay ? .sevenDay : .fiveHour, 61, .codex) }
         return window == .both ? sevenDay : nil
     }
@@ -287,7 +296,7 @@ struct StageUsage: View {
             reading: reading, cachedAt: nil, palette: palette,
             showsRemaining: value == .remaining, ringSide: style == .ring ? 20 : nil
         )
-        .id("\(style.rawValue).\(reading.label).\(reading.showsProvider)")
+        .id("\(style.rawValue).\(reading.providerName).\(reading.label).\(reading.showsProvider)")
     }
 }
 

@@ -133,6 +133,8 @@ struct ClaudeQuotaAlert: Identifiable, Equatable {
     let usedPercentage: Double
     let resetsAt: Date?
     let createdAt: Date
+    /// "$1.20" when the alert is about a balance.
+    var balanceText: String?
     /// The plan suggestion line's content (level `.plan` only).
     var planMessage: ClaudePlanNotice.Message?
     /// Its ClaudePlanNotice key, stored as shown when the line shows.
@@ -148,6 +150,7 @@ struct ClaudeQuotaAlert: Identifiable, Equatable {
         usedPercentage = reading.usedPercentage
         resetsAt = reading.resetsAt
         self.createdAt = createdAt
+        balanceText = reading.balance?.text
     }
 
     /// "5-hour quota has reset" for one tool.
@@ -174,7 +177,7 @@ struct ClaudeQuotaAlert: Identifiable, Equatable {
         planKey = key
     }
 
-    var providerName: String { provider == .codex ? "Codex" : "Claude" }
+    var providerName: String { provider.name }
     var isUsedUp: Bool { isWarning && usedPercentage >= ClaudeQuotaAlertSettings.exhaustedThreshold }
     /// A warning about usage (not the reset line or the plan suggestion).
     var isWarning: Bool { level != .reset && level != .plan }
@@ -295,12 +298,13 @@ final class ClaudeQuotaAlertModel: ObservableObject {
                 playsSound = true
                 level = .exhausted
             }
-            if criticalEnabled, used >= ClaudeQuotaAlertSettings.criticalThreshold,
+            if criticalEnabled, reading.balance == nil, used >= ClaudeQuotaAlertSettings.criticalThreshold,
                Self.isNew(mark: mark(criticalKey), resetsAt: reading.resetsAt) {
                 newMarks[criticalKey] = stamp
                 if level == nil { level = .critical }
             }
-            if lowEnabled, used >= ClaudeQuotaAlertSettings.lowThreshold,
+            // A balance has its own switch: the amount set for its source.
+            if lowEnabled || reading.balance != nil, used >= ClaudeQuotaAlertSettings.lowThreshold,
                Self.isNew(mark: mark(lowKey), resetsAt: reading.resetsAt) {
                 newMarks[lowKey] = stamp
                 if level == nil { level = .low }
@@ -351,7 +355,7 @@ final class ClaudeQuotaAlertModel: ObservableObject {
     }
 
     private static func markKey(_ reading: ClaudeQuotaReading, _ level: ClaudeQuotaAlert.Level) -> String {
-        "\(reading.provider == .codex ? "codex" : "claude").\(reading.label).\(level.rawValue)"
+        "\(reading.provider.storageKey).\(reading.storageLabel).\(level.rawValue)"
     }
 
     /// No mark, or a mark from another window (reset time further apart than the
@@ -369,7 +373,19 @@ final class ClaudeQuotaAlertModel: ObservableObject {
     private var resetTimer: Task<Void, Never>?
 
     private static func watchKey(_ provider: ClaudeQuotaReading.Provider) -> String {
-        "\(provider == .codex ? "codex" : "claude").5H"
+        "\(provider.storageKey).5H"
+    }
+
+    /// The tool of a stored watch; nil for a source that was deleted.
+    private static func provider(ofWatch key: String) -> ClaudeQuotaReading.Provider? {
+        switch key {
+        case watchKey(.claude): return .claude
+        case watchKey(.codex): return .codex
+        default:
+            return QuotaSourceModel.shared.sources.lazy
+                .map { ClaudeQuotaReading.Provider.source(id: $0.id, name: $0.name) }
+                .first { watchKey($0) == key }
+        }
     }
 
     private static var storedWatches: [String: Double] {
@@ -424,7 +440,7 @@ final class ClaudeQuotaAlertModel: ObservableObject {
         for (key, watched) in watches where watched <= now.timeIntervalSince1970 {
             watches[key] = nil
             let resetsAt = Date(timeIntervalSince1970: watched)
-            let provider: ClaudeQuotaReading.Provider = key.hasPrefix("codex") ? .codex : .claude
+            guard let provider = Self.provider(ofWatch: key) else { continue }
             if now.timeIntervalSince(resetsAt) <= ClaudeQuotaAlertSettings.resetGrace {
                 announceReset(provider, at: resetsAt, now: now)
             } else {
@@ -661,6 +677,7 @@ struct ClaudeQuotaAlertBanner: View {
     }
 
     private func valueText(now: Date) -> String {
+        if let balance = alert.balanceText { return String(localized: "\(balance) left") }
         if alert.isUsedUp {
             guard let resetsAt = alert.resetsAt else { return String(localized: "Used up") }
             return String(localized: "Used up · \(ClaudeQuotaGauge.countdown(until: resetsAt, now: now))")

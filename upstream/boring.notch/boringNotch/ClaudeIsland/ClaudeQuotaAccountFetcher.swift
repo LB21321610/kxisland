@@ -278,7 +278,7 @@ enum ClaudeQuotaAccountFetcher {
     /// (deprecated, still working) process-wide switch is used for silent reads.
     private static let interactionLock = NSLock()
 
-    private static func withKeychainInteraction(allowed: Bool, _ body: () -> OSStatus) -> OSStatus {
+    static func withKeychainInteraction(allowed: Bool, _ body: () -> OSStatus) -> OSStatus {
         interactionLock.lock()
         defer { interactionLock.unlock() }
         // Off for the whole run in a build without a certificate: leave it off.
