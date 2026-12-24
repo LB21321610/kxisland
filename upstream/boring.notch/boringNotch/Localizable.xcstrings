@@ -30807,6 +30807,22 @@
         }
       }
     },
+    "This build cannot read the saved key: edit the service and enter it again" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This build cannot read the saved key: edit the service and enter it again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个版本读不到已保存的密钥：请编辑该服务，重新填写密钥"
+          }
+        }
+      }
+    },
     "This One" : {
       "extractionState" : "manual",
       "localizations" : {

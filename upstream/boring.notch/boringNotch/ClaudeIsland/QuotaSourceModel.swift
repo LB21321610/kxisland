@@ -52,7 +52,9 @@ enum QuotaSourceSettings {
 /// The API keys: one generic-password item holding `{source ID: key}`, so
 /// macOS asks at most once however many sources there are.
 enum QuotaSourceKeychain {
-    static let service = "kxisland.quotaSources"
+    /// A build that never shows Keychain dialogs has its own item, so that
+    /// replacing it (see `update`) cannot cost a signed build its keys.
+    static let service = KeychainPrompts.areAllowed ? "kxisland.quotaSources" : "kxisland.quotaSources.adhoc"
     static let account = "apiKeys"
 
     /// Every call runs here, in order: macOS may ask the user, and the call
@@ -73,13 +75,17 @@ enum QuotaSourceKeychain {
     }
 
     /// Changes the stored keys; false (and nothing written) when the item
-    /// cannot be read first, since writing would drop the other keys.
+    /// cannot be read first, since writing would drop the other keys. Without
+    /// dialogs an item an earlier build made stays unreadable for good: then it
+    /// is replaced, and the other keys have to be entered again.
     static func update(_ change: @escaping @Sendable (inout [String: String]) -> Void) async -> [String: String]? {
         await withCheckedContinuation { continuation in
             queue.async {
-                guard var keys = read(allowPrompt: true) else { return continuation.resume(returning: nil) }
+                let stored = read(allowPrompt: true)
+                guard stored != nil || !KeychainPrompts.areAllowed else { return continuation.resume(returning: nil) }
+                var keys = stored ?? [:]
                 change(&keys)
-                continuation.resume(returning: write(keys) ? keys : nil)
+                continuation.resume(returning: write(keys, replacing: stored == nil) ? keys : nil)
             }
         }
     }
@@ -101,11 +107,12 @@ enum QuotaSourceKeychain {
         return keys
     }
 
-    private static func write(_ keys: [String: String]) -> Bool {
+    private static func write(_ keys: [String: String], replacing: Bool) -> Bool {
         let status: OSStatus = ClaudeQuotaAccountFetcher.withKeychainInteraction(allowed: true) {
-            if keys.isEmpty {
+            if keys.isEmpty || replacing {
                 let status = SecItemDelete(query as CFDictionary)
-                return status == errSecItemNotFound ? errSecSuccess : status
+                guard status == errSecSuccess || status == errSecItemNotFound else { return status }
+                if keys.isEmpty { return errSecSuccess }
             }
             guard let data = try? JSONEncoder().encode(keys) else { return errSecParam }
             let status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
@@ -436,7 +443,10 @@ enum QuotaSourceText {
     static func error(_ error: QuotaSourceError) -> String {
         switch error {
         case .missingKey: return String(localized: "No API key saved")
-        case .needsKeychainAccess: return String(localized: "Needs Keychain access: click Refresh now and allow")
+        case .needsKeychainAccess:
+            return KeychainPrompts.areAllowed
+                ? String(localized: "Needs Keychain access: click Refresh now and allow")
+                : String(localized: "This build cannot read the saved key: edit the service and enter it again")
         case .unauthorized: return String(localized: "The key was refused")
         case .rateLimited: return String(localized: "Rate limited, will retry later")
         case .noPlan: return String(localized: "This account has no Coding Plan")
