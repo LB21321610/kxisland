@@ -180,7 +180,10 @@ final class KxislandOnboarding: ObservableObject {
     func finish(openSettings: Bool) {
         guard let window else { return }
         self.window = nil
-        let leave = { [self] in
+        // Once: when the character starts to run or, if its clip never got ready
+        // to be shown, when the notch gives up waiting for it.
+        let leave = { [stage] in
+            guard window.contentView != nil else { return }
             stage.leave()
             window.close()
             window.contentView = nil
@@ -196,6 +199,7 @@ final class KxislandOnboarding: ObservableObject {
         if !reduceMotion, let screen = window.screen {
             let overlay = NotchIntroOverlay(screen: screen)
             if overlay.runHome(from: feet, onStarted: leave, onFinish: { [weak self] in
+                leave()
                 self?.overlay = nil
                 end()
             }) {

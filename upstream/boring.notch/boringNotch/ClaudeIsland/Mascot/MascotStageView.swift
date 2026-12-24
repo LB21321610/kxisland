@@ -206,9 +206,7 @@ final class MascotStageView: NSView {
         self.place = place
         applyPlace(animated: false)
         idle { [weak self] in
-            guard let self else { return }
-            withoutActions { self.holder.isHidden = false }
-            guard !reduceMotion else { return }
+            guard let self, !reduceMotion else { return }
             let pop = CAKeyframeAnimation(keyPath: "transform")
             let base = place.scale
             pop.values = (0...72).map { frame -> CATransform3D in
@@ -300,7 +298,11 @@ final class MascotStageView: NSView {
         // The old clip stays behind for a moment: the new layer fades in on its own.
         let old = current
         old?.pause()
-        withoutActions { playback.layer.opacity = 1 }
+        withoutActions {
+            playback.layer.opacity = 1
+            // Whichever clip is first: a click can replace the first idle while it still loads.
+            holder.isHidden = false
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { old?.stop() }
         current = playback
         isLicking = clip == .lickPage
