@@ -206,6 +206,32 @@ enum ClaudeQuotaAccountFetcher {
         return .success(token)
     }
 
+    /// A healthy Keychain answers `isKeychainSlow`'s read in well under 0.1 s.
+    private static let slowKeychainThreshold: TimeInterval = 1.5
+
+    /// True when macOS's Keychain service answers so slowly that Claude Code
+    /// gives up on its own login and says it is logged out. Times
+    /// `security find-generic-password` without `-w`: it reads no secret, so no
+    /// dialog can delay it. A new process each time, because only the first
+    /// read of a process waits (later ones in kxisland answer at once).
+    /// Blocks up to `securityToolTimeout`.
+    static func isKeychainSlow() -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: securityToolPath)
+        process.arguments = ["find-generic-password", "-s", keychainService]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        let finished = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in finished.signal() }
+        let started = Date()
+        do { try process.run() } catch { return false }
+        if finished.wait(timeout: .now() + securityToolTimeout) == .timedOut { process.terminate() }
+        let seconds = Date().timeIntervalSince(started)
+        ClaudeIslandModel.logger.info("quota: keychain answered in \(String(format: "%.1f", seconds), privacy: .public)s")
+        return seconds >= slowKeychainThreshold
+    }
+
     private static func readTokenViaKeychainAPI(allowPrompt: Bool) -> Result<ClaudeQuotaAccountToken, Failure> {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,

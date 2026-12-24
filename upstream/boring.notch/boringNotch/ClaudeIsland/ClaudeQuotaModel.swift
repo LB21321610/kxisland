@@ -985,6 +985,10 @@ final class ClaudeQuotaModel: ObservableObject {
         accountStatus = .readingViaClaudeCode
         lastClaudeCodeAttempt = Date()
         let outcome = await probe.read(userInitiated: userInitiated)
+        // With a stuck Keychain Claude Code cannot read its login and says it is
+        // logged out: logging in again would not help.
+        var keychainSlow = false
+        if outcome == .failed(.needsLogin) { keychainSlow = await Self.isKeychainSlow() }
         // Turned off meanwhile: settingsDidChange already cleaned up.
         guard useAccount, useClaudeCode else {
             if accountStatus == .readingViaClaudeCode { accountStatus = useAccount ? failure.status : .idle }
@@ -1006,7 +1010,11 @@ final class ClaudeQuotaModel: ObservableObject {
         case .claudeNotFound:
             accountStatus = .claudeCodeFailed(String(localized: "Claude Code was not found"))
         case let .failed(reason):
-            accountStatus = .claudeCodeFailed(reason.summary)
+            if keychainSlow {
+                accountStatus = .claudeCodeFailed(String(localized: "the Keychain is responding too slowly, restart your Mac"))
+            } else {
+                accountStatus = .claudeCodeFailed(reason.summary)
+            }
         }
         accountCheckedAt = checkedAt(for: accountStatus)
     }
@@ -1060,6 +1068,10 @@ final class ClaudeQuotaModel: ObservableObject {
                 return token
             }
         }.value
+    }
+
+    private static func isKeychainSlow() async -> Bool {
+        await Task.detached(priority: .utility) { ClaudeQuotaAccountFetcher.isKeychainSlow() }.value
     }
 
     private static func keychainModificationDate() async -> Date? {

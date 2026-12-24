@@ -35213,6 +35213,22 @@
         }
       }
     },
+    "the Keychain is responding too slowly, restart your Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the Keychain is responding too slowly, restart your Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钥匙串响应太慢，请重启 Mac"
+          }
+        }
+      }
+    },
     "this player" : {
       "extractionState" : "manual",
       "localizations" : {
