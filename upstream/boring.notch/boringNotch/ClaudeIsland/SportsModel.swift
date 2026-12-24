@@ -180,6 +180,8 @@ final class SportsModel: ObservableObject {
     private var detailTask: Task<Void, Never>?
     /// Bumped on sleep: answers to older requests are dropped.
     private var generation = 0
+    /// Right after waking up nothing is asked before this: no network yet.
+    private var networkReadyAt = Date.distantPast
     private var observers: [NSObjectProtocol] = []
     private var showsClosed = SportsSettings.showsClosed
     private var alertsOn = SportsSettings.alertsOn
@@ -253,6 +255,7 @@ final class SportsModel: ObservableObject {
         Task { await SportsFeeds.shared.forget() }
         // The network needs a moment.
         let soon = Date().addingTimeInterval(3)
+        networkReadyAt = soon
         for key in feeds.keys {
             feeds[key]?.due = soon
             feeds[key]?.failures = 0
@@ -447,6 +450,11 @@ final class SportsModel: ObservableObject {
         feeds.values.flatMap(\.games) + checks.values.compactMap(\.next) + (openGame.map { [$0] } ?? [])
     }
 
+    /// The day a game's page is filed under, also past midnight.
+    private func pageDay(_ game: SportsGame) -> String {
+        feeds.first { $0.value.games.contains { $0.id == game.id } }?.key.day ?? SportsCalendar.sourceDay(game.start)
+    }
+
     private func current(_ id: String) -> SportsGame? { allGames[id] }
 
     /// Followed teams' games and the picked one: those the closed notch or the
@@ -478,9 +486,7 @@ final class SportsModel: ObservableObject {
             }
         }
         for game in watched(games, now: now) {
-            // A game filed under one day stays there, also past midnight.
-            let day = feeds.first { $0.value.games.contains { $0.id == game.id } }?.key.day ?? SportsCalendar.sourceDay(game.start)
-            let key = FeedKey(league: game.leagueID, day: day)
+            let key = FeedKey(league: game.leagueID, day: pageDay(game))
             // Far off: the team check brings it, or the picked game waits.
             let startsIn = game.start.timeIntervalSince(now)
             if startsIn > 12 * 3600, feeds[key] == nil, pick?.game.id != game.id { continue }
@@ -489,8 +495,18 @@ final class SportsModel: ObservableObject {
         if isTabVisible {
             var ids = leagues
             for team in teams where !ids.contains(team.leagueID) { ids.append(team.leagueID) }
+            var onPages: Set<String> = []
             for id in ids {
-                for day in feedDays(id, now: now) { needs[FeedKey(league: id, day: day)] = .some(nil) }
+                for day in feedDays(id, now: now) {
+                    let key = FeedKey(league: id, day: day)
+                    needs[key] = .some(nil)
+                    onPages.formUnion(feeds[key]?.games.map(\.id) ?? [])
+                }
+            }
+            // Live when last seen, on a page of a day that is over: asked for
+            // until it ends, or it would stay live here.
+            for game in games.values where ids.contains(game.leagueID) && !onPages.contains(game.id) && SportsRules.mayStillRun(game, now: now) {
+                needs[FeedKey(league: game.leagueID, day: pageDay(game))] = .some(nil)
             }
         }
         return needs
@@ -499,8 +515,21 @@ final class SportsModel: ObservableObject {
     /// Yesterday's page is only worth it while its late games can still run.
     private func feedDays(_ league: String, now: Date) -> [String] {
         let days = SportsCalendar.feedDays(now: now, timeZone: .current)
-        // Tournaments and race weekends answer the same for each of their days.
-        return SportsCatalog.league(league).style == .teams ? days : Array(days.suffix(1))
+        guard SportsCatalog.league(league).style != .teams else { return days }
+        // Every day once; then not a tournament's earlier one (1.7 MB for a
+        // Grand Slam) while a later one has the same games.
+        let pages = days.map { feeds[FeedKey(league: league, day: $0)]?.games ?? [] }
+        return days.indices.filter { day in !pages[(day + 1)...].contains { SportsRules.repeats(pages[day], in: $0) } }.map { days[$0] }
+    }
+
+    /// Whether a live game is on a page that is still asked for, or may be: its
+    /// league has yet to answer. If not, nothing would ever end it.
+    private func isKeptUp(_ game: SportsGame, _ needs: [FeedKey: Set<String>?]) -> Bool {
+        needs.keys.contains { key in
+            guard key.league == game.leagueID else { return false }
+            guard let feed = feeds[key], feed.answeredAt != nil else { return true }
+            return feed.games.contains { $0.id == game.id }
+        }
     }
 
     // MARK: - Timer
@@ -521,6 +550,13 @@ final class SportsModel: ObservableObject {
                 }
             }
             feeds[key] = feed
+        }
+        // Another team, or the tab: more games may matter on a page than when
+        // it was answered. Only ever sooner.
+        for (key, ids) in needs {
+            guard let feed = feeds[key], let answeredAt = feed.answeredAt, !feed.isAsking, feed.failures == 0 else { continue }
+            let due = SportsRules.due(answeredAt: answeredAt, games: feed.games, ids: ids, bytes: feed.bytes, isOnScreen: isTabVisible)
+            if due < feed.due { feeds[key]?.due = min(feed.due, max(due, networkReadyAt)) }
         }
         feeds = feeds.filter { key, feed in
             needs[key] != nil || feed.isAsking || now.timeIntervalSince(feed.answeredAt ?? now) < 18 * 3600
@@ -609,10 +645,9 @@ final class SportsModel: ObservableObject {
                 feed.error = nil
                 self.feeds[key] = feed
                 news = self.look(at: games, now: now)
-                let matter = (self.needs(now)[key] ?? nil).map { ids in games.filter { ids.contains($0.id) } } ?? games
-                let delay = SportsRules.delay(matter, bytes: answer.bytes, isOnScreen: self.isTabVisible, now: now)
-                self.feeds[key]?.due = now.addingTimeInterval(delay)
-                Self.log("\(key.league) \(key.day) from \(answer.host.rawValue): \(games.count) games, live \(games.filter(\.isLive).count), \(answer.bytes / 1024) KB in \(milliseconds) ms, again in \(Int(delay)) s")
+                let due = SportsRules.due(answeredAt: now, games: games, ids: self.needs(now)[key] ?? nil, bytes: answer.bytes, isOnScreen: self.isTabVisible)
+                self.feeds[key]?.due = due
+                Self.log("\(key.league) \(key.day) from \(answer.host.rawValue): \(games.count) games, live \(games.filter(\.isLive).count), \(answer.bytes / 1024) KB in \(milliseconds) ms, again in \(Int(due.timeIntervalSince(now))) s")
             case let .failure(error):
                 feed.failures = SportsRules.failures(feed.failures, after: error)
                 feed.error = error
@@ -704,8 +739,10 @@ final class SportsModel: ObservableObject {
             }
         }
 
+        let needs = needs(now)
         let today = SportsRules.sorted(games.values.filter { game in
             (leagues.contains(game.leagueID) || teamGames(game) || game.id == pick?.game.id) && SportsRules.isToday(game, now: now, timeZone: zone)
+                && (!isTabVisible || !game.isLive || isKeptUp(game, needs))
         }, teams: teams)
         if today != self.today { self.today = today }
 
@@ -729,7 +766,7 @@ final class SportsModel: ObservableObject {
         publishClosed(games, now: now)
 
         var status = Status()
-        let needed = needs(now).keys.compactMap { key in feeds[key].map { (key, $0) } }
+        let needed = needs.keys.compactMap { key in feeds[key].map { (key, $0) } }
         status.hasAnswer = needed.contains { $0.1.answeredAt != nil } || (needed.isEmpty && !checks.isEmpty)
         var sources = Set(today.map { $0.source ?? .espn })
         if sources.isEmpty { sources = Set(needed.filter { $0.1.answeredAt != nil }.map(\.1.source)) }

@@ -263,6 +263,18 @@ equal("a start after hours asleep is not news", SportsRules.isComparable(startin
 equal("a live game is compared within 75 s", [75, 76].map { SportsRules.isComparable(torLive, gap: $0) }, [true, false])
 equal("rain delay: a minute", wait([with(torLive) { $0.pause = .delayed }]), 60)
 equal("no time yet: half an hour", wait([mlb[0]]), 1800)
+func due(_ games: [SportsGame], _ ids: Set<String>?, onScreen: Bool = false) -> Int {
+    Int(SportsRules.due(answeredAt: noon, games: games, ids: ids, bytes: 60_000, isOnScreen: onScreen).timeIntervalSince(noon))
+}
+equal("a second team's live game brings the page forward", [due([torLive, nba[1]], []), due([torLive, nba[1]], [torLive.id])], [10800, 10])
+equal("so does the tab, before a start", [due([starting(in: 300)], []), due([starting(in: 300)], nil, onScreen: true)], [10800, 240])
+equal("last night's live game is followed to its end", [6, 23, 25].map { SportsRules.mayStillRun(torLive, now: torLive.start.addingTimeInterval($0 * 3600)) }, [true, true, false])
+check("once over it is not", !SportsRules.mayStillRun(torFinal, now: torFinal.start.addingTimeInterval(3600)))
+check("a tournament's days answer the same", !tennis.isEmpty && SportsRules.repeats(tennis, in: tennis))
+check("a fight night is only on its own day", !bouts.isEmpty && !SportsRules.repeats(bouts, in: []))
+check("a match only the earlier day has", !SportsRules.repeats(tennis, in: Array(tennis.dropFirst())))
+check("an empty day says nothing", !SportsRules.repeats([], in: tennis))
+equal("Sunday morning in Shanghai still asks for Saturday's fights", SportsCalendar.feedDays(now: date("2026-12-13T02:00Z"), timeZone: shanghai), ["20261212", "20261213"])
 equal("failures wait longer", (1...6).map { Int(SportsRules.retryDelay(failures: $0, limited: false)) }, [20, 40, 80, 160, 300, 300])
 equal("without a connection, keep trying", SportsRules.failures(4, after: .offline("")), 1)
 equal("other failures add up", SportsRules.failures(4, after: .network("timed out")), 5)

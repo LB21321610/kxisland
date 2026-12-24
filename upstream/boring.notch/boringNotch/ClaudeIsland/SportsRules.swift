@@ -18,6 +18,8 @@ struct SportsPick: Codable, Equatable, Sendable {
 enum SportsRules {
     /// A game that began this long ago may still be running (or have just ended).
     static let lateGame: TimeInterval = 6 * 3600
+    /// Still "live" this long after its start: the source forgot it.
+    static let longestGame: TimeInterval = 24 * 3600
     /// The final score stays in the closed notch this long.
     static let closedLinger: TimeInterval = 10 * 60
     /// A live score older than this is marked as old...
@@ -182,6 +184,27 @@ enum SportsRules {
         let next = delays.min() ?? quietInterval
         // Start times move: look now and then while someone is looking.
         return isOnScreen && games.contains(where: { $0.state == .scheduled }) ? min(next, 30 * 60) : next
+    }
+
+    /// When a page answered at `answeredAt` is worth another request. `ids` are
+    /// the games that matter on it, nil means all. Judged as of the answer, so a
+    /// game that starts to matter later gets the time it would have had then.
+    static func due(answeredAt: Date, games: [SportsGame], ids: Set<String>?, bytes: Int, isOnScreen: Bool) -> Date {
+        let matter = ids.map { ids in games.filter { ids.contains($0.id) } } ?? games
+        return answeredAt.addingTimeInterval(delay(matter, bytes: bytes, isOnScreen: isOnScreen, now: answeredAt))
+    }
+
+    /// A live game on a page of an earlier day is followed to its end, but not
+    /// one the source forgot to close.
+    static func mayStillRun(_ game: SportsGame, now: Date) -> Bool {
+        game.isLive && now.timeIntervalSince(game.start) < longestGame
+    }
+
+    /// Whether every game of an earlier day's page is on a later one too: a
+    /// tournament answers the same for each of its days, a fight night or a
+    /// race only for its last. An empty page says nothing.
+    static func repeats(_ page: [SportsGame], in later: [SportsGame]) -> Bool {
+        !page.isEmpty && Set(page.map(\.id)).isSubset(of: later.map(\.id))
     }
 
     /// Failures in a row. Without a connection nothing is sent, so that does
