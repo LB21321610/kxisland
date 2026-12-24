@@ -40,6 +40,15 @@ So now the notch asks me for Claude's permissions, tells me when a task is done,
 - Alerts at 80% and 95%, a sound when you run out, and a little line when the 5-hour window resets. 🔔
 - **Quota record**: it keeps a history of your Claude quota, and after a week or two it tells you whether your plan fits how you actually use it. Advice only, it never changes your plan.
 
+#### Other AI services 🆕
+
+- See what is left at more than 30 other AI services: plans (Gemini, Grok, Kimi Code, MiniMax, GLM, GitHub Copilot, Xiaomi MiMo...), prepaid balances (DeepSeek, OpenRouter, Kimi, xAI...) and relay sites (new-api, one-api, sub2api). For the OpenAI and Claude APIs it shows this month's spending against a budget you set.
+- Not on the list? Add **any address that answers with JSON** and name the field with the balance.
+- Each one can sit in the closed notch, and a balance can warn you when it falls below an amount you choose.
+- Your keys stay in the Mac's Keychain and only go to the address you see in Settings. Gemini and Grok can use the login of their own command-line tools instead of a key.
+
+Add them in Settings > AI > Usage. I don't have an account at all of these services, so most were only tested with sample answers. Some of the addresses are undocumented and could stop working any day.
+
 ### 🎵 Music
 
 Everything Boring Notch does, plus bars that move with the real sound (macOS 14.2+) and album art that tilts toward your pointer.
@@ -49,7 +58,7 @@ Everything Boring Notch does, plus bars that move with the real sound (macOS 14.
 - A Weather tab: right now, the next 8 hours and the next 5 days (Open-Meteo, no account needed).
 - **Weather alerts** under the camera: thunder, freezing rain, snow, rain, wind, cold and heat from the forecast, plus official alerts from Environment Canada and the US National Weather Service. Off by default, and every kind has its own switch.
 
-### 🏀 Scores 🆕
+### 🏀 Scores
 
 - Pick your leagues and teams out of 271 leagues. The closed notch shows your team's game once it starts, or any game you pin.
 - Alerts for the start, goals and scores, breaks and the final score.
@@ -69,9 +78,9 @@ Battery of your iPhone and AirPods (left, right and case), with a line when they
 
 Calendar and reminders, the shelf, the HUD, the camera mirror, a Chinese / English interface, and updates straight from this repo's Releases. **Settings > Get started** lists every permission the app can use, in one place.
 
-🆕 A new Settings window with search and a live preview, and you choose which tabs and icons the open notch shows, and in what order the tabs go.
+A Settings window with search and a live preview, and you choose which tabs and icons the open notch shows, and in what order the tabs go.
 
-🆕 The notch has a character now. It opens the first launch by pulling the welcome window out with its tongue; after an update you see it once, and your settings stay. Click to skip.
+The notch has a character. It opens the first launch by pulling the welcome window out with its tongue; after an update you see it once, and your settings stay. Click to skip.
 
 ## Install 🚀
 
@@ -98,18 +107,16 @@ That's it. From then on it checks for updates once a day and asks before install
 
 ## What's new 🗞️
 
-**kx.20** (this release, straight after kx.17)
+**kx.21** (this release)
 
-- 😛 A new opening: the notch wakes up and pulls the welcome window out with its tongue (once after an update too; your settings stay)
-- 🏀 Scores: in the closed notch, as alerts and in their own tab
-- ⚙️ A new Settings window with search and a live preview
-- 🧩 Choose and reorder the open notch's tabs
-- 😛 A new app icon
-- 🐛 Two more rounds of code review fixes, and app updates now update the hooks too
+- 📊 Other AI services: what is left of more than 30 kinds of plans, balances and relay sites, in the Usage tab and the closed notch
+- 🏀 Scores can come from Tencent Sports, as the main source or when ESPN doesn't answer
+- 🐛 Scores no longer stay live overnight or stop refreshing, the first-launch window always closes, and a stuck Keychain is no longer reported as a lost Claude login
 
 <details>
 <summary>Older versions</summary>
 
+- **kx.20**: a new opening and app icon, scores, a new Settings window, choosing and reordering the tabs, two more rounds of code review fixes. It came straight after kx.17.
 - **kx.17**: phone second screen, weather alerts, quota record and plan suggestion, quota rings, Always allow, Settings > Get started, fixes from a full code review.
 - **kx.16**: speed pass. The closed notch went from about 10-13% CPU to about 0.5%, and hooks from about 143 ms to 4 ms.
 - **kx.15**: run-out forecast, a second alert at 95%, the reset line, and one fixed signing certificate so macOS keeps permissions across updates.
