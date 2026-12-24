@@ -82,13 +82,30 @@ enum SportsRules {
 
     // MARK: Today
 
-    static func isToday(_ game: SportsGame, now: Date, timeZone: TimeZone) -> Bool {
+    /// `endedAt` is when the app saw it end: the only way to know when a game
+    /// of several days (a cricket Test) without a last day was over.
+    static func isToday(_ game: SportsGame, now: Date, timeZone: TimeZone, endedAt: Date? = nil) -> Bool {
         if game.isLive { return true }
         let calendar = SportsCalendar.local(timeZone)
         let today = calendar.dateComponents([.year, .month, .day], from: now)
         if SportsCalendar.localDay(of: game, timeZone: timeZone) == today { return true }
         if let end = game.end, game.start <= now, now <= end.addingTimeInterval(24 * 3600), !game.isOver { return true }
-        return game.state == .final && game.hasTime && game.start <= now && now.timeIntervalSince(game.start) < lateGame
+        guard game.state == .final, game.start <= now else { return false }
+        if let end = game.end {
+            // Its last day here, or where it is played: Sunday evening there is
+            // Monday in Shanghai. Without a time, `end` is midnight Eastern.
+            let calendar = game.hasTime ? calendar : SportsCalendar.source
+            if calendar.dateComponents([.year, .month, .day], from: end) == today { return true }
+            if !game.hasTime, end <= now, now < end.addingTimeInterval(24 * 3600) { return true }
+        }
+        if let endedAt, runsForDays(game, endedAt: endedAt), now.timeIntervalSince(endedAt) < lateGame { return true }
+        return game.hasTime && now.timeIntervalSince(game.start) < lateGame
+    }
+
+    /// Whether a game that was over at `endedAt` had begun on an earlier day,
+    /// and not just late in the evening.
+    static func runsForDays(_ game: SportsGame, endedAt: Date) -> Bool {
+        endedAt.timeIntervalSince(game.start) >= longestGame
     }
 
     /// Followed teams first (in the user's order), then live, coming, over.

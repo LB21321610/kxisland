@@ -177,7 +177,8 @@ private struct SportsTeamSettings: View {
                 results
             }
             .padding(.vertical, 9)
-            .task(id: query) {
+            // Also when another league is chosen: its teams are not read yet.
+            .task(id: [query] + leagues) {
                 guard query.trimmingCharacters(in: .whitespaces).count >= 2 else { return }
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }

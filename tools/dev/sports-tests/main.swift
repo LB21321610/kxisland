@@ -193,6 +193,22 @@ check("a game past midnight is still today", SportsRules.isToday(late, now: date
 check("and for a while once it is over", SportsRules.isToday(with(late) { $0.state = .final }, now: date("2026-12-22T06:30Z"), timeZone: toronto))
 check("not the next noon", !SportsRules.isToday(with(late) { $0.state = .final }, now: noon, timeZone: toronto))
 
+// 10 to 13 December, over: on its last day the order stays, wherever that day ends.
+func golfIsToday(_ now: String, _ zone: TimeZone) -> Bool { SportsRules.isToday(golf, now: date(now), timeZone: zone) }
+let losAngeles = TimeZone(identifier: "America/Los_Angeles")!
+equal("a finished tournament stays through its last day", ["2026-12-13T15:00Z", "2026-12-13T23:00Z", "2026-12-14T04:59Z"].map { golfIsToday($0, toronto) }, [true, true, true])
+check("not the day after", !golfIsToday("2026-12-14T05:01Z", toronto))
+check("until midnight further west", golfIsToday("2026-12-14T07:59Z", losAngeles) && !golfIsToday("2026-12-14T08:01Z", losAngeles))
+check("it ends on Monday in Shanghai", golfIsToday("2026-12-13T23:00Z", shanghai) && !golfIsToday("2026-12-14T16:01Z", shanghai))
+
+// Began on the 22nd, no last day given, seen to end on the 24th.
+let test = with(cricket) { $0.state = .final }
+func testIsToday(_ now: String, endedAt: String?) -> Bool { SportsRules.isToday(test, now: date(now), timeZone: toronto, endedAt: endedAt.map(date)) }
+check("a Test stays for a while once it is over", testIsToday("2026-12-24T15:00Z", endedAt: "2026-12-24T15:00Z") && testIsToday("2026-12-24T20:59Z", endedAt: "2026-12-24T15:00Z"))
+check("and then goes", !testIsToday("2026-12-24T21:01Z", endedAt: "2026-12-24T15:00Z"))
+check("not when nobody saw it end", !testIsToday("2026-12-24T15:00Z", endedAt: nil))
+check("last night's game, seen over this morning, is not today", !SportsRules.isToday(with(late) { $0.state = .final }, now: noon, timeZone: toronto, endedAt: noon))
+
 // MARK: Status text
 
 func text(_ game: SportsGame) -> String { SportsText.status(game, now: noon, timeZone: toronto) }
@@ -367,6 +383,10 @@ equal("ESPN's two addresses", [SportsHost.espn, .espnWeb].map { SportsClient.sco
 let arsenal = SportsTeam(leagueID: "soccer/eng.1", teamID: "359", abbreviation: "ARS", name: "Arsenal")
 equal("a club's competitions", SportsTencent.leagues(for: arsenal).map(\.id), ["soccer/eng.1", "soccer/uefa.champions", "soccer/uefa.europa", "soccer/afc.champions"])
 equal("a league Tencent does not have", SportsTencent.leagues(for: league("hockey/nhl"), teams: []).count, 0)
+let galatasaray = SportsTeam(leagueID: "soccer/tur.1", teamID: "432", abbreviation: "GAL", name: "Galatasaray")
+func allSoccer(_ teams: [SportsTeam]) -> [String] { SportsTencent.leagues(for: SportsCatalog.everything("soccer"), teams: teams).map(\.id) }
+equal("the page of all competitions: the teams' leagues and the cups", allSoccer([arsenal, raptors]), ["soccer/eng.1", "soccer/uefa.champions", "soccer/uefa.europa", "soccer/afc.champions"])
+equal("Tencent does not stand in when it lacks a followed team's league", [allSoccer([galatasaray]), allSoccer([arsenal, galatasaray])], [[], []])
 
 // One game, two sources.
 let kept1 = SportsRules.keepingIDs([qqToronto], known: nba, pick: nil)[0]

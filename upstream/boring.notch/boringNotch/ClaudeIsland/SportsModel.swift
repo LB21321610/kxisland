@@ -172,6 +172,9 @@ final class SportsModel: ObservableObject {
     private var lastLook: [String: [SportsSource: (game: SportsGame, at: Date)]] = [:]
     /// When the app saw a game end.
     private var finishedAt: [String: Date] = [:]
+    /// The same for every game that ran for days, followed or not: its start
+    /// does not say when it was over.
+    private var longEndedAt: [String: Date] = [:]
     private var isTabVisible = false
     private var isAsleep = false
     private var isStarted = false
@@ -637,6 +640,7 @@ final class SportsModel: ObservableObject {
             switch result {
             case let .success(answer):
                 let games = SportsRules.keepingIDs(answer.value, known: self.knownGames, pick: self.pick?.game)
+                self.noteLongEnds(games, now: now)
                 feed.games = games
                 feed.answeredAt = now
                 feed.bytes = answer.bytes
@@ -696,6 +700,15 @@ final class SportsModel: ObservableObject {
 
     // MARK: - Answers
 
+    /// Call before the answer replaces what was known.
+    private func noteLongEnds(_ games: [SportsGame], now: Date) {
+        longEndedAt = longEndedAt.filter { now.timeIntervalSince($0.value) < SportsRules.lateGame }
+        let known = allGames
+        for game in games where game.state == .final && known[game.id]?.isLive == true && SportsRules.runsForDays(game, endedAt: now) {
+            longEndedAt[game.id] = now
+        }
+    }
+
     /// Notes ends, clears a picked game that is over, and finds news.
     private func look(at games: [SportsGame], now: Date) -> [SportsNews] {
         var told: [SportsNews] = []
@@ -741,7 +754,7 @@ final class SportsModel: ObservableObject {
 
         let needs = needs(now)
         let today = SportsRules.sorted(games.values.filter { game in
-            (leagues.contains(game.leagueID) || teamGames(game) || game.id == pick?.game.id) && SportsRules.isToday(game, now: now, timeZone: zone)
+            (leagues.contains(game.leagueID) || teamGames(game) || game.id == pick?.game.id) && SportsRules.isToday(game, now: now, timeZone: zone, endedAt: longEndedAt[game.id])
                 && (!isTabVisible || !game.isLive || isKeptUp(game, needs))
         }, teams: teams)
         if today != self.today { self.today = today }
@@ -850,6 +863,7 @@ final class SportsModel: ObservableObject {
         checks = [:]
         lastLook = [:]
         finishedAt = [:]
+        longEndedAt = [:]
         update()
     }
 

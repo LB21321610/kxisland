@@ -65,10 +65,13 @@ enum SportsTencent {
     }
 
     /// What to ask for a league; for ESPN's page of all competitions of a
-    /// sport, those the followed teams play in. Empty when Tencent has none.
+    /// sport, those the followed teams play in. Empty when Tencent has none, or
+    /// lacks one of those: its answer would look like a day without that team.
     static func leagues(for league: SportsLeague, teams: [SportsTeam]) -> [SportsLeague] {
         guard league.slug == "all" else { return covered([league.id]) }
-        return covered(teams.filter { $0.leagueID.hasPrefix("\(league.sport)/") }.flatMap { [$0.leagueID] } + (league.sport == "soccer" ? cups : []))
+        let own = teams.map(\.leagueID).filter { $0.hasPrefix("\(league.sport)/") }
+        guard own.allSatisfy({ !covered([$0]).isEmpty }) else { return [] }
+        return covered(own + (league.sport == "soccer" ? cups : []))
     }
 
     static func leagues(for team: SportsTeam) -> [SportsLeague] {
