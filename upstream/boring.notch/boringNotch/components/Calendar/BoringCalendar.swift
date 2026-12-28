@@ -180,6 +180,8 @@ struct WheelPicker: View {
 
 struct CalendarView: View {
     @EnvironmentObject var vm: BoringViewModel
+    /// kxisland: the switch to the to-do list sits in the top left corner, where the year is otherwise.
+    var leavesRoomForSwitch = false
     @ObservedObject private var calendarManager = CalendarManager.shared
     @State private var selectedDate = Date()
 
@@ -187,14 +189,17 @@ struct CalendarView: View {
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading) {
+                    if leavesRoomForSwitch { Color.clear.frame(width: 54, height: 22) }
                     Text(selectedDate.formatted(.dateTime.month(.abbreviated)))
                         .font(.title3)
                         .fontWeight(.semibold)
                         .foregroundColor(.white)
-                    Text(selectedDate.formatted(.dateTime.year()))
-                        .font(.title3)
-                        .fontWeight(.light)
-                        .foregroundColor(Color(white: 0.65))
+                    if !leavesRoomForSwitch {
+                        Text(selectedDate.formatted(.dateTime.year()))
+                            .font(.title3)
+                            .fontWeight(.light)
+                            .foregroundColor(Color(white: 0.65))
+                    }
                 }
 
                 ZStack(alignment: .top) {

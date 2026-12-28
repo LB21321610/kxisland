@@ -15,7 +15,7 @@ struct QuotaSourceSettingsSection: View {
     var body: some View {
         SettingsSection("Other AI services", info: "Shows what is left of plans, API balances and relay sites, read every 5 minutes. Your keys are kept in this Mac's Keychain and only sent to the address you see for their service. Asking for a balance uses no tokens.") {
             ForEach(model.sources) { source in
-                SettingsRow("quotaSource.\(source.id)", title: Text(verbatim: source.name), detail: Text(verbatim: QuotaSourceText.kind(source.kind))) {
+                SettingsRow("quotaSource.\(source.id)", title: title(source), detail: Text(verbatim: QuotaSourceText.kind(source.kind))) {
                     HStack(spacing: 10) {
                         state(source)
                         Button("Edit") { editing = QuotaSourceDraft(source) }
@@ -41,6 +41,12 @@ struct QuotaSourceSettingsSection: View {
         #endif
     }
 
+    /// The name, after the service's icon when it has one.
+    private func title(_ source: QuotaSource) -> Text {
+        guard let icon = source.kind.iconName(backend: source.backend) else { return Text(verbatim: source.name) }
+        return Text(Image(decorative: "AIIcons/" + icon)).baselineOffset(-1.5) + Text(verbatim: "  " + source.name)
+    }
+
     private func state(_ source: QuotaSource) -> some View {
         let error = model.errors[source.id]
         let text = error.map(QuotaSourceText.error)
@@ -52,39 +58,6 @@ struct QuotaSourceSettingsSection: View {
             .multilineTextAlignment(.trailing)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: 240, alignment: .trailing)
-    }
-}
-
-/// The two sides of the closed notch, for the "Other AI" choice.
-struct QuotaSlotSettingsRows: View {
-    @ObservedObject private var model = QuotaSourceModel.shared
-    @AppStorage(ClaudeQuotaSettings.leftSlotKey) private var left: QuotaSlotChoice = .claude
-    @AppStorage(ClaudeQuotaSettings.rightSlotKey) private var right: QuotaSlotChoice = .none
-
-    var body: some View {
-        SettingsRow("Left of the camera") { menu("Left of the camera", $left) }
-        SettingsRow("Right of the camera") { menu("Right of the camera", $right) }
-            // First time here: put the first added service on the free side.
-            .onAppear { if UserDefaults.standard.object(forKey: ClaudeQuotaSettings.rightSlotKey) == nil, let first = model.sources.first { right = .source(first.id) } }
-    }
-
-    private func menu(_ label: String, _ selection: Binding<QuotaSlotChoice>) -> some View {
-        SettingsMenu(label: label, selection: selection) {
-            Text("Nothing").tag(QuotaSlotChoice.none)
-            Text(verbatim: "Claude").tag(QuotaSlotChoice.claude)
-            Text(verbatim: "Codex").tag(QuotaSlotChoice.codex)
-            ForEach(model.sources) { source in
-                if source.kind.currencies.isEmpty {
-                    Text(verbatim: source.name).tag(QuotaSlotChoice.source(source.id))
-                } else {
-                    // The first currency that holds money, or a fixed one.
-                    Text(verbatim: "\(source.name) · \(String(localized: "Automatic"))").tag(QuotaSlotChoice.source(source.id))
-                    ForEach(source.kind.currencies, id: \.self) { code in
-                        Text(verbatim: "\(source.name) · \(QuotaSourceText.currency(code))").tag(QuotaSlotChoice.source(source.id, currency: code))
-                    }
-                }
-            }
-        }
     }
 }
 

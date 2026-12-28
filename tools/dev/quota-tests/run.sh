@@ -9,7 +9,7 @@ out="$(mktemp -d)"
 server=""
 trap '[ -z "$server" ] || kill "$server" 2>/dev/null; rm -rf "$out"' EXIT
 swiftc -swift-version 5 -o "$out/tests" "$here/main.swift" "$source/QuotaSourceCatalog.swift" "$source/QuotaSourceData.swift" \
-  "$source/QuotaSourceServices.swift" "$source/QuotaSourceLocal.swift" "$source/QuotaSourceClient.swift"
+  "$source/QuotaSourceServices.swift" "$source/QuotaSourceLocal.swift" "$source/QuotaSourceClient.swift" "$source/QuotaShown.swift"
 python3 "$here/server.py" "$out/ports" & server=$!; disown
 for _ in $(seq 1 50); do [ -s "$out/ports" ] && break; sleep 0.1; done
 "$out/tests" $(cat "$out/ports")

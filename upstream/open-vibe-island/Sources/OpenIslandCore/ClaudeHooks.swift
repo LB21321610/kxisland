@@ -810,7 +810,7 @@ public extension ClaudeHookPayload {
 
     var permissionCorrelationKey: String {
         let input = serializedToolInput ?? "<none>"
-        return "\(sessionID)|\(toolName ?? "<unknown>")|\(input)"
+        return "\(sessionID)|\(agentID ?? "")|\(toolName ?? "<unknown>")|\(input)"
     }
 
     var serializedToolInput: String? {
@@ -939,16 +939,13 @@ public extension ClaudeHookPayload {
         return "\(agent) needs permission to continue."
     }
 
+    /// What the user is asked to approve, in full: the command or path first,
+    /// then every other parameter.
     var permissionAffectedPath: String {
-        if let explicitPath = extractedPathValue, !explicitPath.isEmpty {
-            return explicitPath
-        }
-
-        if let preview = toolInputPreview, !preview.isEmpty {
-            return preview
-        }
-
-        return cwd
+        let details = toolInput?.approvalDetails(
+            leadingKeys: ["command", "file_path", "path", "notebook_path", "target_file", "working_directory", "url", "query"]
+        ) ?? ""
+        return details.isEmpty ? cwd : details
     }
 
     func withRuntimeContext(environment: [String: String]) -> ClaudeHookPayload {
@@ -1088,28 +1085,6 @@ public extension ClaudeHookPayload {
 
     private func isZellijTerminalApp(_ terminalApp: String?) -> Bool {
         terminalApp?.lowercased() == "zellij"
-    }
-
-    private var extractedPathValue: String? {
-        guard case let .object(root) = toolInput else {
-            return nil
-        }
-
-        let candidateKeys = [
-            "file_path",
-            "path",
-            "notebook_path",
-            "target_file",
-            "working_directory",
-        ]
-
-        for key in candidateKeys {
-            if let value = root[key]?.stringValue, !value.isEmpty {
-                return value
-            }
-        }
-
-        return nil
     }
 
     private func clipped(_ value: String?, limit: Int = 110) -> String? {

@@ -40,11 +40,12 @@ So now the notch asks me for Claude's permissions, tells me when a task is done,
 - Alerts at 80% and 95%, a sound when you run out, and a little line when the 5-hour window resets. 🔔
 - **Quota record**: it keeps a history of your Claude quota, and after a week or two it tells you whether your plan fits how you actually use it. Advice only, it never changes your plan.
 
-#### Other AI services 🆕
+#### Other AI services
 
 - See what is left at more than 30 other AI services: plans (Gemini, Grok, Kimi Code, MiniMax, GLM, GitHub Copilot, Xiaomi MiMo...), prepaid balances (DeepSeek, OpenRouter, Kimi, xAI...) and relay sites (new-api, one-api, sub2api). For the OpenAI and Claude APIs it shows this month's spending against a budget you set.
 - Not on the list? Add **any address that answers with JSON** and name the field with the balance.
-- Each one can sit in the closed notch, and a balance can warn you when it falls below an amount you choose.
+- 🆕 Show **up to four AIs at once**, Claude and Codex included. The closed notch and the Usage tab each have their own list, and every service has its own icon.
+- A balance can warn you when it falls below an amount you choose.
 - Your keys stay in the Mac's Keychain and only go to the address you see in Settings. Gemini and Grok can use the login of their own command-line tools instead of a key.
 
 Add them in Settings > AI > Usage. I don't have an account at all of these services, so most were only tested with sample answers. Some of the addresses are undocumented and could stop working any day.
@@ -66,6 +67,16 @@ Everything Boring Notch does, plus bars that move with the real sound (macOS 14.
 
 Scores come from the web interfaces behind ESPN's or Tencent Sports' own pages. You choose the main one in Settings, and the other takes over when it doesn't answer. Tencent Sports has only the score and the period, for the best known leagues: no clock and no game details. Neither is a public service, so either could stop working any day.
 
+#### ESPN fantasy basketball 🆕
+
+- Your own league in the Scores tab, private ones included: this round's matchups, the standings, and every player's points.
+- Read only: it never changes anything in your league. You sign in on ESPN's own page (Settings > Scores), and the sign-in stays in the Mac's Keychain.
+- Head-to-head points leagues only for now. This isn't an official ESPN service either.
+
+### ✅ To-dos 🆕
+
+See what is overdue or due today next to the music player, add a to-do and tick it off. It uses Apple Reminders. Off by default (Settings > Calendar and to-dos).
+
 ### 📱 Phone as a second screen
 
 Put an iPhone on your desk and it shows a clock, music (with controls), your quota and the weather. It's a web page the Mac serves on your local network: scan a QR code, add it to the Home Screen, and allow it on the Mac. Everything it sends is encrypted. Off by default (Settings > Phone).
@@ -85,11 +96,11 @@ The notch has a character. It opens the first launch by pulling the welcome wind
 ## Install 🚀
 
 1. Grab the `.dmg` from [Releases](https://github.com/LB21321610/kxisland/releases/latest).
-2. Drag **Boring Notch.app** into **Applications**. It uses the same name and bundle ID as the original Boring Notch, so it replaces it and keeps its settings. Don't run both.
+2. Drag **kxisland.app** into **Applications**. If you have **Boring Notch.app** there (the original, or kxisland kx.21 and earlier), quit it and move it to the Trash: both use the same bundle ID, so your settings carry over, but they can't run together.
 3. The app isn't notarized, so macOS blocks it the first time. Click **Open Anyway** in System Settings > Privacy & Security, or run:
 
    ```bash
-   xattr -dr com.apple.quarantine "/Applications/Boring Notch.app"
+   xattr -dr com.apple.quarantine "/Applications/kxisland.app"
    ```
 
 4. Open the app, say hi to the notch, then go through **Settings > Get started**: work down the list (Claude hooks first).
@@ -107,15 +118,18 @@ That's it. From then on it checks for updates once a day and asks before install
 
 ## What's new 🗞️
 
-**kx.21** (this release)
+**kx.22** (this release)
 
-- 📊 Other AI services: what is left of more than 30 kinds of plans, balances and relay sites, in the Usage tab and the closed notch
-- 🏀 Scores can come from Tencent Sports, as the main source or when ESPN doesn't answer
-- 🐛 Scores no longer stay live overnight or stop refreshing, the first-launch window always closes, and a stuck Keychain is no longer reported as a lost Claude login
+- 🏷️ The app is now called kxisland. It used to install as Boring Notch; your settings stay
+- ✅ To-dos from Apple Reminders on the Home tab
+- 🏀 ESPN fantasy basketball in the Scores tab
+- 📊 Up to four AIs at once in the closed notch and the Usage tab, with their own icons
+- 🐛 Claude and Codex requests show the whole command and wait in line, and the volume and brightness bars under the notch can be dragged
 
 <details>
 <summary>Older versions</summary>
 
+- **kx.21**: more than 30 other AI services (plans, balances and relay sites), scores from Tencent Sports, fixes for scores and the Keychain.
 - **kx.20**: a new opening and app icon, scores, a new Settings window, choosing and reordering the tabs, two more rounds of code review fixes. It came straight after kx.17.
 - **kx.17**: phone second screen, weather alerts, quota record and plan suggestion, quota rings, Always allow, Settings > Get started, fixes from a full code review.
 - **kx.16**: speed pass. The closed notch went from about 10-13% CPU to about 0.5%, and hooks from about 143 ms to 4 ms.

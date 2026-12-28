@@ -33,13 +33,18 @@ enum SportsSettings {
     /// [String: Double], see `SportsMarks`.
     static let marksKey = "kxisland.sports.marks"
     static let sourceKey = SportsSource.key
+    /// The two switches of SportsExtras: ask for a game's page, and open it when a card is clicked.
+    static let findLinksKey = "kxisland.sports.findLinks"
+    static let openLinksKey = "kxisland.sports.openLinks"
 
-    static let allKeys = [leaguesKey, teamsKey, showsClosedKey, alertsKey, pickKey, hiddenKey, marksKey, sourceKey]
+    static let allKeys = [leaguesKey, teamsKey, showsClosedKey, alertsKey, pickKey, hiddenKey, marksKey, sourceKey, findLinksKey, openLinksKey]
 
     private static func bool(_ key: String, _ fallback: Bool) -> Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? fallback }
 
     static var showsClosed: Bool { bool(showsClosedKey, true) }
     static var alertsOn: Bool { bool(alertsKey, true) }
+    static var findsLinks: Bool { bool(findLinksKey, true) }
+    static var opensLinks: Bool { bool(openLinksKey, false) }
 
     static var leagues: [String] {
         (UserDefaults.standard.string(forKey: leaguesKey) ?? "").split(separator: ",").map(String.init).filter(SportsCatalog.isKnown)
@@ -121,6 +126,11 @@ final class SportsModel: ObservableObject {
     @Published private(set) var detail: SportsDetail?
     @Published private(set) var detailFailed = false
     @Published private(set) var isRefreshing = false
+    /// Pages found by `gameLinks`, by game.id. They are kept here and not
+    /// in the game: a score refresh writes a new SportsGame over the old one.
+    @Published private(set) var links: [String: URL] = [:]
+    /// The clicked card whose page is being looked up.
+    @Published private(set) var lookingUp: String?
 
     struct Status: Equatable {
         /// Something has been answered since the choice of leagues.
@@ -175,12 +185,18 @@ final class SportsModel: ObservableObject {
     /// The same for every game that ran for days, followed or not: its start
     /// does not say when it was over.
     private var longEndedAt: [String: Date] = [:]
-    private var isTabVisible = false
+    /// The tabs showing the scores, one for each display's notch.
+    private var tabViewers: Set<UUID> = []
+    private var isTabVisible: Bool { !tabViewers.isEmpty }
     private var isAsleep = false
     private var isStarted = false
     private var timer: Task<Void, Never>?
     private var timerDue: Date?
     private var detailTask: Task<Void, Never>?
+    private var linkTask: Task<Void, Never>?
+    /// Keeps the answers and the misses. Nil while SportsExtras is closed: nothing is asked then.
+    private var gameLinks: SportsGameLinks?
+    private var extras: AnyCancellable?
     /// Bumped on sleep: answers to older requests are dropped.
     private var generation = 0
     /// Right after waking up nothing is asked before this: no network yet.
@@ -188,6 +204,7 @@ final class SportsModel: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private var showsClosed = SportsSettings.showsClosed
     private var alertsOn = SportsSettings.alertsOn
+    private var findsLinks = SportsSettings.findsLinks
     private var source = SportsSource.main
     private var isIdleLogged = false
 
@@ -220,6 +237,8 @@ final class SportsModel: ObservableObject {
         ]
         pruneSaved()
         SportsAlertModel.shared.start()
+        extras = SportsExtras.shared.$pack.dropFirst().sink { [weak self] in self?.extrasDidChange($0) }
+        SportsExtras.shared.start()
         update()
     }
 
@@ -242,6 +261,7 @@ final class SportsModel: ObservableObject {
         timer = nil
         timerDue = nil
         detailTask?.cancel()
+        stopLookup()
         for key in feeds.keys { feeds[key]?.isAsking = false }
         for key in checks.keys { checks[key]?.isAsking = false }
         isRefreshing = false
@@ -266,6 +286,7 @@ final class SportsModel: ObservableObject {
         for key in checks.keys where (checks[key]?.answeredAt ?? .distantPast).timeIntervalSinceNow < -SportsRules.teamInterval { checks[key]?.due = soon }
         update()
         loadDetail()
+        loadLink()
     }
 
     // MARK: - Choices
@@ -285,6 +306,11 @@ final class SportsModel: ObservableObject {
                 await SportsFeeds.shared.forget()
                 self?.askAgain()
             }
+        }
+        if SportsSettings.findsLinks != findsLinks {
+            findsLinks = SportsSettings.findsLinks
+            if !findsLinks { links = [:] }
+            loadLink() // only stops what is under way when it is off
         }
         guard leagues != self.leagues || teams != self.teams || pick != self.pick || hidden != self.hidden
             || showsClosed != self.showsClosed || alertsOn != self.alertsOn else { return }
@@ -357,9 +383,12 @@ final class SportsModel: ObservableObject {
 
     // MARK: - Tab
 
-    func setTabVisible(_ visible: Bool) {
-        guard visible != isTabVisible else { return }
-        isTabVisible = visible
+    /// Hidden only when the last viewer has gone: with a notch on every display,
+    /// one closes just after the next one opened.
+    func setTabVisible(_ visible: Bool, for viewer: UUID) {
+        let wasVisible = isTabVisible
+        if visible { tabViewers.insert(viewer) } else { tabViewers.remove(viewer) }
+        guard isTabVisible != wasVisible else { return }
         if visible {
             // Shown from memory at once; asked again only if that is old.
             let now = Date()
@@ -369,6 +398,8 @@ final class SportsModel: ObservableObject {
                 if age > (isLive ? SportsRules.liveInterval : 5 * 60) { feeds[key]?.due = now }
             }
         } else {
+            // Also with no game open: open(nil) alone stops nothing.
+            stopLookup()
             open(nil)
             // Leagues only the tab wanted are asked again when it comes back.
         }
@@ -383,6 +414,8 @@ final class SportsModel: ObservableObject {
         }
         for team in teams where checks[team.id]?.answeredAt == nil { checks[team.id]?.due = now }
         loadDetail()
+        // With no detail open, a clicked card may be waiting: leave it alone.
+        if openGame != nil { loadLink() }
         update()
     }
 
@@ -400,6 +433,7 @@ final class SportsModel: ObservableObject {
         detailFailed = false
         openGame = game
         loadDetail()
+        loadLink()
     }
 
     /// The alert's line was clicked: its game, also while the tab is hidden.
@@ -434,6 +468,72 @@ final class SportsModel: ObservableObject {
                 }
                 guard self.openGame?.isLive == true else { return }
                 try? await Task.sleep(for: .seconds(self.detailFailed ? 60 : Self.detailInterval))
+            }
+        }
+    }
+
+    // MARK: - Game pages
+
+    private func extrasDidChange(_ pack: SportsLinkPack?) {
+        gameLinks = pack.map { SportsGameLinks(provider: $0) }
+        links = [:]
+        loadLink() // only stops what is under way when it is closed
+    }
+
+    /// Drops the lookup under way, a card's or the detail's.
+    private func stopLookup() {
+        linkTask?.cancel()
+        linkTask = nil
+        if lookingUp != nil { lookingUp = nil }
+    }
+
+    /// The game's page, asked for when its detail opens. `SportsGameLinks`
+    /// holds the answers and the misses and knows when a game moved, so it is
+    /// asked every time; `links` is only what is shown.
+    private func loadLink() {
+        stopLookup()
+        guard let gameLinks, SportsSettings.findsLinks, !isAsleep, let game = openGame, SportsGameLinks.hasPage(game) else { return }
+        let known = gameLinks.page(of: game)
+        if links[game.id] != known { links[game.id] = known }
+        guard known == nil else { return }
+        // Just woken up: no network yet.
+        let wait = networkReadyAt.timeIntervalSinceNow
+        linkTask = Task { @MainActor [weak self] in
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            guard !Task.isCancelled, let self else { return }
+            let url = await gameLinks.link(for: game)
+            guard !Task.isCancelled, self.openGame?.id == game.id, let url else { return }
+            self.links[game.id] = url
+        }
+    }
+
+    /// A game card was clicked. With `opensLinks` on, its page opens
+    /// in the browser and the detail stays one click away on the card's info
+    /// button; the tap waits at most a moment and falls back to the detail
+    /// here. Nothing opens once the click is superseded or the Scores tab is
+    /// closed meanwhile.
+    func openFromCard(_ game: SportsGame) {
+        // Clicked again while it is being looked up: that click still counts.
+        guard lookingUp != game.id else { return }
+        stopLookup()
+        guard let gameLinks, SportsSettings.findsLinks, SportsSettings.opensLinks, SportsGameLinks.hasPage(game) else { return open(game) }
+        lookingUp = game.id
+        linkTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            let action = await gameLinks.tap(game) { self.isTabVisible }
+            // Whoever cancelled has cleared `lookingUp`; it may be another game's now.
+            guard !Task.isCancelled else { return }
+            self.lookingUp = nil
+            // The tab may close while the tap is waiting.
+            guard self.isTabVisible, let action else { return }
+            // The score may have moved on meanwhile, or the game ended.
+            let latest = self.current(game.id) ?? game
+            // Only the website's own pages are safe to open.
+            if case let .page(url) = action, SportsGameLinks.hasPage(latest), gameLinks.accepts(url) {
+                self.links[game.id] = url
+                NSWorkspace.shared.open(url)
+            } else {
+                self.open(latest)
             }
         }
     }
@@ -775,6 +875,8 @@ final class SportsModel: ObservableObject {
             openGame = new
             // It started, or ended: the detail has something (final) to say.
             if new.state != open.state || new.source != open.source { loadDetail() }
+            // Another start may well be another page.
+            if new.start != open.start { loadLink() }
         }
 
         publishClosed(games, now: now)

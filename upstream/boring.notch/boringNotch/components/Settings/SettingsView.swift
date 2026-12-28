@@ -80,7 +80,7 @@ private struct SettingsSidebar: View {
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
                 .focused($searchFocused)
-                .onSubmit { open(at: highlighted) }
+                .onSubmit { submit() }
                 .onKeyPress(.downArrow) { move(1) }
                 .onKeyPress(.upArrow) { move(-1) }
                 .onExitCommand { endSearch() }
@@ -106,7 +106,7 @@ private struct SettingsSidebar: View {
         #if DEBUG
         // `settings:search:<text>` types into the search field, `settings:search!` opens the first result.
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("kxisland.debugSettingsSearch"))) { note in
-            if let text = note.object as? String { query = text } else { open(at: highlighted) }
+            if let text = note.object as? String { query = text } else { submit() }
         }
         #endif
     }
@@ -201,6 +201,16 @@ private struct SettingsSidebar: View {
         guard results.indices.contains(index) else { return }
         let entry = results[index]
         navigator.go(to: entry.page, sub: entry.sub, row: entry.row)
+    }
+
+    private func submit() {
+        guard results.isEmpty else { return open(at: highlighted) }
+        let text = query
+        Task {
+            guard await SportsExtras.shared.submit(text) else { return }
+            if query == text { query = "" }
+            navigator.go(to: .sports)
+        }
     }
 
     private func endSearch() {

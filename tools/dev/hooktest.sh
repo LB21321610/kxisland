@@ -2,7 +2,7 @@
 # usage: hooktest.sh <scenario: approve|approvealways|deny|answer>
 # SUGGEST=<json array> sets permission_suggestions (Claude Code's "don't ask again" options).
 set -u
-HOOK="${KX_APP:-$(cd "$(dirname "$0")/../.." && pwd)/build/DerivedData/Build/Products/Debug/Boring Notch.app}/Contents/Helpers/OpenIslandHooks"
+HOOK="${KX_APP:-$(cd "$(dirname "$0")/../.." && pwd)/build/DerivedData/Build/Products/Debug/kxisland.app}/Contents/Helpers/OpenIslandHooks"
 DIR="${KX_DEV_DIR:-$(cd "$(dirname "$0")" && pwd)/.out}"; mkdir -p "$DIR/claude-test"
 SID="kxtest-$(uuidgen)"
 CWD="$DIR/claude-test"

@@ -6,14 +6,22 @@
 //  scrolling sideways. A card is a game, a tournament's current match, a fight
 //  night's current bout, or the first three of a race or golf tournament.
 //  Clicking one opens its detail in the same place (SportsDetailView.swift).
+//  The switch at the top left goes to ESPN fantasy basketball (FantasyTabView.swift).
 //
 
 import SwiftUI
 
 struct SportsTabView: View {
     @ObservedObject private var model = SportsModel.shared
+    @AppStorage(SportsPage.key) private var page = SportsPage.scores
     @EnvironmentObject var vm: BoringViewModel
+    @StateObject private var scrollAreas = SportsScrollAreas()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Each display's notch has its own tab: which one this is.
+    @State private var viewer = UUID()
+
+    /// A game opened from an alert shows on either page.
+    private var showsFantasy: Bool { page == .fantasy && model.openGame == nil }
 
     var body: some View {
         // Ages ("3 min ago") and "today" move on by themselves.
@@ -22,12 +30,16 @@ struct SportsTabView: View {
                 if let game = model.openGame {
                     SportsDetailView(game: game, now: context.date)
                         .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
+                } else if showsFantasy {
+                    FantasyTabView(now: context.date)
+                        .transition(.opacity)
                 } else {
                     SportsCardsView(now: context.date)
                         .transition(reduceMotion ? .opacity : .move(edge: .leading).combined(with: .opacity))
                 }
             }
             .animation(.smooth(duration: 0.28), value: model.openGame?.id)
+            .animation(.smooth(duration: 0.2), value: page)
         }
         .padding(.horizontal, 6)
         .padding(.top, 2)
@@ -36,12 +48,62 @@ struct SportsTabView: View {
         .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         .frame(maxWidth: .infinity)
         .clipped()
-        .onAppear { SportsModel.shared.setTabVisible(true) }
+        .environmentObject(scrollAreas)
+        .onContinuousHover(coordinateSpace: .global) { phase in
+            if case let .active(point) = phase { scrollAreas.pointer = point } else { scrollAreas.pointer = nil }
+            vm.isHoveringClaudeScroll = scrollAreas.isHovering
+        }
+        .onAppear { pageShown(fantasy: showsFantasy) }
+        .onChange(of: showsFantasy) { _, fantasy in pageShown(fantasy: fantasy) }
         .onDisappear {
-            SportsModel.shared.setTabVisible(false)
+            SportsModel.shared.setTabVisible(false, for: viewer)
+            FantasyModel.shared.setVisible(false, for: viewer)
             vm.isHoveringClaudeScroll = false
         }
     }
+
+    /// Only the page on screen asks for its data.
+    private func pageShown(fantasy: Bool) {
+        SportsModel.shared.setTabVisible(!fantasy, for: viewer)
+        FantasyModel.shared.setVisible(fantasy, for: viewer)
+    }
+}
+
+// MARK: - Scrolling
+
+/// Where the pointer and the scrolling areas of one Scores tab are. SwiftUI
+/// tells a page that slides in under a resting pointer nothing until it moves,
+/// so the areas are looked up instead of each reporting its own hover. Not
+/// published: hovering redraws nothing.
+final class SportsScrollAreas: ObservableObject {
+    var pointer: CGPoint?
+    var frames: [UUID: CGRect] = [:]
+    var isHovering: Bool { pointer.map { point in frames.values.contains { $0.contains(point) } } ?? false }
+}
+
+private struct SportsScrollArea: ViewModifier {
+    @EnvironmentObject var vm: BoringViewModel
+    @EnvironmentObject var areas: SportsScrollAreas
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { areas.frames[id] = $0; update() }
+            // The tab hears of a pointer that comes in here only at its next move.
+            // Not of one that leaves: this may be the page sliding out from under it.
+            .onContinuousHover(coordinateSpace: .global) { phase in
+                if case let .active(point) = phase { areas.pointer = point; update() }
+            }
+            // Takes back only its own: the page that replaced it is there already.
+            .onDisappear { areas.frames[id] = nil; update() }
+    }
+
+    private func update() { vm.isHoveringClaudeScroll = areas.isHovering }
+}
+
+extension View {
+    /// Scrolling here must not pull the notch shut.
+    func sportsScrollArea() -> some View { modifier(SportsScrollArea()) }
 }
 
 // MARK: - Cards
@@ -73,7 +135,6 @@ struct SportsCard: Identifiable, Equatable {
 private struct SportsCardsView: View {
     let now: Date
     @ObservedObject private var model = SportsModel.shared
-    @EnvironmentObject var vm: BoringViewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -118,16 +179,12 @@ private struct SportsCardsView: View {
             }
             .overlay { SportsPager(ids: cards.map(\.id), proxy: proxy) }
         }
-        // Scrolling here must not pull the notch shut.
-        .onHover { vm.isHoveringClaudeScroll = $0 }
-        .onDisappear { vm.isHoveringClaudeScroll = false }
+        .sportsScrollArea()
     }
 
     private var header: some View {
         HStack(spacing: 4) {
-            Text("Scores")
-                .font(.system(size: 10))
-                .foregroundStyle(.gray)
+            SportsPageSwitch()
             Spacer(minLength: 6)
             if model.hasChoice || !(model.today + model.upcoming).isEmpty {
                 SportsSourceLine(status: model.status, now: now)
@@ -211,9 +268,16 @@ private struct SportsCardView: View {
     let now: Date
     /// Last answer, when this live score is out of date.
     let oldSince: Date?
+    @ObservedObject private var model = SportsModel.shared
+    @ObservedObject private var extras = SportsExtras.shared
+    @AppStorage(SportsSettings.findLinksKey) private var findsLinks = true
+    @AppStorage(SportsSettings.openLinksKey) private var opensLinks = false
     @State private var isHovering = false
 
     private var game: SportsGame { card.game }
+    /// A click goes to the browser, so the detail needs a button of its own.
+    /// (Not a menu: the notch closes once the pointer leaves it for the menu.)
+    private var showsDetailButton: Bool { extras.pack != nil && findsLinks && opensLinks && SportsGameLinks.hasPage(game) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -238,13 +302,13 @@ private struct SportsCardView: View {
         .frame(maxHeight: .infinity)
         .background(RoundedRectangle(cornerRadius: 10).fill(.white.opacity(isHovering ? 0.11 : 0.07)))
         .contentShape(RoundedRectangle(cornerRadius: 10))
-        .onTapGesture { SportsModel.shared.open(game) }
+        .onTapGesture { SportsModel.shared.openFromCard(game) }
         .onHover { isHovering = $0 }
         .animation(.easeOut(duration: 0.15), value: isHovering)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: SportsText.spoken(game, now: now, timeZone: .current)))
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { SportsModel.shared.open(game) }
+        .accessibilityAction { SportsModel.shared.openFromCard(game) }
     }
 
     /// Where the game stands; its league or tournament is on the last line, so
@@ -277,6 +341,23 @@ private struct SportsCardView: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 2)
+            if model.lookingUp == game.id {
+                ProgressView()
+                    .controlSize(.mini)
+                    .frame(width: 20, height: 16)
+                    .accessibilityLabel(Text(verbatim: extras.text("looking")))
+            } else if showsDetailButton {
+                Button { SportsModel.shared.open(game) } label: {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(isHovering ? 0.9 : 0.5))
+                        .frame(minWidth: 20, minHeight: 16)
+                        .contentShape(Rectangle().inset(by: -2))
+                }
+                .buttonStyle(.plain)
+                .help(Text("View details"))
+                .accessibilityLabel(Text("View details"))
+            }
             SportsClosedButton(game: game, showsTitle: false)
         }
         .frame(height: 16)

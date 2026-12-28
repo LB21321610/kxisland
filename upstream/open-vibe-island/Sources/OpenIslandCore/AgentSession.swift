@@ -397,6 +397,10 @@ public struct AgentSession: Equatable, Identifiable, Codable, Sendable {
     public var firstSeenAt: Date
     public var permissionRequest: PermissionRequest?
     public var questionPrompt: QuestionPrompt?
+    /// kxisland: when the waiting request or question was first shown. Later
+    /// events move `updatedAt`, not this, so waiting sessions keep their order.
+    /// Runtime-only: never persisted.
+    public var attentionSince: Date?
     public var jumpTarget: JumpTarget?
     public var codexMetadata: CodexSessionMetadata?
     public var claudeMetadata: ClaudeSessionMetadata?

@@ -76,7 +76,7 @@ struct WeatherTabContent: View {
     /// top row (the closed notch height, 24-45 pt) leaves. Above this the
     /// content is taller than that and pushes the notch down (and its top row
     /// up), so the hourly rain row goes. Measured with the `notch:` debug
-    /// command; see docs/adaptive-screen-plan.md.
+    /// command; see docs/archive/plans/adaptive-screen-plan.md.
     static let compactAboveHeaderHeight: CGFloat = 34
     static func isCompact(headerHeight: CGFloat) -> Bool { headerHeight > compactAboveHeaderHeight }
 

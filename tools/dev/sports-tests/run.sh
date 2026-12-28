@@ -12,6 +12,6 @@ enum AppLanguage: String { case english = "en", chinese = "zh-Hans"; static var 
 SWIFT
 swiftc -swift-version 5 -o "$out/tests" "$out/AppLanguage.swift" "$here/main.swift" \
   "$source/SportsData.swift" "$source/SportsESPN.swift" "$source/SportsRules.swift" "$source/SportsText.swift" \
-  "$source/SportsSource.swift" "$source/SportsTencent.swift"
+  "$source/SportsSource.swift" "$source/SportsTencent.swift" "$source/SportsGameLinks.swift" "$source/SportsLinkPack.swift"
 cp "$source/sports-leagues.json" "$source/sports-tencent.json" "$out/" # read as the app reads its bundle
 "$out/tests" "$here/samples" "$source/sports-leagues.json"

@@ -145,3 +145,35 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
+
+## AI service icons
+
+The one-colour icons of the AI services (`Assets.xcassets/AIIcons`) come from [Lobe Icons](https://github.com/lobehub/lobe-icons) 1.107.0 by LobeHub (MIT); the Xiaomi logo, used for MiMo, comes from [Simple Icons](https://github.com/simple-icons/simple-icons) 16.41.0 (CC0 1.0). Their size was changed and their paths were written out in full, since macOS misreads the shortened ones; the shapes are the same. The logos are trademarks of their owners and only say which service a number belongs to. kxisland is not affiliated with or endorsed by any of them.
+
+AI 服务的单色图标来自 Lobe Icons（MIT），MiMo 用的小米标志来自 Simple Icons（CC0）。只改了尺寸和路径的写法，形状没变。这些标志是各自所有者的商标，在这里只用来说明数字属于哪个服务；kxisland 与它们没有任何关联，也没有得到认可或赞助。
+
+Lobe Icons licence:
+
+```text
+MIT License
+
+Copyright (c) 2023 LobeHub
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

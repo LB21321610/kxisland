@@ -192,6 +192,13 @@ struct LookSettings: View {
         }
         .onAppear { hasCamera = AVCaptureDevice.default(for: .video) != nil }
 
+        SettingsSection("Settings window") {
+            SettingsRow("Preview background", detail: "The picture at the top of this window is your desktop wallpaper.",
+                        info: "Changed your wallpaper, or moved to another desktop, while this window was open? Refresh shows the one on the current desktop. If it is a plain colour, you see the macOS default instead.") {
+                Button("Refresh") { StageWallpaperRefresh.shared.request() }
+            }
+        }
+
         SettingsSection("App icon", badge: "Coming soon") {
             HStack(spacing: 12) {
                 Image("logo2")
@@ -335,7 +342,7 @@ struct AppSettings: View {
             SettingsDefaultsToggle("Show menu bar icon", .menubarIcon, detail: "Settings also open from the gear in the open notch.")
         }
         SettingsSection {
-            SettingsRow("Quit app", title: Text("Quit Boring Notch kx version"), detail: Text("The notch goes back to being just a notch until you open the app again.")) {
+            SettingsRow("Quit app", title: Text("Quit kxisland"), detail: Text("The notch goes back to being just a notch until you open the app again.")) {
                 Button("Quit") { NSApp.terminate(nil) }
             }
         }
@@ -392,7 +399,7 @@ struct AboutSettings: View {
     private var releaseName: String {
         let version = Bundle.main.releaseVersionNumber ?? ""
         if let range = version.range(of: "-kx.") { return "kx." + version[range.upperBound...] }
-        return "Boring Notch kx version"
+        return "kxisland"
     }
 
     var body: some View {

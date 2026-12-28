@@ -105,6 +105,11 @@ struct SportsClosedLayout: Equatable {
 
     /// One half. The small notes shrink to fit instead of asking for more.
     var halfWidth: CGFloat { (max(Self.width(left), Self.width(right)) + 1).rounded(.up) }
+
+    /// Room for the usage gauges between the halves and the camera.
+    func quotaRoom(notchWidth: CGFloat) -> CGFloat {
+        QuotaClosedLayout.room(beside: 2 * halfWidth + notchWidth - cornerRadiusInsets.closed.top)
+    }
 }
 
 struct SportsClosedActivity: View {
@@ -126,8 +131,9 @@ struct SportsClosedActivity: View {
         // Both halves or neither, so the two scores stay level.
         let hasNotes = vm.effectiveClosedNotchHeight >= SportsClosedLayout.minimumHeightForNotes
             && (layout.left.note != nil || layout.right.note != nil)
+        let room = layout.quotaRoom(notchWidth: vm.closedNotchSize.width)
         return HStack {
-            ClaudeQuotaMirrorSpacer()
+            ClaudeQuotaMirrorSpacer(room: room)
 
             half(layout.left, index: 0, width: layout.halfWidth, hasNotes: hasNotes)
                 // Claude at work: the mark the album art carries, on the edge.
@@ -137,13 +143,13 @@ struct SportsClosedActivity: View {
                 }
                 .animation(.easeInOut(duration: 0.3), value: claude.closedActivityMode)
 
-            ClaudeQuotaGaugeSlot(position: .left)
+            ClaudeQuotaGaugeSlot(position: .left, room: room)
 
             Rectangle()
                 .fill(.black)
                 .frame(width: vm.closedNotchSize.width + -cornerRadiusInsets.closed.top)
 
-            ClaudeQuotaGaugeSlot(position: .right)
+            ClaudeQuotaGaugeSlot(position: .right, room: room)
 
             half(layout.right, index: 1, width: layout.halfWidth, hasNotes: hasNotes)
         }

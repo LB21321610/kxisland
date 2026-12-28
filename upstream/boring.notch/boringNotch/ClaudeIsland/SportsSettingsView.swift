@@ -3,8 +3,9 @@
 //  boringNotch
 //
 //  kxisland: Settings > Scores: leagues, followed teams and their order, the
-//  closed notch and alert switches, and where the data comes from. Team lists
-//  are asked for only once a team is searched.
+//  closed notch and alert switches, ESPN Fantasy (FantasySettingsView.swift),
+//  and where the data comes from. Team lists are asked for only once a team is
+//  searched.
 //
 
 import SwiftUI
@@ -14,6 +15,9 @@ struct SportsSettingsView: View {
     @ObservedObject private var tabs = NotchTabsModel.shared
     @AppStorage(SportsSettings.showsClosedKey) private var showsClosed = true
     @AppStorage(SportsSettings.alertsKey) private var alerts = true
+    @ObservedObject private var extras = SportsExtras.shared
+    @AppStorage(SportsSettings.findLinksKey) private var findsLinks = true
+    @AppStorage(SportsSettings.openLinksKey) private var opensLinks = false
     @AppStorage(SportsSettings.sourceKey) private var source = SportsSource.espn
 
     var body: some View {
@@ -28,10 +32,21 @@ struct SportsSettingsView: View {
             SettingsToggle("Score alerts", isOn: $alerts,
                            detail: "For your teams and the pinned game: start, goals and scores, breaks and the final score.",
                            info: "In basketball, volleyball and other sports with many points, only the start, the end of each period and the final score. Baseball innings, tennis, MMA, racing and golf have no alerts for now. If the game is already in the closed notch, its score lights up; otherwise a line slides out under the camera.")
+            if extras.pack != nil {
+                SettingsToggle("sports.findLinks", title: Text(verbatim: extras.text("find")), isOn: $findsLinks,
+                               detail: Text(verbatim: extras.text("findDetail")))
+                SettingsToggle("sports.openLinks", title: Text(verbatim: extras.text("open")), isOn: $opensLinks,
+                               detail: Text(verbatim: extras.text("openDetail")))
+                    .disabled(!findsLinks)
+                if extras.isNotKept {
+                    SettingsNote("The password could not be saved in the Keychain. It lasts until kxisland quits.", tint: .orange)
+                }
+            }
         }
         SportsLeagueSettings()
         SportsTeamSettings()
-        SettingsSection("Data source", info: "Scores come from the web interfaces behind ESPN's and Tencent Sports' own pages. They are not public services, so they can change or stop without notice. Only the leagues, teams and games you chose are asked for, with no account and nothing about you.") {
+        FantasySettingsSection()
+        SettingsSection("Data source", info: "Scores come from the web interfaces behind ESPN's and Tencent Sports' own pages. They are not public services, so they can change or stop without notice. Only the leagues, teams and games you chose are asked for, with no account and nothing about you. ESPN Fantasy above is separate: it uses your own sign-in.") {
             SettingsRow("Scores from", detail: "If it does not answer, the other one takes over until it does.",
                         info: "ESPN has every league, with the clock, the score of each period and the key moments. Tencent Sports answers faster in China, but has the score and the period only, for the best known leagues such as the NBA, the NFL and the big football leagues. The other leagues, and some cup games, always come from ESPN. kxisland has no connection with either.") {
                 SettingsChoice(selection: $source, options: SportsSource.allCases) { Text(verbatim: $0.name) }

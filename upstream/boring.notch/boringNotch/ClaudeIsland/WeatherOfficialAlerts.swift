@@ -8,7 +8,7 @@
 //  colour, Chinese names and dedup keys only (Foundation only, tested with
 //  swiftc); the requests are made by WeatherAlertModel.
 //
-//  Checked 2026-12-16 (docs/weather-alerts-plan.md, step 1): Canadian alerts
+//  Checked 2026-12-16 (docs/archive/plans/weather-alerts-plan.md, step 1): Canadian alerts
 //  are Polygons today (MultiPolygon handled too); `expiration_datetime` is the
 //  bulletin's, not the event's end. NWS alerts by forecast zone have no
 //  geometry, so the point query is trusted.

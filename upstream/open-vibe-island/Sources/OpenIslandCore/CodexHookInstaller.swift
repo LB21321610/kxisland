@@ -158,6 +158,17 @@ public enum CodexHookInstaller {
         return CodexHookFileMutation(contents: data, changed: mutated || data != existingData, hasRemainingHooks: true)
     }
 
+    /// kxisland: whether hooks.json has a managed hook. (`changed` of an
+    /// uninstall is also true for a file that would only be reformatted.)
+    public static func containsManagedHooks(in data: Data?, managedCommand: String?) -> Bool {
+        guard let data, let hooksObject = (try? loadRootObject(from: data))?["hooks"] as? [String: Any] else {
+            return false
+        }
+        return eventSpecs.contains { spec in
+            containsManagedHook(in: hooksObject[spec.name] as? [Any] ?? [], managedCommand: managedCommand)
+        }
+    }
+
     /// Enables the current Codex hooks feature flag and migrates the legacy flag when present.
     public static func enableCodexHooksFeature(
         in contents: String,

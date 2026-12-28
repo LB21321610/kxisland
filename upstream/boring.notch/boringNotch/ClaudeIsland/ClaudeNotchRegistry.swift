@@ -23,23 +23,28 @@ final class ClaudeNotchRegistry {
     private init() {}
 
     nonisolated static func register(_ viewModel: BoringViewModel) {
-        Task { @MainActor in shared.add(viewModel) }
+        Task { @MainActor in
+            // Not when its window was made meanwhile: that decides the order.
+            if !shared.boxes.contains(where: { $0.value === viewModel }) { shared.add(viewModel) }
+        }
     }
 
-    private func add(_ viewModel: BoringViewModel) {
+    /// Also called when its window is made: the newest one for a screen counts.
+    func add(_ viewModel: BoringViewModel) {
         boxes.removeAll { $0.value == nil || $0.value === viewModel }
         boxes.append(WeakBox(viewModel))
     }
 
     var viewModels: [BoringViewModel] { boxes.compactMap(\.value) }
 
-    /// The view model of the notch on the user's selected screen.
+    /// The view model of the notch on the user's selected screen. An older one
+    /// for the same screen may still exist (its window is gone): the newest counts.
     var selectedViewModel: BoringViewModel? {
         let models = viewModels
         let selected = BoringViewCoordinator.shared.selectedScreenUUID
-        if let match = models.first(where: { $0.screenUUID == selected }) {
+        if let match = models.last(where: { $0.screenUUID == selected }) {
             return match
         }
-        return models.first(where: { $0.screenUUID != nil }) ?? models.first
+        return models.last(where: { $0.screenUUID != nil }) ?? models.last
     }
 }

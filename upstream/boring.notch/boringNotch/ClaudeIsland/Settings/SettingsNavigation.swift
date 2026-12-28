@@ -25,7 +25,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .look: return "Appearance"
         case .ai: return "AI"
         case .music: return "Music"
-        case .calendar: return "Calendar"
+        case .calendar: return "Calendar and to-dos"
         case .weather: return "Weather"
         case .sports: return "Scores"
         case .shelf: return "Shelf"
@@ -178,6 +178,7 @@ final class SettingsNavigator: ObservableObject {
     private var targetTask: Task<Void, Never>?
 
     private init() {
+        ClaudeHookSetup.shared.refresh() // nothing has read the hooks yet after a launch
         page = ClaudeHookSetup.shared.isInstalled ? .behaviour : .start
         NotificationCenter.default.addObserver(
             forName: Notification.Name("kxisland.selectSettingsTab"), object: nil, queue: .main
@@ -305,6 +306,7 @@ struct SettingsSearchEntry: Identifiable {
         .init("Enable boring mirror", .look, nil, "镜子 摄像头 camera"),
         .init("Mirror shape", .look, nil, "镜子 形状"),
         .init("Show cool face animation while inactive", .look, nil, "表情 笑脸"),
+        .init("Preview background", .look, nil, "壁纸 桌面 背景 刷新 预览 wallpaper desktop refresh"),
         .init("App icon", .look, nil, "图标"),
 
         .init("Claude Code hooks", .ai, .aiConnection, "install 安装 卸载 钩子"),
@@ -315,8 +317,8 @@ struct SettingsSearchEntry: Identifiable {
         .init("Open the notch when Claude asks for permission or a reply", .ai, .aiNotch, "批准 权限 弹出"),
         .init("When Claude finishes", .ai, .aiNotch, "完成 通知"),
         .init("Show usage in the closed notch", .ai, .aiUsage, "额度 quota limit"),
-        .init("Closed notch shows", .ai, .aiUsage, "codex claude 额度"),
-        .init("Usage tab shows", .ai, .aiUsage, "codex claude 额度"),
+        .init("AIs in the closed notch", .ai, .aiUsage, "codex claude 额度 选择 多个 工具"),
+        .init("AIs in the Usage tab", .ai, .aiUsage, "codex claude 额度 选择 多个 工具"),
         .init("Add an AI service", .ai, .aiUsage, "中转站 余额 额度 key relay balance newapi oneapi sub2api deepseek kimi moonshot openrouter glm 智谱 z.ai gemini antigravity grok xai mimo 小米 minimax stepfun 阶跃 copilot opencode mistral openai anthropic vercel venice poe litellm 自定义 custom url 地址 套餐 token plan"),
         .init("Style", .ai, .aiUsage, "圆环 条形 ring bar 额度"),
         .init("Window", .ai, .aiUsage, "5 小时 7 天 5h 7d 额度"),
@@ -348,6 +350,7 @@ struct SettingsSearchEntry: Identifiable {
         .init("Custom vizualizers (Lottie)", .music, .musicLook, "动画 lottie json"),
 
         .init("Show calendar", .calendar, nil, "日程"),
+        .init("Show to-do list", .calendar, nil, "待办 todo 清单 任务 提醒事项 reminders task"),
         .init("Hide completed reminders", .calendar, nil, "提醒事项 完成"),
         .init("Hide all-day events", .calendar, nil, "全天"),
         .init("Auto-scroll to next event", .calendar, nil, "滚动"),
@@ -369,6 +372,7 @@ struct SettingsSearchEntry: Identifiable {
         .init("Score alerts", .sports, nil, "体育 比分 提醒 进球 得分 终场 sports goal final"),
         .init("Leagues", .sports, nil, "体育 联赛 nba nfl mlb nhl 英超 欧冠 中超 f1 网球 高尔夫 sports soccer football"),
         .init("Your teams", .sports, nil, "体育 主队 球队 顺序 sports follow favourite favorite"),
+        .init("ESPN Fantasy account", .sports, nil, "体育 篮球 范特西 登录 退出 账号 联盟 fantasy basketball sign in out login league espn"),
         .init("Scores from", .sports, nil, "体育 比分 数据来源 主要来源 备用 腾讯体育 espn tencent source"),
 
         .init("Enable shelf", .shelf, nil, "文件 拖放 files"),

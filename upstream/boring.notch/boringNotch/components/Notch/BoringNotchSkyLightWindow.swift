@@ -83,6 +83,21 @@ class BoringNotchSkyLightWindow: NSPanel {
                 self?.updateSharingType()
             }
             .store(in: &observers)
+
+        // kxisland: what an input method shows over the notch (its list of
+        // characters) is a window of this app without a behaviour of its own.
+        // With the app assigned to one desktop (Dock > Options), it would stay
+        // on that desktop, unseen from the others: it goes where the notch goes.
+        // It shows what is being typed, so it is hidden from recordings as the
+        // notch is.
+        NotificationCenter.default.publisher(for: NSWindow.didUpdateNotification)
+            .sink { [weak self] note in
+                guard let self, isKeyWindow, let popup = note.object as? NSWindow,
+                      popup.level > level else { return }
+                if popup.collectionBehavior != collectionBehavior { popup.collectionBehavior = collectionBehavior }
+                if popup.sharingType != sharingType { popup.sharingType = sharingType }
+            }
+            .store(in: &observers)
     }
     
     private func updateSharingType() {

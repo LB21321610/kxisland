@@ -68,7 +68,7 @@ struct OpenIslandHooksCLI {
                 }
 
                 if let output = try CodexHookOutputEncoder.standardOutput(for: response) {
-                    FileHandle.standardOutput.write(output)
+                    writeStdout(output)
                 }
             case .claude, .qoder, .qwen, .factory, .droid, .codebuddy, .kimi, .zcode:
                 var payload = try decoder
@@ -87,7 +87,7 @@ struct OpenIslandHooksCLI {
                 }
 
                 if let output = try ClaudeHookOutputEncoder.standardOutput(for: response) {
-                    FileHandle.standardOutput.write(output)
+                    writeStdout(output)
                 }
             case .cursor:
                 let payload = try decoder.decode(CursorHookPayload.self, from: input)
@@ -103,8 +103,8 @@ struct OpenIslandHooksCLI {
                 if case let .cursorHookDirective(directive) = response {
                     let encoder = JSONEncoder()
                     let output = try encoder.encode(directive)
-                    FileHandle.standardOutput.write(output)
-                    FileHandle.standardOutput.write(Data("\n".utf8))
+                    writeStdout(output)
+                    writeStdout(Data("\n".utf8))
                 }
             case .gemini:
                 var payload = try decoder
@@ -132,8 +132,8 @@ struct OpenIslandHooksCLI {
 
                 if ProcessInfo.processInfo.environment["OPEN_ISLAND_HOOK_DEBUG"] == "1" {
                     let data = try JSONEncoder().encode(payload)
-                    FileHandle.standardError.write(data)
-                    FileHandle.standardError.write(Data("\n".utf8))
+                    SafeFileDescriptorWriter.write(data)
+                    SafeFileDescriptorWriter.write(Data("\n".utf8))
                 }
 
                 // Fire-and-forget: Hermes shell hooks treat any stdout as a
@@ -144,6 +144,12 @@ struct OpenIslandHooksCLI {
             // Hooks should fail open so the CLI continues working even if the bridge is unavailable.
             logStderr("hook failed: \(error)")
         }
+    }
+
+    /// The agent may be gone by the time the answer comes (its session was closed):
+    /// `FileHandle.write` would then crash the hook.
+    private static func writeStdout(_ data: Data) {
+        SafeFileDescriptorWriter.write(data, to: STDOUT_FILENO)
     }
 
     private static func logStderr(_ message: String) {

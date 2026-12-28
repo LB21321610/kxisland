@@ -460,5 +460,284 @@ if !frames.isEmpty {
     check("nothing twice", told.values.allSatisfy { kinds in kinds.filter { $0 == .start }.count <= 1 && kinds.filter { $0 == .final }.count <= 1 })
 }
 
+// MARK: Pages on another website
+
+// A made-up website: its rules, and a schedule in its own words. A game finds
+// its row by league, both teams and the start — the teams in either order,
+// since a game's sides put the hosts first in soccer and the visitors first in
+// the North American sports.
+let pack = SportsLinkPack(
+    schedule: URL(string: "https://games.example/")!, hosts: ["games.example", "www.games.example"],
+    page: "https://games.example/g/{id}", userAgent: "tests", zone: "Asia/Shanghai", tolerance: 900,
+    row: "<tr ", dayRow: "class=\"day\"", gameRow: "class=\"game\"",
+    day: #"(\d{4}-\d{2}-\d{2})"#, id: #"data-n="(\d+)""#, clock: #"<b>([\d:]+)"#, league: #"<i>([^<]+)"#,
+    side: #"<td([^>]*)>([^<]*)</td>"#, sideTitle: #"title="([^"]*)""#,
+    leagues: ["basketball/nba": "NBA", "soccer/eng.1": "英超"],
+    teams: ["cleveland cavaliers": ["骑士"], "washington wizards": ["奇才"], "boston celtics": ["凯尔特人"],
+            "new york knicks": ["尼克斯"], "aston villa": ["阿斯顿维拉"], "leeds united": ["利兹联"]],
+    text: ["en": ["find": "Find"], "zh-Hans": ["find": "查找"]])
+
+func row(_ id: String, _ clock: String, league: String = "NBA", home: String = "奇才", away: String = "骑士") -> String {
+    "<tr class=\"game\" data-n=\"\(id)\"><b>\(clock)</b><i>\(league) </i><td title=\"\(home)\">short</td><td> \(away) </td></tr>"
+}
+func shortSchedule(_ rows: String, day: String = "2026-12-24") -> [SportsLinkPack.Match] {
+    pack.matches("<table><tr class=\"day\">\(day)</tr>\(rows)</table>")
+}
+let schedule = shortSchedule(row("134688", "08:00") + row("7", "") + "<tr class=\"other\"></tr>")
+    + shortSchedule(row("133610", "20:30", league: "英超第17轮", home: "阿斯顿维拉", away: "利兹联"), day: "2026-12-26")
+equal("links: rows read, one without a clock left out", schedule.map(\.id), ["134688", "133610"])
+equal("links: the title is the name, else the text", schedule.first.map { [$0.home, $0.away, $0.league] } ?? [], ["奇才", "骑士", "NBA"])
+equal("links: the clock is in the site's zone", schedule.first?.start, date("2026-12-24T00:00Z"))
+
+// Sealed: opens with its password only, and not once a byte has changed.
+let sealed = pack.sealed(password: "correct horse battery")!
+equal("links: opens with the password", SportsLinkPack.open(sealed, password: "correct horse battery"), pack)
+equal("links: not with another one", SportsLinkPack.open(sealed, password: "correct horse batterz"), nil)
+equal("links: not when damaged", SportsLinkPack.open(sealed.dropLast() + [sealed.last! ^ 1], password: "correct horse battery"), nil)
+equal("links: not when empty", SportsLinkPack.open(Data(), password: "correct horse battery"), nil)
+check("links: sealed twice is not the same file", pack.sealed(password: "correct horse battery") != sealed)
+check("links: nothing to read in the file", sealed.range(of: Data("games.example".utf8)) == nil)
+equal("links: words by language, English otherwise", [pack.text("find", language: "zh-Hans"), pack.text("find", language: "fr"), pack.text("none", language: "en")], ["查找", "Find", ""])
+
+func page(_ game: SportsGame, _ rows: [SportsLinkPack.Match] = schedule) -> String? {
+    guard let row = pack.match(game, in: rows) else { return nil }
+    return pack.pageURL(row.id)?.absoluteString
+}
+
+// A real game on both sides: Cleveland at Washington, 08:00 in Beijing on the
+// 24th. The page is the row's own number.
+let cleveland = with(nba[0]) {
+    $0.sides = [SportsSide(id: "5", abbreviation: "CLE", name: "Cleveland Cavaliers"),
+                SportsSide(id: "27", abbreviation: "WSH", name: "Washington Wizards")]
+    $0.start = date("2026-12-24T00:00Z")
+    $0.state = .scheduled
+}
+let clevelandPage = URL(string: "https://games.example/g/134688")!
+equal("links: a game finds its page", page(cleveland), clevelandPage.absoluteString)
+equal("links: the sides the other way round are the same game",
+      page(with(cleveland) { $0.sides = [cleveland.sides[1], cleveland.sides[0]] }), clevelandPage.absoluteString)
+equal("links: the page is the row's number", pack.pageURL("134688")?.absoluteString, clevelandPage.absoluteString)
+equal("links: no number, no page", pack.pageURL("13x4"), nil)
+
+// Football: the hosts come first in the game too, and the same match is on
+// the site under "阿斯顿维拉" at 20:30 in Beijing.
+let villa = with(soccer) {
+    $0.sides = [SportsSide(id: "363", abbreviation: "AVL", name: "Aston Villa"),
+                SportsSide(id: "345", abbreviation: "LEE", name: "Leeds United")]
+    $0.start = date("2026-12-26T12:30Z")
+    $0.state = .scheduled
+}
+let villaPage = URL(string: "https://games.example/g/133610")!
+equal("links: football hosts first on both sides", page(villa), villaPage.absoluteString)
+
+equal("links: eight hours off is not the game", page(with(cleveland) { $0.start = date("2026-12-24T08:00Z") }), nil)
+equal("links: an unknown team is not guessed", page(with(cleveland) {
+    $0.sides[0] = SportsSide(id: "9", abbreviation: "DAY", name: "Dayton Flyers")
+}), nil)
+equal("links: Chinese names are used as they are", page(with(cleveland) {
+    $0.sides = [SportsSide(id: "5", abbreviation: "骑士", name: "骑士"),
+                SportsSide(id: "27", abbreviation: "奇才", name: "奇才")]
+}), clevelandPage.absoluteString)
+equal("links: a league the site does not list", page(SportsGame(id: "hockey/nhl#1", leagueID: "hockey/nhl", eventID: "1",
+    start: date("2026-12-24T00:00Z"), state: .scheduled,
+    sides: [SportsSide(id: "1", abbreviation: "BOS", name: "Boston Celtics"),
+            SportsSide(id: "2", abbreviation: "NYK", name: "New York Knicks")])), nil)
+equal("links: no start time, no row", page(with(cleveland) { $0.hasTime = false }), nil)
+equal("links: one side is not a game", page(with(cleveland) { $0.sides = [cleveland.sides[0]] }), nil)
+
+// Rows written by hand, so the times and match numbers can be exactly what a
+// case needs. Two rows are one game's two pages, or two games of the same
+// teams a breath apart: the closest start wins, and an equal distance from
+// two starts is two games, and this file will not guess between them.
+/// The page of the Cleveland game as it starts at this Beijing clock.
+func at(_ clock: String, _ schedule: [SportsLinkPack.Match]) -> String? {
+    page(with(cleveland) { $0.start = pack.start(day: "2026-12-24", time: clock)! }, schedule)
+}
+let twice = shortSchedule(row("1", "08:00") + row("2", "08:20"))
+equal("links: two games of the same teams find each their row",
+      [at("08:00", twice), at("08:20", twice)], ["https://games.example/g/1", "https://games.example/g/2"])
+equal("links: the closest start wins", at("08:05", twice), "https://games.example/g/1")
+equal("links: halfway between two starts is not one", at("08:10", twice), nil)
+equal("links: past the window on either side", [at("07:40", twice), at("08:45", twice)], [nil, nil])
+equal("links: the window is fifteen minutes", at("07:45", shortSchedule(row("1", "08:00"))), "https://games.example/g/1")
+equal("links: two pages of one game are one game",
+      at("08:00", shortSchedule(row("2", "08:00") + row("10", "08:00"))), "https://games.example/g/2")
+
+// MARK: Opening the page
+
+// What a tap does with the answers, on a provider the tests drive by hand:
+// every call waits for `open()` and is counted, so the memory, the
+// three-second wait and a tap no longer wanted are all seen without the
+// network and without the clock. Times are handed in as `now`, never read.
+final class FakeLiveProvider: SportsLinkProvider, @unchecked Sendable {
+    let allowedHosts: Set<String> = pack.hosts
+    /// What each game answers, every time it is asked.
+    private let results: [String: SportsLinkResult]
+    private let state = State()
+
+    init(_ results: [String: SportsLinkResult] = [:]) { self.results = results }
+
+    func find(_ game: SportsGame) async -> SportsLinkResult {
+        await state.called()
+        await state.wait()
+        // A call cancelled while it waits is a fetch cut short: it learned
+        // nothing, so it says so.
+        return Task.isCancelled ? .failed : (results[game.id] ?? .notFound)
+    }
+
+    /// How often the site has been asked.
+    func finds() async -> Int { await state.calls }
+
+    /// Lets every call answer now; later calls pass at once.
+    func open() async { await state.open() }
+
+    private actor State {
+        private(set) var calls = 0
+        private var isOpen = false
+        private var waiters: [String: CheckedContinuation<Void, Never>] = [:]
+
+        func called() { calls += 1 }
+
+        func wait() async {
+            guard !isOpen else { return }
+            let id = UUID().uuidString
+            await withTaskCancellationHandler {
+                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                    // A cancelled call must not wait for a gate nobody opens.
+                    if isOpen || Task.isCancelled { continuation.resume() } else { waiters[id] = continuation }
+                }
+            } onCancel: {
+                Task { await self.dropped(id) }
+            }
+        }
+
+        private func dropped(_ id: String) { waiters.removeValue(forKey: id)?.resume() }
+
+        func open() {
+            isOpen = true
+            let waiting = waiters
+            waiters = [:]
+            for (_, continuation) in waiting { continuation.resume() }
+        }
+    }
+}
+
+/// Runs other tasks until `condition` holds: the tests wait for a fact, not
+/// for a guess. Answers false rather than hanging when it never does.
+func waiting(_ condition: () async -> Bool) async -> Bool {
+    for _ in 0..<500 {
+        if await condition() { return true }
+        await Task.yield()
+        try? await Task.sleep(nanoseconds: 1_000_000) // a millisecond, so others run
+    }
+    return false
+}
+
+var tabVisible = true // the score page is open
+let looked = date("2026-12-23T20:00Z") // any clock will do; never Date()
+
+// 1) Found: the tap opens the page, and the answer is remembered.
+let found = FakeLiveProvider([cleveland.id: .found(clevelandPage)])
+let foundLinks = SportsGameLinks(provider: found)
+let foundTap = Task { await foundLinks.tap(cleveland, now: looked) { tabVisible } }
+check("links tap: the site is asked", await waiting { await found.finds() == 1 })
+await found.open()
+let foundAction = await foundTap.value
+equal("links tap: found opens the page", foundAction, SportsLinkAction.page(clevelandPage))
+equal("links tap: the second tap is answered from memory",
+      await foundLinks.tap(cleveland, now: looked) { tabVisible }, SportsLinkAction.page(clevelandPage))
+equal("links tap: remembered, not asked again", await found.finds(), 1)
+
+// 2) No page: the detail, and no asking again for ten minutes.
+let missing = FakeLiveProvider()
+await missing.open()
+let missingLinks = SportsGameLinks(provider: missing)
+equal("links tap: no page is the detail", await missingLinks.tap(cleveland, now: looked) { tabVisible }, SportsLinkAction.details)
+equal("links tap: no page is remembered",
+      await missingLinks.tap(cleveland, now: looked.addingTimeInterval(599)) { tabVisible }, SportsLinkAction.details)
+equal("links tap: for ten minutes nothing is asked", await missing.finds(), 1)
+equal("links tap: after ten minutes it is asked again",
+      await missingLinks.tap(cleveland, now: looked.addingTimeInterval(600)) { tabVisible }, SportsLinkAction.details)
+equal("links tap: asked again", await missing.finds(), 2)
+
+// 3) Failure: the detail, and nothing is remembered.
+let failing = FakeLiveProvider([cleveland.id: .failed])
+await failing.open()
+let failingLinks = SportsGameLinks(provider: failing)
+equal("links tap: a failure is the detail", await failingLinks.tap(cleveland, now: looked) { tabVisible }, SportsLinkAction.details)
+equal("links tap: a failure is not remembered", await failingLinks.tap(cleveland, now: looked) { tabVisible }, SportsLinkAction.details)
+equal("links tap: a failure is asked again at once", await failing.finds(), 2)
+
+// 4) Timeout: the detail, and nothing is remembered. The gate stays shut: the
+// tap is over when the seconds are, whatever the site is still doing.
+let slow = FakeLiveProvider([cleveland.id: .found(clevelandPage)])
+let slowLinks = SportsGameLinks(provider: slow)
+equal("links tap: three seconds and the detail",
+      await slowLinks.tap(cleveland, timeout: 0.1, now: looked) { tabVisible }, SportsLinkAction.details)
+equal("links tap: a timeout is not remembered",
+      await slowLinks.tap(cleveland, timeout: 0.1, now: looked) { tabVisible }, SportsLinkAction.details)
+equal("links tap: a timeout is asked again", await slow.finds(), 2)
+
+// 5) Two taps at once: the first is cancelled when the second begins (that is
+// what the model does), and a cancelled tap opens nothing at all.
+let twofold = FakeLiveProvider([cleveland.id: .found(clevelandPage), villa.id: .found(villaPage)])
+let twofoldLinks = SportsGameLinks(provider: twofold)
+let firstTap = Task { await twofoldLinks.tap(cleveland, now: looked) { tabVisible } }
+check("links tap: the first is asking", await waiting { await twofold.finds() == 1 })
+firstTap.cancel()
+let secondTap = Task { await twofoldLinks.tap(villa, now: looked) { tabVisible } }
+check("links tap: the second is asking", await waiting { await twofold.finds() == 2 })
+await twofold.open()
+equal("links tap: the cancelled tap opens nothing", await firstTap.value, nil)
+equal("links tap: the other game opens its page", await secondTap.value, SportsLinkAction.page(villaPage))
+
+// 6) The score page closes while the site is asked: the answer is remembered,
+// but nothing opens for a page that is gone.
+let closing = FakeLiveProvider([cleveland.id: .found(clevelandPage)])
+let closingLinks = SportsGameLinks(provider: closing)
+tabVisible = true
+let closingTap = Task { await closingLinks.tap(cleveland, now: looked) { tabVisible } }
+check("links tap: the site is being asked", await waiting { await closing.finds() == 1 })
+tabVisible = false
+await closing.open()
+equal("links tap: nothing opens once the score page is closed", await closingTap.value, nil)
+tabVisible = true
+equal("links tap: the answer is remembered all the same",
+      await closingLinks.tap(cleveland, now: looked) { tabVisible }, SportsLinkAction.page(clevelandPage))
+equal("links tap: remembered, not asked again", await closing.finds(), 1)
+
+// The detail view may wait as long as it takes, but a game that moved is
+// asked about again: the row it had is not the row it has.
+let moving = FakeLiveProvider([cleveland.id: .found(clevelandPage)])
+await moving.open()
+let movingLinks = SportsGameLinks(provider: moving)
+equal("links: found", await movingLinks.link(for: cleveland, now: looked), clevelandPage)
+equal("links: the page is known at once", movingLinks.page(of: cleveland), clevelandPage)
+equal("links: a game that moved has no known page", movingLinks.page(of: with(cleveland) { $0.start += 3600 }), nil)
+equal("links: found again", await movingLinks.link(for: cleveland, now: looked), clevelandPage)
+equal("links: a game that moved is asked again",
+      await movingLinks.link(for: with(cleveland) { $0.start += 3600 }, now: looked), clevelandPage)
+equal("links: asked once each time it moved", await moving.finds(), 3)
+equal("links: a game that did not move is answered from memory",
+      await movingLinks.link(for: cleveland, now: looked), clevelandPage)
+
+// Two more questions the model asks: is this game one to look for, and is this
+// an address the site may be opened at?
+check("links: two named teams are one to look for", SportsGameLinks.hasPage(nba[0]) && SportsGameLinks.hasPage(cleveland))
+check("links: a tournament is not one page", !SportsGameLinks.hasPage(tennis[0]))
+check("links: a team still to be decided is no team",
+      !SportsGameLinks.hasPage(undecided[0]) && !SportsGameLinks.hasPage(cupTies[0]))
+check("links: a live game is one to look for", SportsGameLinks.hasPage(with(cleveland) { $0.state = .live }))
+check("links: a game that is over or called off is not", [.final, .cancelled, .postponed].allSatisfy { (state: SportsGame.State) in
+    !SportsGameLinks.hasPage(with(cleveland) { $0.state = state })
+})
+check("links: a race has no two teams", !SportsGameLinks.hasPage(f1[0]))
+let siteLinks = SportsGameLinks(provider: pack)
+check("links: https only", !siteLinks.accepts(URL(string: "http://games.example/g/134688")!))
+check("links: the site's own hosts only", !siteLinks.accepts(URL(string: "https://example.com/g/134688")!))
+check("links: every mirror is the site", pack.hosts.allSatisfy {
+    siteLinks.accepts(URL(string: "https://\($0)/g/134688")!)
+})
+
 print("\(passed) passed, \(failed.count) failed")
 exit(failed.isEmpty ? 0 : 1)

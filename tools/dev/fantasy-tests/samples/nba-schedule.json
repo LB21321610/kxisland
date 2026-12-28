@@ -1,0 +1,858 @@
+{
+ "settings": {
+  "proTeams": [
+   {
+    "abbrev": "IND",
+    "id": 11,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 11,
+       "date": 1798077600000,
+       "homeProTeamId": 21,
+       "id": 401910183,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "68": [
+      {
+       "awayProTeamId": 11,
+       "date": 1798322400000,
+       "homeProTeamId": 26,
+       "id": 401910189,
+       "scoringPeriodId": 68,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "LAC",
+    "id": 12,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 9,
+       "date": 1798083000000,
+       "homeProTeamId": 12,
+       "id": 401910186,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "68": [
+      {
+       "awayProTeamId": 29,
+       "date": 1798342200000,
+       "homeProTeamId": 12,
+       "id": 401910194,
+       "scoringPeriodId": 68,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "LAL",
+    "id": 13,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 7,
+       "date": 1798081200000,
+       "homeProTeamId": 13,
+       "id": 401910184,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "67": [
+      {
+       "awayProTeamId": 20,
+       "date": 1798236000000,
+       "homeProTeamId": 13,
+       "id": 401909099,
+       "scoringPeriodId": 67,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "MIA",
+    "id": 14,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 4,
+       "date": 1798072200000,
+       "homeProTeamId": 14,
+       "id": 401910177,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "67": [
+      {
+       "awayProTeamId": 14,
+       "date": 1798227000000,
+       "homeProTeamId": 2,
+       "id": 401909098,
+       "scoringPeriodId": 67,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "MIL",
+    "id": 15,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 16,
+       "date": 1798074000000,
+       "homeProTeamId": 15,
+       "id": 401910181,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "MIN",
+    "id": 16,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 16,
+       "date": 1798074000000,
+       "homeProTeamId": 15,
+       "id": 401910181,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "67": [
+      {
+       "awayProTeamId": 25,
+       "date": 1798246800000,
+       "homeProTeamId": 16,
+       "id": 401909100,
+       "scoringPeriodId": 67,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "BKN",
+    "id": 17,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 24,
+       "date": 1798072200000,
+       "homeProTeamId": 17,
+       "id": 401910176,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "68": [
+      {
+       "awayProTeamId": 3,
+       "date": 1798326000000,
+       "homeProTeamId": 17,
+       "id": 401910190,
+       "scoringPeriodId": 68,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "NY",
+    "id": 18,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 26,
+       "date": 1798072200000,
+       "homeProTeamId": 18,
+       "id": 401910178,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "67": [
+      {
+       "awayProTeamId": 24,
+       "date": 1798218000000,
+       "homeProTeamId": 18,
+       "id": 401909097,
+       "scoringPeriodId": 67,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "ORL",
+    "id": 19,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 30,
+       "date": 1798070400000,
+       "homeProTeamId": 19,
+       "id": 401910173,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "68": [
+      {
+       "awayProTeamId": 28,
+       "date": 1798329600000,
+       "homeProTeamId": 19,
+       "id": 401910191,
+       "scoringPeriodId": 68,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "PHI",
+    "id": 20,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 10,
+       "date": 1798072200000,
+       "homeProTeamId": 20,
+       "id": 401910179,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "67": [
+      {
+       "awayProTeamId": 20,
+       "date": 1798236000000,
+       "homeProTeamId": 13,
+       "id": 401909099,
+       "scoringPeriodId": 67,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "PHX",
+    "id": 21,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 11,
+       "date": 1798077600000,
+       "homeProTeamId": 21,
+       "id": 401910183,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "68": [
+      {
+       "awayProTeamId": 21,
+       "date": 1798333200000,
+       "homeProTeamId": 6,
+       "id": 401910193,
+       "scoringPeriodId": 68,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "POR",
+    "id": 22,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 22,
+       "date": 1798072200000,
+       "homeProTeamId": 2,
+       "id": 401910175,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "68": [
+      {
+       "awayProTeamId": 22,
+       "date": 1798308000000,
+       "homeProTeamId": 27,
+       "id": 401910187,
+       "scoringPeriodId": 68,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "SAC",
+    "id": 23,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 6,
+       "date": 1798081200000,
+       "homeProTeamId": 23,
+       "id": 401910185,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "SA",
+    "id": 24,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 24,
+       "date": 1798072200000,
+       "homeProTeamId": 17,
+       "id": 401910176,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "67": [
+      {
+       "awayProTeamId": 24,
+       "date": 1798218000000,
+       "homeProTeamId": 18,
+       "id": 401909097,
+       "scoringPeriodId": 67,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "OKC",
+    "id": 25,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 25,
+       "date": 1798074000000,
+       "homeProTeamId": 3,
+       "id": 401910182,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "67": [
+      {
+       "awayProTeamId": 25,
+       "date": 1798246800000,
+       "homeProTeamId": 16,
+       "id": 401909100,
+       "scoringPeriodId": 67,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "UTAH",
+    "id": 26,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 26,
+       "date": 1798072200000,
+       "homeProTeamId": 18,
+       "id": 401910178,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "68": [
+      {
+       "awayProTeamId": 11,
+       "date": 1798322400000,
+       "homeProTeamId": 26,
+       "id": 401910189,
+       "scoringPeriodId": 68,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "WSH",
+    "id": 27,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 5,
+       "date": 1798070400000,
+       "homeProTeamId": 27,
+       "id": 401910174,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "68": [
+      {
+       "awayProTeamId": 22,
+       "date": 1798308000000,
+       "homeProTeamId": 27,
+       "id": 401910187,
+       "scoringPeriodId": 68,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "TOR",
+    "id": 28,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 28,
+       "date": 1798074000000,
+       "homeProTeamId": 29,
+       "id": 401910180,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "68": [
+      {
+       "awayProTeamId": 28,
+       "date": 1798329600000,
+       "homeProTeamId": 19,
+       "id": 401910191,
+       "scoringPeriodId": 68,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "MEM",
+    "id": 29,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 28,
+       "date": 1798074000000,
+       "homeProTeamId": 29,
+       "id": 401910180,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "68": [
+      {
+       "awayProTeamId": 29,
+       "date": 1798342200000,
+       "homeProTeamId": 12,
+       "id": 401910194,
+       "scoringPeriodId": 68,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "CHA",
+    "id": 30,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 30,
+       "date": 1798070400000,
+       "homeProTeamId": 19,
+       "id": 401910173,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "68": [
+      {
+       "awayProTeamId": 30,
+       "date": 1798317000000,
+       "homeProTeamId": 1,
+       "id": 401910188,
+       "scoringPeriodId": 68,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "ATL",
+    "id": 1,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 8,
+       "date": 1798070400000,
+       "homeProTeamId": 1,
+       "id": 401910172,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "68": [
+      {
+       "awayProTeamId": 30,
+       "date": 1798317000000,
+       "homeProTeamId": 1,
+       "id": 401910188,
+       "scoringPeriodId": 68,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "BOS",
+    "id": 2,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 22,
+       "date": 1798072200000,
+       "homeProTeamId": 2,
+       "id": 401910175,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "67": [
+      {
+       "awayProTeamId": 14,
+       "date": 1798227000000,
+       "homeProTeamId": 2,
+       "id": 401909098,
+       "scoringPeriodId": 67,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "NO",
+    "id": 3,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 25,
+       "date": 1798074000000,
+       "homeProTeamId": 3,
+       "id": 401910182,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "68": [
+      {
+       "awayProTeamId": 3,
+       "date": 1798326000000,
+       "homeProTeamId": 17,
+       "id": 401910190,
+       "scoringPeriodId": 68,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "CHI",
+    "id": 4,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 4,
+       "date": 1798072200000,
+       "homeProTeamId": 14,
+       "id": 401910177,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "68": [
+      {
+       "awayProTeamId": 8,
+       "date": 1798333200000,
+       "homeProTeamId": 4,
+       "id": 401910192,
+       "scoringPeriodId": 68,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "CLE",
+    "id": 5,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 5,
+       "date": 1798070400000,
+       "homeProTeamId": 27,
+       "id": 401910174,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "DAL",
+    "id": 6,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 6,
+       "date": 1798081200000,
+       "homeProTeamId": 23,
+       "id": 401910185,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "68": [
+      {
+       "awayProTeamId": 21,
+       "date": 1798333200000,
+       "homeProTeamId": 6,
+       "id": 401910193,
+       "scoringPeriodId": 68,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "DEN",
+    "id": 7,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 7,
+       "date": 1798081200000,
+       "homeProTeamId": 13,
+       "id": 401910184,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "67": [
+      {
+       "awayProTeamId": 7,
+       "date": 1798255800000,
+       "homeProTeamId": 9,
+       "id": 401909101,
+       "scoringPeriodId": 67,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "DET",
+    "id": 8,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 8,
+       "date": 1798070400000,
+       "homeProTeamId": 1,
+       "id": 401910172,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "68": [
+      {
+       "awayProTeamId": 8,
+       "date": 1798333200000,
+       "homeProTeamId": 4,
+       "id": 401910192,
+       "scoringPeriodId": 68,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "GS",
+    "id": 9,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 9,
+       "date": 1798083000000,
+       "homeProTeamId": 12,
+       "id": 401910186,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ],
+     "67": [
+      {
+       "awayProTeamId": 7,
+       "date": 1798255800000,
+       "homeProTeamId": 9,
+       "id": 401909101,
+       "scoringPeriodId": 67,
+       "startTimeTBD": false,
+       "statsOfficial": false,
+       "validForLocking": true
+      }
+     ]
+    }
+   },
+   {
+    "abbrev": "HOU",
+    "id": 10,
+    "proGamesByScoringPeriod": {
+     "65": [
+      {
+       "awayProTeamId": 10,
+       "date": 1798072200000,
+       "homeProTeamId": 20,
+       "id": 401910179,
+       "scoringPeriodId": 65,
+       "startTimeTBD": false,
+       "statsOfficial": true,
+       "validForLocking": true
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

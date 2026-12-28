@@ -65,6 +65,39 @@ public enum CodexHookJSONValue: Equatable, Codable, Sendable {
     }
 }
 
+extension CodexHookJSONValue {
+    /// Longest text an approval card gets; what is cut is counted at its end.
+    static let maxApprovalDetails = 20_000
+
+    /// kxisland: a tool's whole input as text for an approval card. The first
+    /// of `leadingKeys` present comes first without its name, then every other
+    /// parameter as `name: value`. A command's own description is left out: it
+    /// is the agent's wording, not what runs.
+    func approvalDetails(leadingKeys: [String]) -> String {
+        var parts: [String] = []
+        if case let .object(object) = self {
+            let lead = leadingKeys.first { object[$0]?.approvalText.isEmpty == false }
+            if let lead, let value = object[lead] { parts.append(value.approvalText) }
+            for key in object.keys.sorted() where key != lead && !(lead == "command" && key == "description") {
+                let text = object[key]?.approvalText ?? ""
+                parts.append(text.contains("\n") ? "\(key):\n\(text)" : "\(key): \(text)")
+            }
+        } else {
+            parts = [approvalText]
+        }
+        let text = parts.joined(separator: "\n")
+        let hidden = text.count - Self.maxApprovalDetails
+        return hidden > 0 ? "\(text.prefix(Self.maxApprovalDetails))\n… (+\(hidden))" : text
+    }
+
+    private var approvalText: String {
+        if case let .string(text) = self { return text }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return (try? encoder.encode(self)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    }
+}
+
 public struct CodexHookToolInput: Equatable, Codable, Sendable {
     public var command: String?
     public var description: String?
@@ -470,7 +503,8 @@ public extension CodexHookPayload {
     }
 
     var permissionRequestAffectedPath: String {
-        commandText ?? toolInput?.description ?? toolName ?? "Permission request"
+        let details = toolInput?.rawValue?.approvalDetails(leadingKeys: ["command"]) ?? commandText ?? toolInput?.description ?? ""
+        return details.isEmpty ? toolName ?? "Permission request" : details
     }
 
     var promptPreview: String? {

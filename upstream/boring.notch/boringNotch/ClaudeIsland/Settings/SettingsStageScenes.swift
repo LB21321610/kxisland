@@ -240,7 +240,6 @@ struct StageUsage: View {
     @ObservedObject private var quota = ClaudeQuotaModel.shared
     @AppStorage(ClaudeLiveActivitySettings.enabledKey) private var indicator = true
     @AppStorage(ClaudeQuotaSettings.enabledKey) private var isOn = true
-    @AppStorage(ClaudeQuotaSettings.closedProviderKey) private var provider: QuotaProviderChoice = .claude
     @AppStorage(ClaudeQuotaSettings.windowKey) private var window: ClaudeQuotaWindowChoice = .both
     @AppStorage(ClaudeQuotaSettings.paletteKey) private var palette: ClaudeQuotaPaletteChoice = .neon
     @AppStorage(ClaudeQuotaSettings.styleKey) private var style: ClaudeQuotaGaugeStyle = .ring
@@ -250,53 +249,45 @@ struct StageUsage: View {
         StageClosedRow {
             HStack(spacing: 8) {
                 if indicator { ClaudeSparkIcon().frame(width: 18, height: 18) }
-                if isOn, let left { gauge(left) }
+                if isOn, !layout.left.isEmpty { gauges(.left) }
             }
         } trailing: {
             HStack(spacing: 8) {
-                if isOn, let right { gauge(right) }
+                if isOn { gauges(.right) }
                 if indicator { ClaudeRunningDots().frame(width: 20) }
             }
         }
     }
 
-    private var fiveHour: ClaudeQuotaReading { reading(.fiveHour, 34, provider == .codex ? .codex : .claude) }
-    private var sevenDay: ClaudeQuotaReading { reading(.sevenDay, 61, provider == .codex ? .codex : .claude) }
-
-    /// The "Other AI" choice: the real gauges, or examples while there is no data.
-    private var chosen: (left: ClaudeQuotaReading?, right: ClaudeQuotaReading?) {
-        let real = quota.readings
-        return real.right == nil ? (nil, reading(.fiveHour, 34, .claude)) : real
-    }
-
-    private var left: ClaudeQuotaReading? {
-        if provider == .sources { return chosen.left }
-        if provider == .both { return reading(window == .sevenDay ? .sevenDay : .fiveHour, 34, .claude) }
-        switch window {
-        case .both, .fiveHour: return fiveHour
-        case .sevenDay, .higher: return sevenDay
+    /// The chosen AIs: example numbers for one tool alone, else the real
+    /// gauges, with examples for those without data.
+    private var layout: QuotaClosedLayout {
+        switch quota.closedShown {
+        case [.claude], [.codex]:
+            let tool: ClaudeQuotaReading.Provider = quota.closedShown == [.codex] ? .codex : .claude
+            let five = reading(.fiveHour, 34, tool), seven = reading(.sevenDay, 61, tool)
+            switch window {
+            case .both: return QuotaClosedLayout([five, seven])
+            case .fiveHour: return QuotaClosedLayout([five])
+            case .sevenDay, .higher: return QuotaClosedLayout([seven])
+            }
+        default:
+            return QuotaClosedLayout(quota.closedShown.map { ai in
+                quota.reading(for: ai) ?? reading(.fiveHour, 34, ai.provider(named: ai.sourceID.flatMap(QuotaSourceModel.shared.name(of:)) ?? ""))
+            }, showsMarks: quota.closedShown.count > 1)
         }
-    }
-
-    private var right: ClaudeQuotaReading? {
-        if provider == .sources { return chosen.right }
-        if provider == .both { return reading(window == .sevenDay ? .sevenDay : .fiveHour, 61, .codex) }
-        return window == .both ? sevenDay : nil
     }
 
     private func reading(_ kind: ClaudeQuotaReading.Kind, _ used: Double, _ tool: ClaudeQuotaReading.Provider) -> ClaudeQuotaReading {
         ClaudeQuotaReading(
             kind: kind, usedPercentage: used, resetsAt: .distantFuture, provider: tool,
-            cachedAt: .distantFuture, showsProvider: provider != .claude
+            cachedAt: .distantFuture, showsProvider: quota.closedShown != [.claude]
         )
     }
 
-    private func gauge(_ reading: ClaudeQuotaReading) -> some View {
-        ClaudeQuotaGauge(
-            reading: reading, cachedAt: nil, palette: palette,
-            showsRemaining: value == .remaining, ringSide: style == .ring ? 20 : nil
-        )
-        .id("\(style.rawValue).\(reading.providerName).\(reading.label).\(reading.showsProvider)")
+    private func gauges(_ position: QuotaGaugeRow.Position) -> some View {
+        QuotaGaugeRow(layout: layout, position: position, side: 20)
+            .id("\(style.rawValue).\(window.rawValue)")
     }
 }
 
@@ -481,30 +472,19 @@ struct StagePlayer: View {
 
 // MARK: - Calendar
 
+/// The day, its events and the to-do list; what is turned off gives its place to the rest.
 struct StageCalendar: View {
+    var showsCalendar = true
+    var showsTodo = false
     @Default(.hideAllDayEvents) private var hidesAllDay
     @Default(.hideCompletedReminders) private var hidesCompleted
     @Default(.showFullEventTitles) private var fullTitles
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(Date(), format: .dateTime.month(.wide))
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.6))
-                Text(Date(), format: .dateTime.day())
-                    .font(.system(size: 38, weight: .light))
-                Text(Date(), format: .dateTime.weekday(.wide))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.6))
-            }
-            .frame(width: 104, alignment: .leading)
-            VStack(alignment: .leading, spacing: 7) {
-                if !hidesAllDay { event(.orange, "stage.calendar.trip", "stage.calendar.allDay") }
-                event(.cyan, "stage.calendar.review", nil, time: "10:00", long: true)
-                if !hidesCompleted { event(.green, "stage.calendar.milk", nil, time: "09:00", done: true) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            if !(showsCalendar && showsTodo) { day }
+            if showsCalendar { events }
+            if showsTodo { todos.transition(.todoBlur(x: 14)) }
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 16)
@@ -512,6 +492,67 @@ struct StageCalendar: View {
         .animation(SettingsMotion.reveal, value: hidesAllDay)
         .animation(SettingsMotion.reveal, value: hidesCompleted)
         .animation(SettingsMotion.reveal, value: fullTitles)
+        .animation(SettingsMotion.notch, value: showsCalendar)
+        .animation(SettingsMotion.notch, value: showsTodo)
+    }
+
+    private var day: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(Date(), format: .dateTime.month(.wide))
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.6))
+            Text(Date(), format: .dateTime.day())
+                .font(.system(size: 38, weight: .light))
+            Text(Date(), format: .dateTime.weekday(.wide))
+                .font(.system(size: 12))
+                .foregroundStyle(.white.opacity(0.6))
+        }
+        .frame(width: 104, alignment: .leading)
+    }
+
+    private var events: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            if !hidesAllDay { event(.orange, "stage.calendar.trip", "stage.calendar.allDay") }
+            event(.cyan, "stage.calendar.review", nil, time: "10:00", long: true)
+            if !hidesCompleted { event(.green, "stage.calendar.milk", nil, time: "09:00", done: true) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var todos: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Image(systemName: "plus").font(.system(size: 8, weight: .bold))
+                Text("Add a to-do…").font(.system(size: 10))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.white.opacity(0.5))
+            .padding(.horizontal, 8)
+            .frame(height: 19)
+            .background(Capsule().fill(.white.opacity(0.1)))
+            todo(.orange, "stage.todo.passport")
+            todo(.green, "stage.todo.milk", done: true)
+            todo(.cyan, "stage.todo.call")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func todo(_ colour: Color, _ title: LocalizedStringKey, done: Bool = false) -> some View {
+        HStack(spacing: 6) {
+            ZStack {
+                Circle().strokeBorder(colour, lineWidth: 1.3)
+                if done {
+                    Circle().fill(colour)
+                    TodoCheckMark().stroke(.white, style: StrokeStyle(lineWidth: 1.3, lineCap: .round, lineJoin: .round))
+                }
+            }
+            .frame(width: 11, height: 11)
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+                .lineLimit(1)
+                .opacity(done ? 0.45 : 1)
+                .overlay { if done { TodoScribble(seed: 7).stroke(.white.opacity(0.7), style: StrokeStyle(lineWidth: 1.2, lineCap: .round)) } }
+        }
     }
 
     private func event(_ colour: Color, _ title: LocalizedStringKey, _ note: LocalizedStringKey?, time: String? = nil, long: Bool = false, done: Bool = false) -> some View {

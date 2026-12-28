@@ -59,10 +59,10 @@ public final class CodexHookInstallationManager: @unchecked Sendable {
         let hooksData = try? Data(contentsOf: hooksURL)
         let manifest = try loadManifest(at: manifestURL)
         let managedCommand = manifest?.hookCommand ?? resolvedHooksBinaryURL.map { CodexHookInstaller.hookCommand(for: $0.path) }
-        let managedHooksPresent = ((try? CodexHookInstaller.uninstallHooksJSON(
-            existingData: hooksData,
+        let managedHooksPresent = CodexHookInstaller.containsManagedHooks(
+            in: hooksData,
             managedCommand: managedCommand
-        ))?.changed) == true
+        )
 
         return CodexHookInstallationStatus(
             codexDirectory: codexDirectory,

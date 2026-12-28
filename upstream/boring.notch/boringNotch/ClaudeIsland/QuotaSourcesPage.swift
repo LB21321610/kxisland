@@ -10,18 +10,15 @@ import SwiftUI
 
 struct QuotaSourcesPage: View {
     @ObservedObject private var model = QuotaSourceModel.shared
-    @EnvironmentObject private var vm: BoringViewModel
     let palette: ClaudeQuotaPaletteChoice
     let now: Date
-    /// Back to Claude and Codex; nil when this page is the tab's own choice.
-    let onBack: (() -> Void)?
+    /// Back to the chosen AIs.
+    let onBack: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
-                if let onBack {
-                    QuotaPageButton(symbol: "chevron.left", label: "Back", action: onBack)
-                }
+                QuotaPageButton(symbol: "chevron.left", label: "Back", action: onBack)
                 Text("Other AI")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.white)
@@ -35,30 +32,12 @@ struct QuotaSourcesPage: View {
             }
             .frame(height: 16)
 
-            if model.sources.isEmpty {
-                Spacer(minLength: 0)
-                Text("Add an AI service in Settings > AI > Usage to see its balance here.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.gray)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            } else {
-                ScrollView(.vertical) {
-                    LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
-                        ForEach(model.sources) { source in
-                            QuotaSourceBlock(
-                                source: source, snapshot: model.snapshots[source.id], error: model.errors[source.id],
-                                isReading: model.reading.contains(source.id), isStale: model.isStale(source.id, now: now),
-                                palette: palette, now: now
-                            )
-                        }
+            QuotaScroll {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+                    ForEach(model.sources) { source in
+                        QuotaChosenSource(id: source.id, palette: palette, now: now)
                     }
-                    .padding(.bottom, 4)
                 }
-                .scrollIndicators(.automatic)
-                // Scrolling up here must not close the notch.
-                .onHover { vm.isHoveringClaudeScroll = $0 }
-                .onDisappear { vm.isHoveringClaudeScroll = false }
             }
         }
         .padding(.horizontal, 6)
@@ -94,7 +73,7 @@ struct QuotaPageButton: View {
     }
 }
 
-private struct QuotaSourceBlock: View {
+struct QuotaSourceBlock: View {
     let source: QuotaSource
     let snapshot: QuotaSourceSnapshot?
     let error: QuotaSourceError?
@@ -106,6 +85,9 @@ private struct QuotaSourceBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
+                QuotaMark(provider: QuotaSourceModel.provider(of: source))
+                    .foregroundStyle(.white)
+                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
                 Text(verbatim: source.name)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white)

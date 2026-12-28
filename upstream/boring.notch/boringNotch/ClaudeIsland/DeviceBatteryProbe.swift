@@ -3,7 +3,7 @@
 //  boringNotch
 //
 //  kxisland: Debug-only API probe for the device battery feature (step 0 of
-//  docs/device-battery-plan.md). "devices:dump" logs what IORegistry and
+//  docs/archive/plans/device-battery-plan.md). "devices:dump" logs what IORegistry and
 //  IOBluetooth report on this Mac; "devices:watch" logs connect / disconnect
 //  of paired devices with whatever battery values can be read then.
 //  Model test commands: "devices:fake <name> <level>" or "<name> <L>/<R>/<case>"

@@ -12,7 +12,7 @@
 //  process for the player, e.g. a song in Safari) the bars keep the original
 //  random animation, and Settings > Appearance says so.
 //
-//  See docs/music-visualizer-rhythm-plan.md.
+//  See docs/archive/plans/music-visualizer-rhythm-plan.md.
 //
 
 import Accelerate
@@ -539,7 +539,7 @@ enum MusicRhythmStatus: Equatable {
         case .live(let app):
             return String(format: L("Following the music from %@."), app)
         case .silent(let app):
-            return String(format: L("Random animation: no sound received from %@. If you denied audio recording, allow Boring Notch in System Settings > Privacy & Security > Screen & System Audio Recording > System Audio Recording Only."), app)
+            return String(format: L("Random animation: no sound received from %@. If you denied audio recording, allow kxisland in System Settings > Privacy & Security > Screen & System Audio Recording > System Audio Recording Only."), app)
         case .noProcess(let app):
             return String(format: L("Random animation: can't read %@'s audio (for example, music playing in a browser)."), app)
         case .failed(let message):

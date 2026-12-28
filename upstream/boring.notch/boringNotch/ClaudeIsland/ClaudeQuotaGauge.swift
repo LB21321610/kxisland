@@ -11,25 +11,124 @@ import SwiftUI
 // MARK: - Metrics
 
 enum ClaudeQuotaGaugeMetrics {
-    /// 46 pt; 56 pt when the gauges carry a tool glyph (Codex or both tools
-    /// chosen), so the glyph, the window and the number still fit.
-    static var width: CGFloat {
-        ClaudeQuotaSettings.closedProvider == .claude ? 46 : 56
-    }
     static let barHeight: CGFloat = 4
     static let rowSpacing: CGFloat = 4
-    /// Default spacing of the music HStack the gauge is inserted into.
+}
+
+/// The closed notch's gauges and the room they take: half of them left of the
+/// camera, half right of it (the odd one right). Both sides are equally wide,
+/// so the camera gap stays centred. From three gauges on each one is smaller.
+struct QuotaClosedLayout: Equatable {
+    /// Default spacing of the HStacks the gauges are inserted into.
     static let stackSpacing: CGFloat = 8
-    /// kxisland: width of one gauge in the closed notch: the ring is as wide
-    /// as the album art (`side`), the bar is `width`.
-    static func closedWidth(side: CGFloat) -> CGFloat {
-        ClaudeQuotaSettings.style == .ring ? side : width
+    /// The mark beside a ring, with the space after it.
+    static let markWidth: CGFloat = 14
+    static let narrowBarWidth: CGFloat = 48
+
+    let left: [ClaudeQuotaReading]
+    let right: [ClaudeQuotaReading]
+    /// Several AIs are chosen: each ring says whose it is.
+    let showsMarks: Bool
+
+    init(_ readings: [ClaudeQuotaReading], showsMarks: Bool = false) {
+        left = Array(readings.prefix(readings.count / 2))
+        right = Array(readings.dropFirst(readings.count / 2))
+        self.showsMarks = showsMarks
     }
-    /// Width the notch grows by on each side when the gauge is shown.
-    static func slotWidth(side: CGFloat) -> CGFloat { closedWidth(side: side) + stackSpacing }
-    /// The `ringSide` a closed-notch gauge gets: the art side for rings, nil for bars.
-    static func ringSide(_ side: CGFloat) -> CGFloat? {
-        ClaudeQuotaSettings.style == .ring ? side : nil
+
+    var isEmpty: Bool { right.isEmpty }
+    /// Between two gauges on one side.
+    static func itemSpacing(_ style: ClaudeQuotaGaugeStyle) -> CGFloat { style == .ring ? 4 : 8 }
+    var count: Int { left.count + right.count }
+    var isCompact: Bool { count > 2 }
+
+    /// The ring's width (`side`: the album art's), nil for bars.
+    func ringSide(_ side: CGFloat, style: ClaudeQuotaGaugeStyle) -> CGFloat? {
+        style == .ring ? (isCompact ? (side * 0.9).rounded() : side) : nil
+    }
+
+    /// 46 pt; 60 pt when the bars carry a mark, less without the window's name.
+    var barWidth: CGFloat {
+        right.first?.showsProvider != true ? 46 : isCompact ? Self.narrowBarWidth : 60
+    }
+
+    func sideWidth(side: CGFloat, style: ClaudeQuotaGaugeStyle) -> CGFloat {
+        guard !isEmpty else { return 0 }
+        let gauge = ringSide(side, style: style).map { $0 + (showsMarks ? Self.markWidth : 0) } ?? barWidth
+        return CGFloat(right.count) * (gauge + Self.itemSpacing(style)) - Self.itemSpacing(style)
+    }
+
+    /// Width the notch grows by on each side.
+    func slotWidth(side: CGFloat, style: ClaudeQuotaGaugeStyle) -> CGFloat {
+        isEmpty ? 0 : sideWidth(side: side, style: style) + Self.stackSpacing
+    }
+
+    /// Room for the gauges and their spacing in a closed row of three other
+    /// pieces that are `content` wide together: the notch's window has a fixed width.
+    static func room(beside content: CGFloat) -> CGFloat {
+        windowSize.width - 2 * cornerRadiusInsets.closed.bottom - 2 * stackSpacing - content
+    }
+
+    /// As many of the gauges, the first chosen ones, as fit in `room`.
+    func fitting(_ room: CGFloat, side: CGFloat, style: ClaudeQuotaGaugeStyle) -> Self {
+        var layout = self
+        while !layout.isEmpty, 2 * layout.slotWidth(side: side, style: style) > room {
+            layout = Self((layout.left + layout.right).dropLast(), showsMarks: showsMarks)
+        }
+        return layout
+    }
+
+    /// Empty space at the far left that makes up for the missing gauge there; nil when there is none missing.
+    func spacerWidth(side: CGFloat, style: ClaudeQuotaGaugeStyle) -> CGFloat? {
+        guard left.count < right.count else { return nil }
+        let width = sideWidth(side: side, style: style)
+        // Beside other gauges, the spacer's own stack spacing counts too.
+        return left.isEmpty ? width : (width + Self.itemSpacing(style)) / CGFloat(right.count) - Self.stackSpacing
+    }
+}
+
+/// Whose gauge it is: the AI's icon in one colour, or the first letter of the
+/// name for a source without one.
+struct QuotaMark: View {
+    @ObservedObject private var quota = ClaudeQuotaModel.shared
+    @ObservedObject private var sources = QuotaSourceModel.shared
+    let provider: ClaudeQuotaReading.Provider
+    var size: CGFloat = 12
+    /// No name beside it: the letter stands in for an icon that another AI in the closed notch has too.
+    var isAlone = false
+
+    var body: some View {
+        Group {
+            if let icon {
+                Image("AIIcons/" + icon).resizable().scaledToFit()
+            } else {
+                Text(verbatim: provider.name.prefix(1).uppercased())
+                    .font(.system(size: size * 0.75, weight: .heavy, design: .rounded))
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+
+    private var icon: String? {
+        switch provider {
+        case .claude: return "claude"
+        case .codex: return "codex"
+        case let .source(id, _):
+            // Models counted apart have ids of their own: "<source>.<pool>".
+            guard let source = sources.sources.first(where: { id == $0.id || id.hasPrefix($0.id + ".") }),
+                  let icon = source.kind.iconName(backend: source.backend) else { return nil }
+            return isAlone && isLetterClearer(than: icon, for: source) ? nil : icon
+        }
+    }
+
+    /// Another source in the closed notch has the same icon and a name with another first letter.
+    private func isLetterClearer(than icon: String, for source: QuotaSource) -> Bool {
+        sources.sources.contains { other in
+            other.id != source.id && quota.closedShown.contains { $0.sourceID == other.id }
+                && other.kind.iconName(backend: other.backend) == icon
+                && other.name.prefix(1).uppercased() != source.name.prefix(1).uppercased()
+        }
     }
 }
 
@@ -144,6 +243,9 @@ struct ClaudeQuotaGauge: View {
     let showsRemaining: Bool
     /// kxisland: draw a ring this wide instead of the bar (nil: the bar).
     let ringSide: CGFloat?
+    let barWidth: CGFloat
+    /// Whose gauge it is, beside the ring.
+    let showsMark: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var alerts = ClaudeQuotaAlertModel.shared
@@ -159,12 +261,14 @@ struct ClaudeQuotaGauge: View {
     @State private var alertFlash = 0
     @State private var alertTint = ClaudeQuotaAlertStyle.low
 
-    init(reading: ClaudeQuotaReading, cachedAt: Date?, palette: ClaudeQuotaPaletteChoice, showsRemaining: Bool = false, ringSide: CGFloat? = nil) {
+    init(reading: ClaudeQuotaReading, cachedAt: Date?, palette: ClaudeQuotaPaletteChoice, showsRemaining: Bool = false, ringSide: CGFloat? = nil, barWidth: CGFloat = 46, showsMark: Bool = false) {
         self.reading = reading
         self.cachedAt = cachedAt
         self.palette = palette
         self.showsRemaining = showsRemaining
         self.ringSide = ringSide
+        self.barWidth = barWidth
+        self.showsMark = showsMark
         _heat = State(initialValue: ClaudeQuotaTier(percentage: reading.usedPercentage).heat)
         _paletteA = State(initialValue: palette)
         _paletteB = State(initialValue: palette)
@@ -181,6 +285,12 @@ struct ClaudeQuotaGauge: View {
 
             Group {
             if let ringSide {
+                HStack(spacing: 0) {
+                if showsMark {
+                    QuotaMark(provider: reading.provider, isAlone: true)
+                        .foregroundStyle(.white.opacity(0.85))
+                        .frame(width: QuotaClosedLayout.markWidth, alignment: .leading)
+                }
                 ClaudeQuotaRingFace(
                     side: ringSide,
                     heat: heat,
@@ -195,15 +305,18 @@ struct ClaudeQuotaGauge: View {
                     reduceMotion: reduceMotion,
                     greyness: stale ? 1 : 0
                 )
+                }
             } else {
             ClaudeQuotaGaugeFace(
+                width: barWidth,
                 heat: heat,
                 paletteMix: paletteMix,
                 paletteA: ClaudeQuotaPalette.of(paletteA),
                 paletteB: ClaudeQuotaPalette.of(paletteB),
-                label: reading.balance?.symbol ?? reading.label,
+                // The narrow bar has no room for the window's name.
+                label: reading.balance?.symbol ?? (barWidth == QuotaClosedLayout.narrowBarWidth ? "" : reading.label),
                 labelTint: isLowAlerting(pastReset: pastReset) ? ClaudeQuotaAlertStyle.low : nil,
-                providerGlyph: reading.showsProvider ? Self.glyph(for: reading.provider) : nil,
+                provider: reading.showsProvider ? reading.provider : nil,
                 valueText: pastReset ? nil : valueText(now: now),
                 showsPercent: reading.balance == nil,
                 percentValue: shownPercentage,
@@ -224,7 +337,7 @@ struct ClaudeQuotaGauge: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityText(now: now, pastReset: pastReset))
         }
-        .frame(width: ringSide ?? ClaudeQuotaGaugeMetrics.width, height: ringSide)
+        .frame(width: ringSide.map { $0 + (showsMark ? QuotaClosedLayout.markWidth : 0) } ?? barWidth, height: ringSide)
         .modifier(ClaudeQuotaAlertFlash(trigger: alertFlash, tint: alertTint))
         .onAppear { flashIfAlerting() }
         .onChange(of: alerts.current?.id) { _, _ in flashIfAlerting() }
@@ -314,15 +427,6 @@ struct ClaudeQuotaGauge: View {
         return String(format: "%d:%02d", minutes / 60, minutes % 60)
     }
 
-    /// SF Symbol drawn before the label when gauges of both tools are shown.
-    static func glyph(for provider: ClaudeQuotaReading.Provider) -> String {
-        switch provider {
-        case .claude: return "sparkle"
-        case .codex: return "chevron.left.forwardslash.chevron.right"
-        case .source: return "circle.hexagongrid.fill"
-        }
-    }
-
     private func accessibilityText(now: Date, pastReset: Bool) -> String {
         let window = reading.spokenWindow
         let tool = reading.providerName
@@ -351,6 +455,7 @@ struct ClaudeQuotaGauge: View {
 /// The drawn gauge. `Animatable` so heat and palette mix are interpolated
 /// every frame (no `Color.mix` on macOS 14).
 private struct ClaudeQuotaGaugeFace: View, Animatable {
+    let width: CGFloat
     var heat: Double
     var paletteMix: Double
     let paletteA: ClaudeQuotaPalette
@@ -358,8 +463,8 @@ private struct ClaudeQuotaGaugeFace: View, Animatable {
     let label: String
     /// Low-usage alert colour for the window label, or nil.
     let labelTint: Color?
-    /// Provider glyph (SF Symbol) before the label, or nil.
-    let providerGlyph: String?
+    /// Whose gauge it is, before the label, or nil.
+    let provider: ClaudeQuotaReading.Provider?
     /// Number shown; nil means "—" (reset time passed).
     let valueText: String?
     /// Off for a balance: its number is an amount.
@@ -401,7 +506,6 @@ private struct ClaudeQuotaGaugeFace: View, Animatable {
 
     var body: some View {
         let colours = colours
-        let width = ClaudeQuotaGaugeMetrics.width
         let barHeight = ClaudeQuotaGaugeMetrics.barHeight
         let fillWidth = width * fraction
         let fillAnimation: Animation = reduceMotion
@@ -411,14 +515,14 @@ private struct ClaudeQuotaGaugeFace: View, Animatable {
         VStack(alignment: .trailing, spacing: ClaudeQuotaGaugeMetrics.rowSpacing) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 1.5) {
-                    if let providerGlyph {
-                        Image(systemName: providerGlyph)
-                            .font(.system(size: 6.5, weight: .heavy))
-                            .foregroundStyle(.white.opacity(0.75))
+                    if let provider {
+                        QuotaMark(provider: provider, size: 10, isAlone: true)
+                            .foregroundStyle(.white.opacity(0.85))
+                            .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1.5 }
                     }
                     Text(label)
                         .font(.system(size: 8, weight: .bold))
-                        .tracking(providerGlyph == nil ? 0.8 : 0.3)
+                        .tracking(provider == nil ? 0.8 : 0.3)
                         .foregroundStyle(labelTint ?? .white.opacity(0.5))
                 }
                 .fixedSize()

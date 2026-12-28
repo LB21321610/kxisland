@@ -47,7 +47,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         defaults.set([language.rawValue], forKey: "AppleLanguages")
         defaults.set(true, forKey: reopenSettingsKey)
         defaults.synchronize()
-        relaunch()
+        ApplicationRelauncher.restart()
     }
 
     /// Opens Settings once after a language change relaunch.
@@ -59,30 +59,6 @@ enum AppLanguage: String, CaseIterable, Identifiable {
             SettingsNavigator.shared.go(to: .app) // the page with the language setting
             SettingsWindowController.shared.showWindow()
         }
-    }
-
-    /// Relaunches this copy of the app (not whichever copy owns the bundle id:
-    /// the dev build and the installed app share it). Waits for this process to
-    /// exit first so the bridge socket is free.
-    private static func relaunch() {
-        let appPath = Bundle.main.bundleURL.path
-        let pid = ProcessInfo.processInfo.processIdentifier
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = [
-            "-c",
-            // LaunchServices can refuse (-600) right after the old copy exits: retry.
-            "while /bin/kill -0 \(pid) 2>/dev/null; do /bin/sleep 0.2; done; /bin/sleep 0.5; "
-                + "for i in 1 2 3 4 5 6 7 8 9 10; do /usr/bin/open \"$0\" && exit 0; /bin/sleep 1; done",
-            appPath,
-        ]
-        do {
-            try process.run()
-        } catch {
-            ClaudeIslandModel.logger.error("language: relaunch failed \(error.localizedDescription, privacy: .public)")
-            return
-        }
-        NSApp.terminate(nil)
     }
 }
 

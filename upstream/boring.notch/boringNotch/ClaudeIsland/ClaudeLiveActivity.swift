@@ -167,49 +167,66 @@ struct ClaudeQuotaIdleActivity: View {
     }
 }
 
-/// Width the idle usage view adds to the closed notch, for the hover chin.
-enum ClaudeQuotaIdleMetrics {
-    static func extraWidth(side: CGFloat, showsFace: Bool) -> CGFloat {
-        2 * ClaudeQuotaGaugeMetrics.slotWidth(side: side) + (showsFace ? 2 * side + 20 : 0)
-    }
-}
-
-/// One usage gauge beside the camera; empty when that side has no reading.
-struct ClaudeQuotaGaugeSlot: View {
+/// The gauges on one side of the camera, in a row.
+struct QuotaGaugeRow: View {
     enum Position { case left, right }
 
-    @ObservedObject private var quota = ClaudeQuotaModel.shared
-    @EnvironmentObject var vm: BoringViewModel
+    let layout: QuotaClosedLayout
     let position: Position
+    /// The album art's width.
+    let side: CGFloat
+    @ObservedObject private var quota = ClaudeQuotaModel.shared
 
     var body: some View {
-        let reading = position == .left ? quota.readings.left : quota.readings.right
-        if let reading {
-            ClaudeQuotaGauge(
-                reading: reading,
-                cachedAt: quota.snapshot?.cachedAt,
-                palette: quota.palette,
-                showsRemaining: quota.value == .remaining,
-                ringSide: quota.style == .ring ? max(0, vm.effectiveClosedNotchHeight - 12) : nil
-            )
-            .transition(
-                .opacity.combined(with: .scale(scale: 0.9, anchor: position == .left ? .trailing : .leading))
-                    .animation(.easeInOut(duration: 0.35))
-            )
+        let readings = position == .left ? layout.left : layout.right
+        HStack(spacing: QuotaClosedLayout.itemSpacing(quota.style)) {
+            ForEach(readings, id: \.provider.storageKey) { reading in
+                ClaudeQuotaGauge(
+                    reading: reading,
+                    cachedAt: quota.snapshot?.cachedAt,
+                    palette: quota.palette,
+                    showsRemaining: quota.value == .remaining,
+                    ringSide: layout.ringSide(side, style: quota.style),
+                    barWidth: layout.barWidth,
+                    showsMark: layout.showsMarks
+                )
+                .transition(
+                    .opacity.combined(with: .scale(scale: 0.9, anchor: position == .left ? .trailing : .leading))
+                        .animation(.easeInOut(duration: 0.35))
+                )
+            }
         }
     }
 }
 
-/// In one-gauge modes, mirrors the right gauge with empty space on the far
-/// left so the camera gap stays centred under the notch.
+/// The usage gauges beside the camera in the closed notch; empty when that side has none.
+struct ClaudeQuotaGaugeSlot: View {
+    @ObservedObject private var quota = ClaudeQuotaModel.shared
+    @EnvironmentObject var vm: BoringViewModel
+    let position: QuotaGaugeRow.Position
+    /// See QuotaClosedLayout.room; the slots and the spacer of a row get the same.
+    var room: CGFloat = .infinity
+
+    var body: some View {
+        let side = max(0, vm.effectiveClosedNotchHeight - 12)
+        let layout = quota.closedLayout.fitting(room, side: side, style: quota.style)
+        if !(position == .left ? layout.left : layout.right).isEmpty {
+            QuotaGaugeRow(layout: layout, position: position, side: side)
+        }
+    }
+}
+
+/// With an odd number of gauges, makes up for the missing one with empty space
+/// on the far left so the camera gap stays centred under the notch.
 struct ClaudeQuotaMirrorSpacer: View {
     @ObservedObject private var quota = ClaudeQuotaModel.shared
     @EnvironmentObject var vm: BoringViewModel
+    var room: CGFloat = .infinity
 
     var body: some View {
-        if quota.isGaugeVisible && quota.readings.left == nil {
-            Color.clear
-                .frame(width: ClaudeQuotaGaugeMetrics.closedWidth(side: max(0, vm.effectiveClosedNotchHeight - 12)), height: 1)
+        let side = max(0, vm.effectiveClosedNotchHeight - 12)
+        if let width = quota.closedLayout.fitting(room, side: side, style: quota.style).spacerWidth(side: side, style: quota.style) {
+            Color.clear.frame(width: width, height: 1)
         }
     }
 }

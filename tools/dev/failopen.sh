@@ -6,7 +6,7 @@
 #   midwait app must be running; a PermissionRequest waits, then the app is quit
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-BUNDLE_HOOK="${KX_APP:-$ROOT/build/DerivedData/Build/Products/Debug/Boring Notch.app}/Contents/Helpers/OpenIslandHooks"
+BUNDLE_HOOK="${KX_APP:-$ROOT/build/DerivedData/Build/Products/Debug/kxisland.app}/Contents/Helpers/OpenIslandHooks"
 INSTALLED_HOOK="$HOME/Library/Application Support/OpenIsland/bin/OpenIslandHooks"
 SOCK="$HOME/Library/Application Support/OpenIsland/bridge.sock"
 DIR="${KX_DEV_DIR:-$(cd "$(dirname "$0")" && pwd)/.out}"; mkdir -p "$DIR/claude-test"
@@ -14,7 +14,7 @@ CWD="$DIR/claude-test"
 SID="kxfailopen-$(uuidgen)"
 fail=0
 
-app_running() { pgrep -f "Boring Notch.app/Contents/MacOS/Boring Notch" >/dev/null; }
+app_running() { pgrep -f "kxisland.app/Contents/MacOS/kxisland" >/dev/null; }
 
 payload() {
   local base="\"session_id\":\"$SID\",\"transcript_path\":\"/tmp/none.jsonl\",\"cwd\":\"$CWD\",\"hook_event_name\":\"$1\""

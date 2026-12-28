@@ -14,7 +14,6 @@ struct SportsDetailView: View {
     let game: SportsGame
     let now: Date
     @ObservedObject private var model = SportsModel.shared
-    @EnvironmentObject var vm: BoringViewModel
 
     /// The tournament's or fight night's matches of today.
     private var group: [SportsGame] {
@@ -59,6 +58,18 @@ struct SportsDetailView: View {
                 .foregroundStyle(.gray)
                 .lineLimit(1)
             Spacer(minLength: 4)
+            if let page = model.links[game.id], game.state == .scheduled || game.state == .live {
+                Link(destination: page) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "safari").font(.system(size: 8, weight: .semibold))
+                        Text(verbatim: SportsExtras.shared.text("watch"))
+                    }
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.9))
+                }
+                .fixedSize()
+                .help(Text(verbatim: SportsExtras.shared.text("watchHelp")))
+            }
             if let link = game.link {
                 Link(destination: link) {
                     HStack(spacing: 3) {
@@ -106,7 +117,7 @@ struct SportsDetailView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxWidth: 268)
-            .onHover { vm.isHoveringClaudeScroll = $0 }
+            .sportsScrollArea()
             if game.source == .tencent, game.state == .live || game.state == .final {
                 Text("Tencent Sports gives the score only: no clock, no periods and no plays.")
                     .font(.system(size: 11))
@@ -277,7 +288,6 @@ struct SportsDetailView: View {
             LazyVStack(alignment: .leading, spacing: 0) { rows() }
         }
         .scrollIndicators(.automatic)
-        .onHover { vm.isHoveringClaudeScroll = $0 }
-        .onDisappear { vm.isHoveringClaudeScroll = false }
+        .sportsScrollArea()
     }
 }

@@ -23,7 +23,7 @@ set -euo pipefail
 exec 3>&1 1>&2
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DATA="$ROOT/build/ReleaseData"
-APP="$DATA/Build/Products/Release/Boring Notch.app"
+APP="$DATA/Build/Products/Release/kxisland.app"
 DIST="$ROOT/build/dist"
 
 PBX="$ROOT/upstream/boring.notch/boringNotch.xcodeproj/project.pbxproj"
@@ -98,10 +98,10 @@ NAME="kxisland-$VERSION-$COMMIT"
 
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
-ditto "$APP" "$STAGE/Boring Notch.app"
+ditto "$APP" "$STAGE/kxisland.app"
 # An incremental build keeps the bundle folder's old date, and macOS goes on
 # showing the cached icon of an app whose date has not changed.
-touch "$STAGE/Boring Notch.app"
+touch "$STAGE/kxisland.app"
 ln -s /Applications "$STAGE/Applications"
 
 mkdir -p "$DIST"

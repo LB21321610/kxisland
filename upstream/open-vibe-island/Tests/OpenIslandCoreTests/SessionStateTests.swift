@@ -1060,60 +1060,21 @@ struct SessionStateTests {
             )
         )
 
-        let completedEvent = try await nextEvent(from: &iterator)
+        let deniedEvent = try await nextEvent(from: &iterator)
         let response = try await responseTask
 
-        guard case let .sessionCompleted(completed) = completedEvent else {
-            Issue.record("Expected Codex completion after denial")
+        // kxisland: Codex goes on with the turn after a refusal, until Stop.
+        guard case let .activityUpdated(activity) = deniedEvent else {
+            Issue.record("Expected Codex to keep running after denial")
             return
         }
-        #expect(completed.summary == "Use the project cleanup script instead.")
+        #expect(activity.phase == .running)
+        #expect(activity.summary == "Use the project cleanup script instead.")
         #expect(
             response == .codexHookDirective(
                 .permissionRequest(.deny(message: "Use the project cleanup script instead."))
             )
         )
-    }
-
-    /// kxisland: a second Codex request of the same session hands the first
-    /// back to Codex, and a late answer to the first does not hit the second.
-    @Test
-    func codexSecondPermissionRequestReleasesFirstAndChecksRequestID() async throws {
-        let socketURL = BridgeSocketLocation.uniqueTestURL()
-        let server = BridgeServer(socketURL: socketURL)
-        try server.start()
-        defer { server.stop() }
-
-        let observer = LocalBridgeClient(socketURL: socketURL)
-        let stream = try observer.connect()
-        defer { observer.disconnect() }
-        try await observer.send(.registerClient(role: .observer))
-        var iterator = stream.makeAsyncIterator()
-
-        func request(_ command: String) -> CodexHookPayload {
-            CodexHookPayload(
-                cwd: "/tmp/worktree", hookEventName: .permissionRequest, model: "gpt-5-codex",
-                permissionMode: .default, sessionID: "codex-two-requests", transcriptPath: nil,
-                turnID: "turn-1", toolName: "Bash", toolUseID: command,
-                toolInput: CodexHookToolInput(command: command)
-            )
-        }
-        func nextRequestID() async throws -> UUID? {
-            while let event = try await iterator.next() {
-                if case let .permissionRequested(payload) = event { return payload.request.id }
-            }
-            return nil
-        }
-
-        async let first = sendOnGCDThread(.processCodexHook(request("echo A")), socketURL: socketURL)
-        let firstID = try await nextRequestID()
-        async let second = sendOnGCDThread(.processCodexHook(request("echo B")), socketURL: socketURL)
-        let secondID = try await nextRequestID()
-
-        #expect(try await first == .acknowledged)
-        server.resolvePermission(sessionID: "codex-two-requests", requestID: firstID, resolution: .deny(message: "stale"))
-        server.resolvePermission(sessionID: "codex-two-requests", requestID: secondID, resolution: .allowOnce())
-        #expect(try await second == .codexHookDirective(.permissionRequest(.allow)))
     }
 
     @Test

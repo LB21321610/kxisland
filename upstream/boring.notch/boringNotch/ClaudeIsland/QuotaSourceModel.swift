@@ -376,8 +376,9 @@ final class QuotaSourceModel: ObservableObject {
         }
         sources.removeAll { $0.id == id }
         forget(id)
+        // Before saving: an earlier choice still lists it by the saved sources.
+        ClaudeQuotaSettings.sourceRemoved(id)
         persist()
-        ClaudeQuotaSettings.sourceRemoved(id, isLast: sources.isEmpty)
         restartTimer()
         return true
     }

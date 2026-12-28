@@ -54,6 +54,14 @@ final class ClaudePopoutController: ObservableObject {
     private var snoozedRequestKeys: Set<String> = []
     private var lastSeenCompletionID: UUID?
     private var completionTask: Task<Void, Never>?
+    /// The shown request was settled: waits a moment for the session's next one
+    /// before closing. Closing and opening again at once is worse than slow:
+    /// SwiftUI then keeps the closing view, which no longer updates.
+    private var settleTask: Task<Void, Never>?
+    private static let settleDelay: Duration = .milliseconds(300)
+    private var lastClosedAt: ContinuousClock.Instant?
+    /// A little longer than the closing transition in ContentView (0.35 s).
+    private static let closingDuration: Duration = .milliseconds(450)
     private var cancellables: Set<AnyCancellable> = []
     private var notchStateCancellable: AnyCancellable?
     private var isStarted = false
@@ -85,11 +93,13 @@ final class ClaudePopoutController: ObservableObject {
 
     // MARK: - Queue
 
-    /// Sessions waiting for the user, oldest first.
+    /// Sessions waiting for the user, the longest waiting first. Not by
+    /// `updatedAt`: any later event of a waiting session moves that, and the
+    /// card would change under the pointer.
     static func pendingSessions(in state: SessionState) -> [AgentSession] {
         state.sessions
             .filter { $0.phase.requiresAttention && ($0.permissionRequest != nil || $0.questionPrompt != nil) }
-            .sorted { $0.updatedAt < $1.updatedAt }
+            .sorted { ($0.attentionSince ?? $0.updatedAt, $0.id) < ($1.attentionSince ?? $1.updatedAt, $1.id) }
     }
 
     static func requestKey(for session: AgentSession) -> String {
@@ -142,29 +152,76 @@ final class ClaudePopoutController: ObservableObject {
 
     // MARK: - Reactions
 
+    /// A to-do is being typed in one of the notches. All of them show the same
+    /// tab: a card would take the field away, and the next keys would go to the
+    /// app in front.
+    private var isTypingTodo: Bool {
+        ClaudeNotchRegistry.shared.viewModels.contains { $0.isTypingTodo }
+    }
+
+    /// Shows the request that waited for the typing to end.
+    func todoTypingEnded() {
+        guard isStarted else { return }
+        evaluate(model.state)
+    }
+
+    /// The notch windows were made anew (screen unlocked, displays changed).
+    /// With one notch per display the presented one is gone: present again.
+    func windowsRebuilt() {
+        if presentation != nil, targetViewModel !== ClaudeNotchRegistry.shared.selectedViewModel {
+            ClaudeIslandModel.logger.notice("popout: notch window replaced")
+            let replaced = targetViewModel
+            finish(closeNotch: false)
+            replaced?.close() // the single notch's view model is used again later
+        }
+        evaluate(model.state)
+    }
+
     private func evaluate(_ state: SessionState) {
         let pending = Self.pendingSessions(in: state)
         let pendingKeys = Set(pending.map(Self.requestKey(for:)))
         snoozedRequestKeys.formIntersection(pendingKeys)
         if !hiddenRequestKeys.isSubset(of: pendingKeys) { hiddenRequestKeys.formIntersection(pendingKeys) }
         let candidates = pending.filter { !snoozedRequestKeys.contains(Self.requestKey(for: $0)) }
+        if !ClaudePopoutSettings.requestsEnabled { handBackCodexRequests(pending) }
 
         if case let .request(_, key) = presentation {
             if pendingKeys.contains(key) { return }
             // The shown request was resolved (here, in the terminal, or it went away).
-            if let next = candidates.first, ClaudePopoutSettings.requestsEnabled {
+            if let next = candidates.first, ClaudePopoutSettings.requestsEnabled, !isTypingTodo {
                 ClaudeIslandModel.logger.notice("popout next request \(Self.requestKey(for: next), privacy: .public)")
                 present(.request(sessionID: next.id, requestKey: Self.requestKey(for: next)))
-            } else {
-                ClaudeIslandModel.logger.notice("popout request resolved")
-                finish(closeNotch: true)
+            } else if settleTask == nil {
+                settleTask = Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: Self.settleDelay)
+                    guard let self, !Task.isCancelled else { return }
+                    ClaudeIslandModel.logger.notice("popout request resolved")
+                    self.finish(closeNotch: true)
+                }
             }
             return
         }
 
         guard ClaudePopoutSettings.requestsEnabled, let next = candidates.first else { return }
+        guard !isTypingTodo else {
+            ClaudeIslandModel.logger.notice("popout request waits: typing a to-do")
+            return
+        }
         ClaudeIslandModel.logger.notice("popout request \(Self.requestKey(for: next), privacy: .public)")
         present(.request(sessionID: next.id, requestKey: Self.requestKey(for: next)))
+    }
+
+    /// Nothing pops out: Codex, which shows no prompt while its hook waits for
+    /// the notch, would look stuck. Let it ask by itself. (Claude Code asks in
+    /// its terminal as well, so its requests can wait here.)
+    private func handBackCodexRequests(_ pending: [AgentSession]) {
+        for session in pending where session.tool == .codex {
+            guard let request = session.permissionRequest else { continue }
+            // Called before `model.state` has the new value.
+            Task { @MainActor [model] in
+                model.handBackToCodex(sessionID: session.id, requestID: request.id)
+            }
+        }
     }
 
     private func completionChanged(_ notice: ClaudeCompletionNotice?) {
@@ -172,7 +229,7 @@ final class ClaudePopoutController: ObservableObject {
         lastSeenCompletionID = notice.id
         let style = ClaudeCompletionSettings.style
         guard style != .off else { return }
-        if case .request = presentation { return }
+        if case .request = presentation, settleTask == nil { return }
         let hasPendingRequest = Self.pendingSessions(in: model.state)
             .contains { !snoozedRequestKeys.contains(Self.requestKey(for: $0)) }
         if hasPendingRequest, ClaudePopoutSettings.requestsEnabled { return }
@@ -188,7 +245,8 @@ final class ClaudePopoutController: ObservableObject {
             return
         }
 
-        if style == .line {
+        // The line waits until the notch is closed, so it never interrupts typing.
+        if style == .line || isTypingTodo {
             ClaudeCompletionLineModel.shared.show(notice)
             return
         }
@@ -211,6 +269,19 @@ final class ClaudePopoutController: ObservableObject {
             ClaudeIslandModel.logger.error("popout: no notch view model")
             return
         }
+        if case .request = newPresentation, viewModel.notchState == .closed, let lastClosedAt {
+            let left = Self.closingDuration - lastClosedAt.duration(to: .now)
+            if left > .zero {
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: left)
+                    guard let self else { return }
+                    self.evaluate(self.model.state)
+                }
+                return
+            }
+        }
+        settleTask?.cancel()
+        settleTask = nil
 
         if presentation == nil {
             targetViewModel = viewModel
@@ -243,6 +314,8 @@ final class ClaudePopoutController: ObservableObject {
     private func finish(closeNotch: Bool) {
         completionTask?.cancel()
         completionTask = nil
+        settleTask?.cancel()
+        settleTask = nil
         notchStateCancellable = nil
 
         let viewModel = targetViewModel
@@ -260,10 +333,11 @@ final class ClaudePopoutController: ObservableObject {
             SharingStateManager.shared.endInteraction()
         }
 
-        if let viewModel, shouldClose, viewModel.notchState == .open, !viewModel.isMouseHovering() {
+        if let viewModel, shouldClose, viewModel.notchState == .open, !viewModel.isMouseHovering(), !viewModel.staysOpen {
             withAnimation(.spring(response: 0.45, dampingFraction: 1.0)) {
                 viewModel.close()
             }
+            lastClosedAt = .now
         }
         // close() resets the tab, so restore afterwards.
         if coordinator.currentView == .claude {
@@ -284,6 +358,7 @@ final class ClaudePopoutController: ObservableObject {
                         self.snoozedRequestKeys.insert(key)
                     }
                     ClaudeIslandModel.logger.notice("popout: notch closed by user")
+                    self.lastClosedAt = .now
                     self.finish(closeNotch: false)
                 }
             }

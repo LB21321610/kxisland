@@ -6,7 +6,7 @@
 //  Send, through the Accessibility API, the same way a person would. Approach
 //  adapted from Perch (MIT, github.com/asafofer/perch,
 //  Sources/Perch/ClaudeComposer.swift), changed for what the desktop app
-//  actually shows here (see docs/notch-chat-plan.md): sidebar rows are AXLinks,
+//  actually shows here (see docs/archive/plans/notch-chat-plan.md): sidebar rows are AXLinks,
 //  the labels are localised ("发送" / "Send"), the sidebar may be collapsed.
 //
 //  Every step is checked and the send is abandoned on any doubt: Send is only

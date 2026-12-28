@@ -213,3 +213,47 @@ struct QuotaSourceOptions: Codable, Equatable, Sendable {
         return text
     }
 }
+
+extension QuotaSourceKind {
+    /// The service's icon in Assets (AIIcons); nil when there is none.
+    /// `backend`: what a relay was found to run.
+    func iconName(backend: QuotaRelayBackend? = nil) -> String? {
+        switch self {
+        case .relay:
+            switch backend {
+            case .newAPI: return "newapi"
+            case .sub2API: return "sub2api"
+            case .oneAPI, nil: return nil
+            }
+        case .liteLLM, .custom, .synthetic: return nil
+        case .antigravity: return "antigravity"
+        case .geminiCLI, .geminiAPI: return "gemini"
+        case .grokCLI: return "grok"
+        // MiMo's own is two lines of small text, too small to read here.
+        case .miMoPlanCN, .miMoPlanSGP, .miMoAPI: return "xiaomi"
+        case .kimiCodeCN, .kimiCodeGlobal: return "kimi"
+        case .miniMaxCN, .miniMaxGlobal: return "minimax"
+        case .zhipuCN: return "zhipu"
+        case .zaiGlobal: return "zai"
+        case .stepPlan, .stepFun: return "stepfun"
+        case .copilot: return "githubcopilot"
+        case .openCodeGo: return "opencode"
+        case .mistral: return "mistral"
+        case .elevenLabs: return "elevenlabs"
+        case .deepSeek: return "deepseek"
+        case .moonshotCN, .moonshotGlobal: return "moonshot"
+        case .xAI: return "xai"
+        case .openRouter: return "openrouter"
+        case .vercel: return "vercel"
+        case .zenMux: return "zenmux"
+        case .novita: return "novita"
+        case .ppio: return "ppio"
+        case .deepInfra: return "deepinfra"
+        case .venice: return "venice"
+        case .poe: return "poe"
+        case .aimlAPI: return "aimlapi"
+        case .openAI: return "openai"
+        case .anthropic: return "anthropic"
+        }
+    }
+}

@@ -451,8 +451,11 @@ func disableSocketSigPipe(_ fileDescriptor: Int32) throws {
     }
 }
 
-func writeAll(_ data: Data, to fileDescriptor: Int32) throws {
+/// Gives up when the other side reads nothing for `stallTimeout` seconds, so
+/// one stopped process cannot hold up the bridge for everyone.
+func writeAll(_ data: Data, to fileDescriptor: Int32, stallTimeout: TimeInterval = 2) throws {
     var remaining = data[...]
+    var stalledSince: ContinuousClock.Instant?
 
     while !remaining.isEmpty {
         let bytesWritten = remaining.withUnsafeBytes { rawBuffer -> Int in
@@ -462,10 +465,16 @@ func writeAll(_ data: Data, to fileDescriptor: Int32) throws {
 
         if bytesWritten > 0 {
             remaining.removeFirst(bytesWritten)
+            stalledSince = nil
             continue
         }
 
         if bytesWritten == -1 && (errno == EAGAIN || errno == EWOULDBLOCK) {
+            let since = stalledSince ?? .now
+            stalledSince = since
+            guard since.duration(to: .now) < .seconds(stallTimeout) else {
+                throw BridgeTransportError.systemCallFailed("write", EAGAIN)
+            }
             usleep(1_000)
             continue
         }

@@ -236,20 +236,11 @@ struct ClaudePermissionCard: View {
                 .font(.callout)
                 .foregroundStyle(.gray)
                 .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
         }
 
         if !request.affectedPath.isEmpty {
-            ScrollView {
-                Text(request.affectedPath)
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
-            }
-            .scrollIndicators(.never)
-            .frame(maxHeight: 44)
-            .padding(6)
-            .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.08)))
+            ClaudeRequestText(text: request.affectedPath)
         }
     }
 
@@ -258,7 +249,7 @@ struct ClaudePermissionCard: View {
             if session.tool == .codex {
                 // Codex waits for the notch and shows no prompt of its own:
                 // "Later" would leave it stuck, so hand the request back.
-                Button("Answer in Codex") { ClaudeIslandModel.shared.handBackToCodex(sessionID: session.id) }
+                Button("Answer in Codex") { ClaudeIslandModel.shared.handBackToCodex(sessionID: session.id, requestID: request.id) }
                     .buttonStyle(.plain)
                     .font(.callout)
                     .foregroundStyle(.gray)
@@ -299,6 +290,46 @@ struct ClaudePermissionCard: View {
                 .keyboardShortcut(.defaultAction)
             }
         }
+    }
+}
+
+/// What is to be approved, as tall as the card allows. Says so when it does not
+/// all fit: overlay scroll bars are hidden until you scroll.
+private struct ClaudeRequestText: View {
+    let text: String
+    @State private var textHeight: CGFloat = 0
+    @State private var visibleHeight: CGFloat = 0
+
+    private var isCut: Bool { textHeight > visibleHeight + 1 }
+
+    var body: some View {
+        ScrollView {
+            Text(text)
+                .font(.system(.caption, design: .monospaced))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { textHeight = $0 }
+                // The last lines scroll clear of the label below.
+                .padding(.bottom, isCut ? 14 : 0)
+        }
+        .frame(maxHeight: max(textHeight, 1))
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { visibleHeight = $0 }
+        .padding(6)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.08)))
+        .overlay(alignment: .bottomTrailing) {
+            if isCut {
+                Label("Scroll to see all of it", systemImage: "chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background(Capsule().fill(ClaudeIslandStyle.attention))
+                    .padding(4)
+                    .allowsHitTesting(false)
+            }
+        }
+        .layoutPriority(1)
     }
 }
 

@@ -32,6 +32,7 @@ struct SettingsStage: View {
     @Default(.notchHeight) private var notchHeight
     @Default(.notchHeightMode) private var notchHeightMode
     @Default(.showCalendar) private var showCalendar
+    @Default(.showTodo) private var showTodo
     @Default(.boringShelf) private var shelfOn
     @Default(.enableSneakPeek) private var sneakPeek
     @Default(.sneakPeekStyles) private var sneakPeekStyle
@@ -148,7 +149,7 @@ struct SettingsStage: View {
                 return sneakPeekStyle == .standard ? Outline(width: 268, height: 58, top: 6, bottom: 16) : Outline(width: 470, height: 32)
             }
         case .calendar:
-            return showCalendar ? .open(430, 134) : .closed
+            return showCalendar || showTodo ? .open(430, 134) : .closed
         case .weather:
             guard sub == .weatherAlerts else { return .open(430, 128) }
             return weatherAlerts ? .line() : .closed
@@ -247,7 +248,7 @@ struct SettingsStage: View {
         case .music:
             if sub == .musicPlayback { StageMusicClosed() } else { StagePlayer() }
         case .calendar:
-            if showCalendar { StageCalendar() }
+            if showCalendar || showTodo { StageCalendar(showsCalendar: showCalendar, showsTodo: showTodo) }
         case .weather:
             if sub == .weatherAlerts {
                 if weatherAlerts {
@@ -313,14 +314,17 @@ struct SettingsStage: View {
                 .id(captionKey)
                 .transition(.opacity)
             if page == .start || page == .behaviour {
-                Button { demoRun += 1 } label: {
+                Button {
+                    demoRun += 1
+                    StageWallpaperRefresh.shared.request() // it sits on the picture, so people expect it to
+                } label: {
                     Image(systemName: "arrow.counterclockwise")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.85))
                         .contentShape(Rectangle().inset(by: -5))
                 }
                 .buttonStyle(.plain)
-                .help(Text("Play again"))
+                .help(Text("Play again and refresh the background"))
             }
         }
         .animation(.easeOut(duration: 0.2), value: captionKey)
@@ -351,7 +355,9 @@ struct SettingsStage: View {
             if sub != .musicPlayback { return "stage.caption.player" }
             guard musicActivity else { return "stage.caption.musicOff" }
             return sneakPeek ? "stage.caption.songChange" : "stage.caption.playing"
-        case .calendar: return showCalendar ? "stage.caption.calendar" : "stage.caption.calendarOff"
+        case .calendar:
+            if showCalendar { return "stage.caption.calendar" }
+            return showTodo ? "stage.caption.todo" : "stage.caption.calendarOff"
         case .weather:
             guard sub == .weatherAlerts else { return "stage.caption.weather" }
             return weatherAlerts ? "stage.caption.rain" : "stage.caption.rainOff"
@@ -369,7 +375,7 @@ struct SettingsStage: View {
 
     // MARK: Movement
 
-    /// Plays when the page opens, when one of its settings changes, and on "Play again".
+    /// Plays when the page opens, when one of its settings changes, and on its button.
     private var demoKey: String {
         guard page == .start || page == .behaviour else { return "none" }
         return "\(page.rawValue).\(demoRun)" + (page == .behaviour ? ".\(opensOnHover).\(hoverDelay)" : "")

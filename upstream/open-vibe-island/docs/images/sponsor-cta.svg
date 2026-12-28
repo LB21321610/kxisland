@@ -20,5 +20,5 @@
 
   <text x="440" y="128" text-anchor="middle" fill="#0D0D0F" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="34" font-weight="700">Your Product Here</text>
   <text x="440" y="166" text-anchor="middle" fill="#0D0D0F" fill-opacity="0.64" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="500">Reach macOS developers running AI coding agents daily</text>
-  <text x="440" y="204" text-anchor="middle" fill="#0D0D0F" fill-opacity="0.46" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, monospace" font-size="14" font-weight="500">Featured &amp; Standard README placements · EN + ZH · wdznb1@gmail.com</text>
+  <text x="440" y="204" text-anchor="middle" fill="#0D0D0F" fill-opacity="0.46" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, monospace" font-size="14" font-weight="500">Featured &amp; Standard README placements · EN + ZH</text>
 </svg>

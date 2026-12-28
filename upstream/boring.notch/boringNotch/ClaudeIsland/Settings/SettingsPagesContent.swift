@@ -215,10 +215,17 @@ private struct AddVisualizerSheet: View {
 struct CalendarSettings: View {
     @ObservedObject private var calendarManager = CalendarManager.shared
     @Default(.showCalendar) private var showCalendar
+    @Default(.showTodo) private var showTodo
 
     var body: some View {
         SettingsSection {
             SettingsDefaultsToggle("Show calendar", .showCalendar)
+            SettingsDefaultsToggle("Show to-do list", .showTodo,
+                                   detail: "Your Apple Reminders on the Home tab: add, tick off. With the calendar on too, a switch goes between them.") { isOn in
+                guard isOn else { return }
+                Defaults[.homeSideMode] = .todo // what was just turned on is what shows
+                TodoModel.shared.requestAccess()
+            }
             SettingsDefaultsToggle("Hide completed reminders", .hideCompletedReminders)
             SettingsDefaultsToggle("Hide all-day events", .hideAllDayEvents)
             SettingsDefaultsToggle("Always show full event titles", .showFullEventTitles)
@@ -233,14 +240,14 @@ struct CalendarSettings: View {
             if calendarManager.calendarAuthorizationStatus != .fullAccess {
                 denied("Calendar access is denied. Please enable it in System Settings.", button: "Open Calendar Settings", pane: "Privacy_Calendars")
             } else {
-                list(calendarManager.eventCalendars)
+                list(calendarManager.eventCalendars, isUsed: showCalendar)
             }
         }
         SettingsSection("Reminders") {
             if calendarManager.reminderAuthorizationStatus != .fullAccess {
                 denied("Reminder access is denied. Please enable it in System Settings.", button: "Open Reminder Settings", pane: "Privacy_Reminders")
             } else {
-                list(calendarManager.reminderLists)
+                list(calendarManager.reminderLists, isUsed: showCalendar || showTodo)
             }
         }
     }
@@ -253,7 +260,7 @@ struct CalendarSettings: View {
         .padding(.vertical, 4)
     }
 
-    private func list(_ calendars: [CalendarModel]) -> some View {
+    private func list(_ calendars: [CalendarModel], isUsed: Bool) -> some View {
         ForEach(calendars, id: \.id) { calendar in
             HStack(spacing: 9) {
                 Circle().fill(lighterColor(from: calendar.color)).frame(width: 9, height: 9)
@@ -268,8 +275,8 @@ struct CalendarSettings: View {
                     .settingsSwitch()
             }
             .padding(.vertical, 7)
-            .opacity(showCalendar ? 1 : 0.45)
-            .disabled(!showCalendar)
+            .opacity(isUsed ? 1 : 0.45)
+            .disabled(!isUsed)
         }
     }
 }

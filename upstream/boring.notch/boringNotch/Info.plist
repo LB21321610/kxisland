@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>Boring Notch reads only the sound of the app playing music so the notch audio bars move with it. Nothing is recorded, saved or uploaded.</string>
+	<string>kxisland reads only the sound of the app playing music so the notch audio bars move with it. Nothing is recorded, saved or uploaded.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

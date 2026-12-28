@@ -14,8 +14,6 @@ struct ClaudeSettingsView: View {
     @ObservedObject private var setup = ClaudeHookSetup.shared
     @ObservedObject private var codexSetup = CodexHookSetup.shared
     @State private var confirmCodexInstall = false
-    @AppStorage(ClaudeQuotaSettings.closedProviderKey) private var closedProvider: QuotaProviderChoice = .claude
-    @AppStorage(ClaudeQuotaSettings.tabProviderKey) private var tabProvider: QuotaProviderChoice = .claude
     @AppStorage(ClaudeQuotaSettings.useCodexAccountKey) private var useCodexAccount = true
     @AppStorage(ClaudeQuotaSettings.planKey) private var claudePlan: ClaudePlanChoice = .auto
     @ObservedObject private var model = ClaudeIslandModel.shared
@@ -25,7 +23,6 @@ struct ClaudeSettingsView: View {
     @AppStorage(ClaudeCompletionSettings.styleKey) private var completionStyle: ClaudeCompletionStyle = ClaudeCompletionSettings.style
     @AppStorage(ClaudePopoutSettings.completionSecondsKey) private var completionSeconds = 5
     @ObservedObject private var quota = ClaudeQuotaModel.shared
-    @ObservedObject private var quotaSources = QuotaSourceModel.shared
     @ObservedObject private var cost = ClaudeCostModel.shared
     @AppStorage(ClaudeQuotaSettings.enabledKey) private var quotaEnabled = true
     @AppStorage(ClaudeQuotaSettings.windowKey) private var quotaWindow: ClaudeQuotaWindowChoice = .both
@@ -204,14 +201,12 @@ struct ClaudeSettingsView: View {
 
     @ViewBuilder
     private var usage: some View {
+        QuotaPickerSettingsSection(place: .closedNotch)
+
         SettingsSection("In the closed notch") {
             SettingsToggle("Show usage in the closed notch", isOn: $quotaEnabled)
             Group {
                 SettingsToggle("Also show usage when the notch is idle", isOn: $quotaShowWhenIdle)
-                SettingsRow("Closed notch shows", title: Text("Tool")) {
-                    SettingsChoice(selection: $closedProvider, options: providerOptions(closedProvider)) { Text($0.title) }
-                }
-                if closedProvider == .sources { QuotaSlotSettingsRows() }
                 SettingsRow("Style", info: "Rings are as wide as the album art, so the closed notch covers less of the menu bar. Bars also show the window (5H / 7D).") {
                     SettingsChoice(selection: $quotaStyle, options: ClaudeQuotaGaugeStyle.allCases) { Text($0.title) }
                 }
@@ -235,10 +230,9 @@ struct ClaudeSettingsView: View {
             .disabled(!quotaEnabled)
         }
 
+        QuotaPickerSettingsSection(place: .usageTab)
+
         SettingsSection("In the Usage tab") {
-            SettingsRow("Usage tab shows", title: Text("Tool")) {
-                SettingsChoice(selection: $tabProvider, options: providerOptions(tabProvider)) { Text($0.title) }
-            }
             SettingsRow("Claude plan", info: "For the plan suggestion in the Usage tab (Quota record). Automatic reads it from Claude Code's login. Suggestions only: nothing is bought or changed.") {
                 SettingsMenu(label: "Claude plan", selection: $claudePlan) {
                     ForEach(ClaudePlanChoice.allCases) { choice in
@@ -291,9 +285,9 @@ struct ClaudeSettingsView: View {
         SettingsSection("Where Codex's numbers come from") {
             SettingsRow("Current Codex usage", title: Text("Current")) {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
-                    status(quota.closedShows(.codex) || tabProvider.showsCodex || lowUsageAlert || usedUpSound
+                    status(quota.closedShown.contains(.codex) || quota.tabShown.contains(.codex) || lowUsageAlert || usedUpSound
                         ? Self.codexSummary(quota.codexSnapshot, source: quota.codexSource, failure: useCodexAccount ? quota.codexAccountFailure : nil, now: context.date)
-                        : String(localized: "Not read: choose Codex or Both above to show it"))
+                        : String(localized: "Not read: choose Codex above to show it"))
                 }
             }
             SettingsToggle(
@@ -304,10 +298,6 @@ struct ClaudeSettingsView: View {
     }
 
     /// "Other AI" is offered once a service was added (or while it is chosen).
-    private func providerOptions(_ current: QuotaProviderChoice) -> [QuotaProviderChoice] {
-        QuotaProviderChoice.allCases.filter { $0 != .sources || current == .sources || !quotaSources.sources.isEmpty }
-    }
-
     private func status(_ text: String, tint: Color = .secondary) -> some View {
         Text(verbatim: text)
             .font(.system(size: 12))

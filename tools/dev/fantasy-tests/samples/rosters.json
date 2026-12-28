@@ -1,0 +1,1340 @@
+{
+ "id": 1234567,
+ "seasonId": 2027,
+ "scoringPeriodId": 65,
+ "status": {
+  "currentMatchupPeriod": 10,
+  "latestScoringPeriod": 66,
+  "firstScoringPeriod": 1,
+  "finalScoringPeriod": 174,
+  "isActive": true
+ },
+ "schedule": [
+  {
+   "id": 46,
+   "matchupPeriodId": 10,
+   "playoffTierType": "NONE",
+   "winner": "UNDECIDED",
+   "home": {
+    "teamId": 1,
+    "totalPoints": 501.5,
+    "adjustment": 0.0,
+    "pointsByScoringPeriod": {
+     "63": 150.0,
+     "64": 180.5,
+     "65": 171.0,
+     "66": 0.0
+    },
+    "totalPointsLive": 519.5,
+    "rosterForCurrentScoringPeriod": {
+     "appliedStatTotal": 0.0,
+     "entries": [
+      {
+       "playerId": 9001,
+       "lineupSlotId": 12,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9001,
+        "appliedStatTotal": 44.0,
+        "player": {
+         "id": 9001,
+         "fullName": "Victor Wembanyama",
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          },
+          {
+           "id": "05401910169",
+           "statSourceId": 0,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 20.0,
+            "1": 2.0,
+            "2": 1.0,
+            "3": 3.0,
+            "6": 10.0,
+            "11": 3.0,
+            "13": 7.0,
+            "14": 14.0,
+            "15": 5.0,
+            "16": 6.0,
+            "17": 1.0
+           },
+           "appliedTotal": 44.0
+          }
+         ]
+        }
+       }
+      },
+      {
+       "playerId": 9002,
+       "lineupSlotId": 13,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9002,
+        "appliedStatTotal": 0.0,
+        "player": {
+         "id": 9002,
+         "fullName": "Jayson Tatum",
+         "injured": true,
+         "injuryStatus": "OUT",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          }
+         ]
+        }
+       }
+      },
+      {
+       "playerId": 9003,
+       "lineupSlotId": 11,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9003,
+        "appliedStatTotal": 14.0,
+        "player": {
+         "id": 9003,
+         "fullName": "Mikal Bridges",
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          },
+          {
+           "id": "05401910169",
+           "statSourceId": 0,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 9.0,
+            "1": 0.0,
+            "2": 0.0,
+            "3": 2.0,
+            "6": 3.0,
+            "11": 1.0,
+            "13": 4.0,
+            "14": 9.0,
+            "15": 0.0,
+            "16": 0.0,
+            "17": 1.0
+           },
+           "appliedTotal": 14.0
+          }
+         ]
+        }
+       }
+      },
+      {
+       "playerId": 9004,
+       "lineupSlotId": 2,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9004,
+        "appliedStatTotal": 81.0,
+        "player": {
+         "id": 9004,
+         "fullName": "Cooper Flagg",
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          },
+          {
+           "id": "05401910169",
+           "statSourceId": 0,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 39.0,
+            "1": 1.0,
+            "2": 1.0,
+            "3": 15.0,
+            "6": 7.0,
+            "11": 5.0,
+            "13": 9.0,
+            "14": 18.0,
+            "15": 19.0,
+            "16": 23.0,
+            "17": 2.0
+           },
+           "appliedTotal": 81.0
+          }
+         ]
+        }
+       }
+      },
+      {
+       "playerId": 9005,
+       "lineupSlotId": 0,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9005,
+        "appliedStatTotal": 31.0,
+        "player": {
+         "id": 9005,
+         "fullName": "Trae Young",
+         "injured": true,
+         "injuryStatus": "DAY_TO_DAY",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          },
+          {
+           "id": "05401910169",
+           "statSourceId": 0,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 18.0,
+            "1": 0.0,
+            "2": 0.0,
+            "3": 8.0,
+            "6": 2.0,
+            "11": 4.0,
+            "13": 6.0,
+            "14": 15.0,
+            "15": 5.0,
+            "16": 5.0,
+            "17": 1.0
+           },
+           "appliedTotal": 31.0
+          }
+         ]
+        }
+       }
+      },
+      {
+       "playerId": 9006,
+       "lineupSlotId": 4,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9006,
+        "appliedStatTotal": 25.0,
+        "player": {
+         "id": 9006,
+         "fullName": "Rudy Gobert",
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          },
+          {
+           "id": "05401910169",
+           "statSourceId": 0,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 8.0,
+            "1": 2.0,
+            "2": 0.0,
+            "3": 1.0,
+            "6": 12.0,
+            "11": 1.0,
+            "13": 4.0,
+            "14": 6.0,
+            "15": 0.0,
+            "16": 2.0,
+            "17": 0.0
+           },
+           "appliedTotal": 25.0
+          }
+         ]
+        }
+       }
+      },
+      {
+       "playerId": 9007,
+       "lineupSlotId": 1,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9007,
+        "appliedStatTotal": 0.0,
+        "player": {
+         "id": 9007,
+         "fullName": "Desmond Bane",
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          }
+         ]
+        }
+       }
+      },
+      {
+       "playerId": 9008,
+       "lineupSlotId": 3,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9008,
+        "appliedStatTotal": 0.0,
+        "player": {
+         "id": 9008,
+         "fullName": "Jalen Johnson",
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          },
+          {
+           "id": "05401910169",
+           "statSourceId": 0,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 0.0,
+            "1": 0.0,
+            "2": 0.0,
+            "3": 0.0,
+            "6": 0.0,
+            "11": 0.0,
+            "13": 0.0,
+            "14": 0.0,
+            "15": 0.0,
+            "16": 0.0,
+            "17": 0.0
+           },
+           "appliedTotal": 0.0
+          }
+         ]
+        }
+       }
+      },
+      {
+       "playerId": 9009,
+       "lineupSlotId": 11,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9009,
+        "appliedStatTotal": 20.0,
+        "player": {
+         "id": 9009,
+         "fullName": "Naz Reid",
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          },
+          {
+           "id": "05401910169",
+           "statSourceId": 0,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 12.0,
+            "1": 1.0,
+            "2": 0.0,
+            "3": 1.0,
+            "6": 4.0,
+            "11": 1.0,
+            "13": 5.0,
+            "14": 10.0,
+            "15": 0.0,
+            "16": 0.0,
+            "17": 2.0
+           },
+           "appliedTotal": 20.0
+          }
+         ]
+        }
+       }
+      }
+     ]
+    },
+    "rosterForMatchupPeriod": {
+     "appliedStatTotal": 0.0,
+     "entries": [
+      {
+       "playerId": 9006,
+       "lineupSlotId": 0,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9006,
+        "appliedStatTotal": 80.0,
+        "player": {
+         "id": 9006,
+         "fullName": "Rudy Gobert",
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          },
+          {
+           "id": "05401910169",
+           "statSourceId": 0,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 24.0,
+            "1": 5.0,
+            "2": 1.0,
+            "3": 3.0,
+            "6": 36.0,
+            "11": 3.0,
+            "13": 12.0,
+            "14": 18.0,
+            "15": 0.0,
+            "16": 4.0,
+            "17": 0.0
+           },
+           "appliedTotal": 80.0
+          },
+          {
+           "id": "002027",
+           "statSourceId": 0,
+           "statSplitTypeId": 0,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 900.0,
+            "1": 50.0,
+            "2": 50.0,
+            "3": 200.0,
+            "6": 200.0,
+            "11": 90.0,
+            "13": 300.0,
+            "14": 600.0,
+            "15": 200.0,
+            "16": 250.0,
+            "17": 100.0
+           },
+           "appliedTotal": 2000.0
+          }
+         ]
+        }
+       }
+      },
+      {
+       "playerId": 9004,
+       "lineupSlotId": 0,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9004,
+        "appliedStatTotal": 181.0,
+        "player": {
+         "id": 9004,
+         "fullName": "Cooper Flagg",
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          },
+          {
+           "id": "05401910169",
+           "statSourceId": 0,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 88.0,
+            "1": 2.0,
+            "2": 3.0,
+            "3": 30.0,
+            "6": 20.0,
+            "11": 9.0,
+            "13": 24.0,
+            "14": 50.0,
+            "15": 36.0,
+            "16": 44.0,
+            "17": 4.0
+           },
+           "appliedTotal": 181.0
+          },
+          {
+           "id": "002027",
+           "statSourceId": 0,
+           "statSplitTypeId": 0,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 900.0,
+            "1": 50.0,
+            "2": 50.0,
+            "3": 200.0,
+            "6": 200.0,
+            "11": 90.0,
+            "13": 300.0,
+            "14": 600.0,
+            "15": 200.0,
+            "16": 250.0,
+            "17": 100.0
+           },
+           "appliedTotal": 2000.0
+          }
+         ]
+        }
+       }
+      },
+      {
+       "playerId": 9020,
+       "lineupSlotId": 0,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9020,
+        "appliedStatTotal": 80.0,
+        "player": {
+         "id": 9020,
+         "fullName": "Dropped Player",
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          },
+          {
+           "id": "05401910169",
+           "statSourceId": 0,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 40.0,
+            "1": 1.0,
+            "2": 2.0,
+            "3": 8.0,
+            "6": 10.0,
+            "11": 4.0,
+            "13": 15.0,
+            "14": 30.0,
+            "15": 8.0,
+            "16": 9.0,
+            "17": 2.0
+           },
+           "appliedTotal": 80.0
+          },
+          {
+           "id": "002027",
+           "statSourceId": 0,
+           "statSplitTypeId": 0,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 900.0,
+            "1": 50.0,
+            "2": 50.0,
+            "3": 200.0,
+            "6": 200.0,
+            "11": 90.0,
+            "13": 300.0,
+            "14": 600.0,
+            "15": 200.0,
+            "16": 250.0,
+            "17": 100.0
+           },
+           "appliedTotal": 2000.0
+          }
+         ]
+        }
+       }
+      },
+      {
+       "playerId": 9005,
+       "lineupSlotId": 0,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9005,
+        "appliedStatTotal": 31.0,
+        "player": {
+         "id": 9005,
+         "fullName": "Trae Young",
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          },
+          {
+           "id": "05401910169",
+           "statSourceId": 0,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 18.0,
+            "1": 0.0,
+            "2": 0.0,
+            "3": 8.0,
+            "6": 2.0,
+            "11": 4.0,
+            "13": 6.0,
+            "14": 15.0,
+            "15": 5.0,
+            "16": 5.0,
+            "17": 1.0
+           },
+           "appliedTotal": 31.0
+          },
+          {
+           "id": "002027",
+           "statSourceId": 0,
+           "statSplitTypeId": 0,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 900.0,
+            "1": 50.0,
+            "2": 50.0,
+            "3": 200.0,
+            "6": 200.0,
+            "11": 90.0,
+            "13": 300.0,
+            "14": 600.0,
+            "15": 200.0,
+            "16": 250.0,
+            "17": 100.0
+           },
+           "appliedTotal": 2000.0
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   "away": {
+    "teamId": 2,
+    "totalPoints": 413.0,
+    "adjustment": 0.0,
+    "pointsByScoringPeriod": {
+     "63": 120.0,
+     "64": 133.0,
+     "65": 160.0,
+     "66": 0.0
+    },
+    "totalPointsLive": 413.0,
+    "rosterForCurrentScoringPeriod": {
+     "appliedStatTotal": 0.0,
+     "entries": [
+      {
+       "playerId": 9102,
+       "lineupSlotId": 0,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9102,
+        "appliedStatTotal": 160.0,
+        "player": {
+         "id": 9102,
+         "fullName": "Player 2",
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          },
+          {
+           "id": "05401910169",
+           "statSourceId": 0,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 30.0,
+            "1": 1.0,
+            "2": 1.0,
+            "3": 5.0,
+            "6": 5.0,
+            "11": 2.0,
+            "13": 10.0,
+            "14": 20.0,
+            "15": 8.0,
+            "16": 9.0,
+            "17": 2.0
+           },
+           "appliedTotal": 160.0
+          }
+         ]
+        }
+       }
+      }
+     ]
+    },
+    "rosterForMatchupPeriod": {
+     "appliedStatTotal": 0.0,
+     "entries": [
+      {
+       "playerId": 9102,
+       "lineupSlotId": 0,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9102,
+        "appliedStatTotal": 300.0,
+        "player": {
+         "id": 9102,
+         "fullName": "Player 2",
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          },
+          {
+           "id": "05401910169",
+           "statSourceId": 0,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 60.0,
+            "1": 2.0,
+            "2": 2.0,
+            "3": 10.0,
+            "6": 10.0,
+            "11": 4.0,
+            "13": 20.0,
+            "14": 40.0,
+            "15": 16.0,
+            "16": 18.0,
+            "17": 4.0
+           },
+           "appliedTotal": 300.0
+          },
+          {
+           "id": "002027",
+           "statSourceId": 0,
+           "statSplitTypeId": 0,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 900.0,
+            "1": 50.0,
+            "2": 50.0,
+            "3": 200.0,
+            "6": 200.0,
+            "11": 90.0,
+            "13": 300.0,
+            "14": 600.0,
+            "15": 200.0,
+            "16": 250.0,
+            "17": 100.0
+           },
+           "appliedTotal": 2000.0
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": 47,
+   "matchupPeriodId": 10,
+   "playoffTierType": "NONE",
+   "winner": "UNDECIDED",
+   "home": {
+    "teamId": 3,
+    "totalPoints": 575.0,
+    "adjustment": 0.0,
+    "pointsByScoringPeriod": {
+     "63": 210.0,
+     "64": 175.0,
+     "65": 190.0,
+     "66": 0.0
+    },
+    "totalPointsLive": 575.0,
+    "rosterForCurrentScoringPeriod": {
+     "appliedStatTotal": 0.0,
+     "entries": [
+      {
+       "playerId": 9103,
+       "lineupSlotId": 0,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9103,
+        "appliedStatTotal": 190.0,
+        "player": {
+         "id": 9103,
+         "fullName": "Player 3",
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          },
+          {
+           "id": "05401910169",
+           "statSourceId": 0,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 30.0,
+            "1": 1.0,
+            "2": 1.0,
+            "3": 5.0,
+            "6": 5.0,
+            "11": 2.0,
+            "13": 10.0,
+            "14": 20.0,
+            "15": 8.0,
+            "16": 9.0,
+            "17": 2.0
+           },
+           "appliedTotal": 190.0
+          }
+         ]
+        }
+       }
+      }
+     ]
+    },
+    "rosterForMatchupPeriod": {
+     "appliedStatTotal": 0.0,
+     "entries": [
+      {
+       "playerId": 9103,
+       "lineupSlotId": 0,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9103,
+        "appliedStatTotal": 300.0,
+        "player": {
+         "id": 9103,
+         "fullName": "Player 3",
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          },
+          {
+           "id": "05401910169",
+           "statSourceId": 0,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 60.0,
+            "1": 2.0,
+            "2": 2.0,
+            "3": 10.0,
+            "6": 10.0,
+            "11": 4.0,
+            "13": 20.0,
+            "14": 40.0,
+            "15": 16.0,
+            "16": 18.0,
+            "17": 4.0
+           },
+           "appliedTotal": 300.0
+          },
+          {
+           "id": "002027",
+           "statSourceId": 0,
+           "statSplitTypeId": 0,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 900.0,
+            "1": 50.0,
+            "2": 50.0,
+            "3": 200.0,
+            "6": 200.0,
+            "11": 90.0,
+            "13": 300.0,
+            "14": 600.0,
+            "15": 200.0,
+            "16": 250.0,
+            "17": 100.0
+           },
+           "appliedTotal": 2000.0
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   "away": {
+    "teamId": 6,
+    "totalPoints": 394.0,
+    "adjustment": 0.0,
+    "pointsByScoringPeriod": {
+     "63": 99.0,
+     "64": 140.0,
+     "65": 155.0,
+     "66": 0.0
+    },
+    "totalPointsLive": 394.0,
+    "rosterForCurrentScoringPeriod": {
+     "appliedStatTotal": 0.0,
+     "entries": [
+      {
+       "playerId": 9106,
+       "lineupSlotId": 0,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9106,
+        "appliedStatTotal": 155.0,
+        "player": {
+         "id": 9106,
+         "fullName": "Player 6",
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          },
+          {
+           "id": "05401910169",
+           "statSourceId": 0,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 65,
+           "seasonId": 2027,
+           "stats": {
+            "0": 30.0,
+            "1": 1.0,
+            "2": 1.0,
+            "3": 5.0,
+            "6": 5.0,
+            "11": 2.0,
+            "13": 10.0,
+            "14": 20.0,
+            "15": 8.0,
+            "16": 9.0,
+            "17": 2.0
+           },
+           "appliedTotal": 155.0
+          }
+         ]
+        }
+       }
+      }
+     ]
+    },
+    "rosterForMatchupPeriod": {
+     "appliedStatTotal": 0.0,
+     "entries": [
+      {
+       "playerId": 9106,
+       "lineupSlotId": 0,
+       "injuryStatus": "NORMAL",
+       "playerPoolEntry": {
+        "id": 9106,
+        "appliedStatTotal": 300.0,
+        "player": {
+         "id": 9106,
+         "fullName": "Player 6",
+         "injured": false,
+         "injuryStatus": "ACTIVE",
+         "stats": [
+          {
+           "id": "11",
+           "statSourceId": 1,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 99.0,
+            "1": 9.0,
+            "2": 9.0,
+            "3": 9.0,
+            "6": 9.0,
+            "11": 9.0,
+            "13": 9.0,
+            "14": 9.0,
+            "15": 9.0,
+            "16": 9.0,
+            "17": 9.0
+           },
+           "appliedTotal": 99.0
+          },
+          {
+           "id": "05401910169",
+           "statSourceId": 0,
+           "statSplitTypeId": 5,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 60.0,
+            "1": 2.0,
+            "2": 2.0,
+            "3": 10.0,
+            "6": 10.0,
+            "11": 4.0,
+            "13": 20.0,
+            "14": 40.0,
+            "15": 16.0,
+            "16": 18.0,
+            "17": 4.0
+           },
+           "appliedTotal": 300.0
+          },
+          {
+           "id": "002027",
+           "statSourceId": 0,
+           "statSplitTypeId": 0,
+           "scoringPeriodId": 0,
+           "seasonId": 2027,
+           "stats": {
+            "0": 900.0,
+            "1": 50.0,
+            "2": 50.0,
+            "3": 200.0,
+            "6": 200.0,
+            "11": 90.0,
+            "13": 300.0,
+            "14": 600.0,
+            "15": 200.0,
+            "16": 250.0,
+            "17": 100.0
+           },
+           "appliedTotal": 2000.0
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

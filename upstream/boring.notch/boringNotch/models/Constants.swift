@@ -109,6 +109,9 @@ extension Defaults.Keys {
     static let showNotHumanFace = Key<Bool>("showNotHumanFace", default: false)
     static let tileShowLabels = Key<Bool>("tileShowLabels", default: false)
     static let showCalendar = Key<Bool>("showCalendar", default: false)
+    // kxisland: the to-do list (Apple Reminders) in the calendar's place on Home; with both on, a switch.
+    static let showTodo = Key<Bool>("kxislandShowTodo", default: false)
+    static let homeSideMode = Key<HomeSideMode>("kxislandHomeSideMode", default: .calendar)
     static let hideCompletedReminders = Key<Bool>("hideCompletedReminders", default: true)
     static let sliderColor = Key<SliderColorEnum>(
         "sliderUseAlbumArtColor",
@@ -175,6 +178,8 @@ extension Defaults.Keys {
     
     // MARK: Calendar
     static let calendarSelectionState = Key<CalendarSelectionState>("calendarSelectionState", default: .all)
+    // kxisland: what that choice covers ("events", "reminders"); see TodoRules.selection.
+    static let calendarSelectionKinds = Key<Set<String>?>("kxislandCalendarSelectionKinds", default: nil)
     static let hideAllDayEvents = Key<Bool>("hideAllDayEvents", default: false)
     static let showFullEventTitles = Key<Bool>("showFullEventTitles", default: false)
     static let autoScrollToNextEvent = Key<Bool>("autoScrollToNextEvent", default: true)

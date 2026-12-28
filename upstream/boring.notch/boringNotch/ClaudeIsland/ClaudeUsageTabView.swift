@@ -16,14 +16,16 @@ struct ClaudeUsageTabView: View {
     @ObservedObject private var quota = ClaudeQuotaModel.shared
     @ObservedObject private var cost = ClaudeCostModel.shared
     @ObservedObject private var sources = QuotaSourceModel.shared
-    /// The page of the sources added in Settings, opened with the button in the top row.
-    @State private var showsSources = false
+    /// The AIs to show open with a button in the top row, and from there all sources added in Settings.
+    private enum Page { case usage, picker, sources }
+    @State private var page = Page.usage
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            if quota.tabProvider == .sources || (showsSources && !sources.sources.isEmpty) {
-                QuotaSourcesPage(palette: quota.palette, now: context.date,
-                                 onBack: quota.tabProvider == .sources ? nil : { showsSources = false })
+            if page == .picker {
+                QuotaPickerPage(onShowSources: { page = .sources }, onBack: { page = .usage })
+            } else if page == .sources, !sources.sources.isEmpty {
+                QuotaSourcesPage(palette: quota.palette, now: context.date) { page = .usage }
             } else {
             ClaudeUsageTabContent(
                 snapshot: quota.snapshot,
@@ -35,7 +37,7 @@ struct ClaudeUsageTabView: View {
                 summary: cost.summary,
                 isScanning: cost.isScanning,
                 pricingStatus: cost.pricingStatus,
-                provider: quota.tabProvider,
+                shown: quota.tabShown,
                 codex: quota.codexSnapshot,
                 codexSource: quota.codexSource,
                 codexStale: quota.isCodexStale(now: context.date),
@@ -44,22 +46,31 @@ struct ClaudeUsageTabView: View {
                 planAdvice: quota.planAdvice(now: context.date),
                 now: context.date,
                 onRefresh: {
-                    ClaudeQuotaModel.shared.reloadNow(reason: "usage tab", userInitiated: true)
-                    ClaudeCostModel.shared.scan(reason: "refresh button")
+                    ClaudeQuotaModel.shared.reloadNow(reason: "usage tab", userInitiated: true, onlyInTab: true)
+                    if quota.tabShown.contains(.claude) { ClaudeCostModel.shared.scan(reason: "refresh button") }
+                    if showsSource { sources.refreshNow() }
                 },
-                onShowSources: sources.sources.isEmpty ? nil : { showsSources = true }
+                onPick: { page = .picker }
             )
             }
         }
         .onAppear {
             ClaudeQuotaModel.shared.setUsageTabVisible(true)
             ClaudeCostModel.shared.setTabVisible(true)
+            if showsSource { sources.refresh() }
         }
+        #if DEBUG
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("kxisland.debugUsagePage"))) { note in
+            page = note.object as? String == "picker" ? .picker : note.object as? String == "sources" ? .sources : .usage
+        }
+        #endif
         .onDisappear {
             ClaudeQuotaModel.shared.setUsageTabVisible(false)
             ClaudeCostModel.shared.setTabVisible(false)
         }
     }
+
+    private var showsSource: Bool { quota.tabShown.contains { $0.sourceID != nil } }
 }
 
 /// The tab's content from plain values (previews use it directly).
@@ -73,7 +84,7 @@ struct ClaudeUsageTabContent: View {
     let summary: ClaudeCostSummary?
     let isScanning: Bool
     let pricingStatus: ModelsDevCatalogCache.Status
-    var provider: QuotaProviderChoice = .claude
+    var shown: [QuotaShownAI] = [.claude]
     var codex: CodexQuotaSnapshot? = nil
     var codexSource: String? = nil
     var codexStale = false
@@ -84,8 +95,8 @@ struct ClaudeUsageTabContent: View {
     var planAdvice: ClaudePlanAdvice? = nil
     let now: Date
     let onRefresh: () -> Void
-    /// Opens the page of other AI sources; nil when none was added.
-    var onShowSources: (() -> Void)? = nil
+    /// Opens the choice of the shown AIs.
+    var onPick: (() -> Void)? = nil
     @AppStorage(ClaudeUsageRightPane.key) private var rightPane: ClaudeUsageRightPane = .cost
     /// The page on screen. Follows `rightPane` inside an animation: a change
     /// of the stored setting alone reaches the view outside the click's
@@ -95,20 +106,22 @@ struct ClaudeUsageTabContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if provider == .codex {
+        if shown == [.codex] {
             codexOnly
-        } else {
+        } else if shown.contains(.claude) {
             claudeLayout
+        } else {
+            othersLayout
         }
     }
 
     private var claudeLayout: some View {
         HStack(alignment: .top, spacing: 14) {
             Group {
-                if provider == .both {
-                    bothColumn
-                } else {
+                if shown == [.claude] {
                     quotaColumn
+                } else {
+                    severalColumn
                 }
             }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -157,47 +170,81 @@ struct ClaudeUsageTabContent: View {
         }
     }
 
-    // MARK: Codex
+    // MARK: Several AIs
 
-    /// Claude's two windows, then Codex's, each row tagged with its tool.
-    private var bothColumn: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Spacer(minLength: 0)
-            let claudeRowCount = snapshot?.fiveHour == nil && snapshot?.sevenDay == nil ? 1 : 2
-            let roomy = claudeRowCount + max(1, codexRows.count) <= 3
-            VStack(alignment: .leading, spacing: 7) {
-                Group {
-                    if snapshot?.fiveHour == nil && snapshot?.sevenDay == nil {
-                        ClaudeUsageBarRow(content: tagged(.missing(label: noClaudeDataText), .claudeCode), palette: palette)
-                    } else {
-                        ClaudeUsageBarRow(content: tagged(fiveHourRow, .claudeCode, roomy: roomy), palette: palette)
-                        ClaudeUsageBarRow(content: tagged(weekRow, .claudeCode), palette: palette)
-                    }
-                }
-                .opacity(isStale ? 0.4 : 1)
-                Group {
-                    let rows = codexRows
-                    if rows.isEmpty {
-                        ClaudeUsageBarRow(content: tagged(.missing(label: String(localized: "No Codex usage data")), .codex), palette: palette)
-                    } else {
-                        ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                            ClaudeUsageBarRow(content: tagged(row, .codex, roomy: roomy), palette: palette)
-                        }
-                    }
-                }
-                .opacity(codexStale ? 0.4 : 1)
-            }
-            .animation(.easeInOut(duration: 0.5), value: isStale || codexStale)
-            Spacer(minLength: 0)
+    /// Claude and others beside the cost column: one below the other, in the
+    /// chosen order, scrolling when they do not fit.
+    private var severalColumn: some View {
+        let list = VStack(alignment: .leading, spacing: 7) {
+            ForEach(shown, id: \.self) { block($0) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        return ViewThatFits(in: .vertical) {
+            list.frame(maxHeight: .infinity)
+            QuotaScroll { list }
+        }
+    }
+
+    /// Several AIs without Claude, or one source: the full width, two to a row.
+    private var othersLayout: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                Text("Usage")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.white)
+                Spacer(minLength: 6)
+                pageButtons
+            }
+            .frame(height: 16)
+            QuotaScroll {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 28, alignment: .top), count: min(2, shown.count)),
+                          alignment: .leading, spacing: 14) {
+                    ForEach(shown, id: \.self) { block($0) }
+                }
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.top, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .transition(.opacity)
+    }
+
+    /// One AI's rows, each Claude and Codex row tagged with its tool.
+    @ViewBuilder
+    private func block(_ ai: QuotaShownAI) -> some View {
+        switch ai {
+        case .claude:
+            let hasData = snapshot?.fiveHour != nil || snapshot?.sevenDay != nil
+            rows(hasData ? [fiveHourRow, weekRow] : [.missing(label: noClaudeDataText)], .claudeCode, isStale: isStale)
+        case .codex:
+            rows(codexRows.isEmpty ? [.missing(label: String(localized: "No Codex usage data"))] : codexRows, .codex, isStale: codexStale)
+        case let .source(id, _):
+            QuotaChosenSource(id: id, palette: palette, now: now)
+        }
+    }
+
+    private func rows(_ rows: [ClaudeUsageBarRow.Content], _ tool: AgentTool, isStale: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                ClaudeUsageBarRow(content: tagged(row, tool, roomy: isRoomy), palette: palette)
+            }
+        }
+        .opacity(isStale ? 0.4 : 1)
+        .animation(.easeInOut(duration: 0.5), value: isStale)
+    }
+
+    /// Claude and Codex with three rows or fewer.
+    private var isRoomy: Bool {
+        shown.allSatisfy { $0.sourceID == nil }
+            && (snapshot?.fiveHour == nil && snapshot?.sevenDay == nil ? 1 : 2) + max(1, codexRows.count) <= 3
     }
 
     private var noClaudeDataText: String {
         accountStatus == .ok || accountStatus == .idle ? String(localized: "No quota data") : accountStatus.summary
     }
 
-    /// Both tools. Up to three rows keep the forecast line under the bar; four
-    /// rows have no room for it, so a run-out time takes the place of the
+    /// Up to three rows keep the forecast line under the bar; more rows have
+    /// no room for it, so a run-out time takes the place of the
     /// reset countdown ("lasts until the reset" is left out).
     private func tagged(_ content: ClaudeUsageBarRow.Content, _ tool: AgentTool, roomy: Bool = true) -> ClaudeUsageBarRow.Content {
         var content = content
@@ -208,6 +255,8 @@ struct ClaudeUsageTabContent: View {
         }
         return content
     }
+
+    // MARK: Codex
 
     /// Codex alone: its windows, its plan and where the numbers came from.
     private var codexOnly: some View {
@@ -256,19 +305,17 @@ struct ClaudeUsageTabContent: View {
                     .foregroundStyle(.gray)
                     .lineLimit(1)
             }
-            if let onShowSources {
-                QuotaPageButton(symbol: "circle.hexagongrid.fill", label: "Other AI", action: onShowSources)
-            }
-            Button(action: onRefresh) {
-                Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.gray)
-                    .frame(width: 18, height: 16)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Refresh now"))
+            pageButtons
         }
+    }
+
+    /// Choose the AIs, refresh.
+    @ViewBuilder
+    private var pageButtons: some View {
+        if let onPick {
+            QuotaPageButton(symbol: "checklist", label: "AIs to show", action: onPick)
+        }
+        QuotaPageButton(symbol: "arrow.clockwise", label: "Refresh now", action: onRefresh)
     }
 
     /// One row per Codex window, shortest first; a window whose reset time
@@ -324,18 +371,7 @@ struct ClaudeUsageTabContent: View {
                 .font(.system(size: 10))
                 .foregroundStyle(.gray)
                 .lineLimit(1)
-            if let onShowSources {
-                QuotaPageButton(symbol: "circle.hexagongrid.fill", label: "Other AI", action: onShowSources)
-            }
-            Button(action: onRefresh) {
-                Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.gray)
-                    .frame(width: 18, height: 16)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Refresh now"))
+            pageButtons
         }
     }
 

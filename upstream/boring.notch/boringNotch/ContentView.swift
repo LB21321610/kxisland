@@ -65,6 +65,8 @@ struct ContentView: View {
 
     private var computedChinWidth: CGFloat {
         var chinWidth: CGFloat = vm.closedNotchSize.width
+        // kxisland: what the usage gauges add, both sides together.
+        let quotaWidth = 2 * quotaModel.closedLayout.slotWidth(side: max(0, vm.effectiveClosedNotchHeight - 12), style: quotaModel.style)
 
         if coordinator.expandingView.type == .battery && coordinator.expandingView.show
             && vm.notchState == .closed && Defaults[.showPowerStatusNotifications]
@@ -72,32 +74,25 @@ struct ContentView: View {
             chinWidth = 640
         } else if showsClaudeActivity(attention: true) {
             chinWidth += (2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20)
-            if quotaModel.isGaugeVisible {
-                chinWidth += 2 * ClaudeQuotaGaugeMetrics.slotWidth(side: max(0, vm.effectiveClosedNotchHeight - 12))
-            }
+            chinWidth += quotaWidth
         } else if showsSportsScore, let shown = sportsScore.shown { // kxisland: same place in the order as in NotchLayout
-            chinWidth += 2 * SportsClosedLayout(shown, now: Date()).halfWidth + 20
-            if quotaModel.isGaugeVisible {
-                chinWidth += 2 * ClaudeQuotaGaugeMetrics.slotWidth(side: max(0, vm.effectiveClosedNotchHeight - 12))
-            }
+            let layout = SportsClosedLayout(shown, now: Date())
+            let side = max(0, vm.effectiveClosedNotchHeight - 12)
+            chinWidth += 2 * layout.halfWidth + 20
+            chinWidth += 2 * quotaModel.closedLayout
+                .fitting(layout.quotaRoom(notchWidth: vm.closedNotchSize.width), side: side, style: quotaModel.style)
+                .slotWidth(side: side, style: quotaModel.style)
         } else if (!coordinator.expandingView.show || coordinator.expandingView.type == .music)
             && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle)
             && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed
         {
             chinWidth += (2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20)
-            if quotaModel.isGaugeVisible {
-                chinWidth += 2 * ClaudeQuotaGaugeMetrics.slotWidth(side: max(0, vm.effectiveClosedNotchHeight - 12))
-            }
+            chinWidth += quotaWidth
         } else if showsClaudeActivity(attention: false) {
             chinWidth += (2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20)
-            if quotaModel.isGaugeVisible {
-                chinWidth += 2 * ClaudeQuotaGaugeMetrics.slotWidth(side: max(0, vm.effectiveClosedNotchHeight - 12))
-            }
+            chinWidth += quotaWidth
         } else if showsIdleQuota {
-            chinWidth += ClaudeQuotaIdleMetrics.extraWidth(
-                side: max(0, vm.effectiveClosedNotchHeight - 12),
-                showsFace: Defaults[.showNotHumanFace]
-            )
+            chinWidth += quotaWidth + (Defaults[.showNotHumanFace] ? 2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20 : 0)
         } else if !coordinator.expandingView.show && vm.notchState == .closed
             && (!musicManager.isPlaying && musicManager.isPlayerIdle) && Defaults[.showNotHumanFace]
             && !vm.hideOnClosed
@@ -226,7 +221,7 @@ struct ContentView: View {
                         return view
                             .animation(vm.notchState == .open ? openAnimation : closeAnimation, value: vm.notchState)
                             .animation(.smooth, value: gestureProgress)
-                            .animation(animationSpring, value: quotaModel.isGaugeVisible)
+                            .animation(animationSpring, value: quotaModel.closedLayout.count)
                             .animation(animationSpring, value: quotaModel.showWhenIdle)
                             .animation(DeviceBannerMotion.resize, value: deviceModel.banner?.id) // kxisland: grow / shrink with the device row
                             .animation(DeviceBannerMotion.resize, value: quotaAlerts.current?.id) // kxisland: and with the usage alert row
@@ -255,13 +250,13 @@ struct ContentView: View {
                             }
                     }
                     .onReceive(NotificationCenter.default.publisher(for: .sharingDidFinish)) { _ in
-                        if vm.notchState == .open && !isHovering && !vm.isBatteryPopoverActive {
+                        if vm.notchState == .open && !isHovering && !vm.staysOpen {
                             hoverTask?.cancel()
                             hoverTask = Task {
                                 try? await Task.sleep(for: .milliseconds(100))
                                 guard !Task.isCancelled else { return }
                                 await MainActor.run {
-                                    if self.vm.notchState == .open && !self.isHovering && !self.vm.isBatteryPopoverActive && !SharingStateManager.shared.preventNotchClose {
+                                    if self.vm.notchState == .open && !self.isHovering && !self.vm.staysOpen && !SharingStateManager.shared.preventNotchClose {
                                         self.vm.close()
                                     }
                                 }
@@ -275,14 +270,14 @@ struct ContentView: View {
                             }
                         }
                     }
-                    .onChange(of: vm.isBatteryPopoverActive) {
-                        if !vm.isBatteryPopoverActive && !isHovering && vm.notchState == .open && !SharingStateManager.shared.preventNotchClose {
+                    .onChange(of: vm.staysOpen) {
+                        if !vm.staysOpen && !isHovering && vm.notchState == .open && !SharingStateManager.shared.preventNotchClose {
                             hoverTask?.cancel()
                             hoverTask = Task {
                                 try? await Task.sleep(for: .milliseconds(100))
                                 guard !Task.isCancelled else { return }
                                 await MainActor.run {
-                                    if !self.vm.isBatteryPopoverActive && !self.isHovering && self.vm.notchState == .open && !SharingStateManager.shared.preventNotchClose {
+                                    if !self.vm.staysOpen && !self.isHovering && self.vm.notchState == .open && !SharingStateManager.shared.preventNotchClose {
                                         self.vm.close()
                                     }
                                 }
@@ -326,7 +321,7 @@ struct ContentView: View {
             anyDropDebounceTask?.cancel()
 
             if isTargeted {
-                if vm.notchState == .closed && Defaults[.boringShelf] { // kxisland: shelf off
+                if vm.notchState == .closed && Defaults[.boringShelf] && !coordinator.isBeforeFirstUse { // kxisland: shelf off, or too early
                     coordinator.currentView = .shelf
                     doOpen()
                 }
@@ -343,7 +338,7 @@ struct ContentView: View {
                 }
 
                 vm.dropEvent = false
-                if !SharingStateManager.shared.preventNotchClose {
+                if !vm.staysOpen && !SharingStateManager.shared.preventNotchClose {
                     vm.close()
                 }
             }
@@ -539,15 +534,17 @@ struct ContentView: View {
         )
     }
 
+    /// kxisland: the inline song title is 380 pt wide and leaves less room for the usage gauges.
+    private var musicQuotaRoom: CGFloat {
+        guard coordinator.expandingView.show, coordinator.expandingView.type == .music,
+              Defaults[.sneakPeekStyles] == .inline else { return .infinity }
+        return QuotaClosedLayout.room(beside: 380 + 2 * max(0, vm.effectiveClosedNotchHeight - 12))
+    }
+
     @ViewBuilder
     func MusicLiveActivity() -> some View {
         HStack {
-            // kxisland: in one-gauge modes, mirror the gauge on the right with
-            // empty space so the camera gap stays centred under the notch.
-            if quotaModel.isGaugeVisible && quotaModel.readings.left == nil {
-                Color.clear
-                    .frame(width: ClaudeQuotaGaugeMetrics.closedWidth(side: max(0, vm.effectiveClosedNotchHeight - 12)), height: 1)
-            }
+            ClaudeQuotaMirrorSpacer(room: musicQuotaRoom) // kxisland
 
             Image(nsImage: musicManager.albumArt)
                 .resizable()
@@ -567,20 +564,7 @@ struct ContentView: View {
                 }
                 .animation(.easeInOut(duration: 0.3), value: claudeModel.closedActivityMode)
 
-            // kxisland: "both" mode, 5-hour gauge left of the camera.
-            if let left = quotaModel.readings.left {
-                ClaudeQuotaGauge(
-                    reading: left,
-                    cachedAt: quotaModel.snapshot?.cachedAt,
-                    palette: quotaModel.palette,
-                    showsRemaining: quotaModel.value == .remaining,
-                    ringSide: quotaModel.style == .ring ? max(0, vm.effectiveClosedNotchHeight - 12) : nil
-                )
-                .transition(
-                    .opacity.combined(with: .scale(scale: 0.9, anchor: .trailing))
-                        .animation(.easeInOut(duration: 0.35))
-                )
-            }
+            ClaudeQuotaGaugeSlot(position: .left, room: musicQuotaRoom) // kxisland
 
             Rectangle()
                 .fill(.black)
@@ -629,19 +613,7 @@ struct ContentView: View {
                             + -cornerRadiusInsets.closed.top
                 )
 
-            if let reading = quotaModel.readings.right {
-                ClaudeQuotaGauge(
-                    reading: reading,
-                    cachedAt: quotaModel.snapshot?.cachedAt,
-                    palette: quotaModel.palette,
-                    showsRemaining: quotaModel.value == .remaining,
-                    ringSide: quotaModel.style == .ring ? max(0, vm.effectiveClosedNotchHeight - 12) : nil
-                )
-                .transition(
-                    .opacity.combined(with: .scale(scale: 0.9, anchor: .leading))
-                        .animation(.easeInOut(duration: 0.35))
-                )
-            }
+            ClaudeQuotaGaugeSlot(position: .right, room: musicQuotaRoom) // kxisland
 
             HStack {
                 if useMusicVisualizer {
@@ -698,6 +670,7 @@ struct ContentView: View {
     }
 
     private func doOpen() {
+        guard !coordinator.isBeforeFirstUse else { return } // kxisland
         withAnimation(animationSpring) {
             vm.open()
         }
@@ -706,7 +679,7 @@ struct ContentView: View {
     // MARK: - Hover Management
 
     private func handleHover(_ hovering: Bool) {
-        if coordinator.firstLaunch || coordinator.helloAnimationRunning { return } // kxisland: not under the opening
+        if coordinator.isBeforeFirstUse { return } // kxisland: not under the opening
         hoverTask?.cancel()
         
         if hovering {
@@ -744,7 +717,7 @@ struct ContentView: View {
                         self.isHovering = false
                     }
                     
-                    if self.vm.notchState == .open && !self.vm.isBatteryPopoverActive && !SharingStateManager.shared.preventNotchClose {
+                    if self.vm.notchState == .open && !self.vm.staysOpen && !SharingStateManager.shared.preventNotchClose {
                         self.vm.close()
                     }
                 }
@@ -755,12 +728,13 @@ struct ContentView: View {
     // MARK: - Gesture Handling
 
     private func handleDownGesture(translation: CGFloat, phase: NSEvent.Phase) {
-        guard vm.notchState == .closed else { return }
-
+        // kxisland: before the state is looked at: the notch may have opened (hover) during the swipe.
         if phase == .ended {
             withAnimation(animationSpring) { gestureProgress = .zero }
             return
         }
+
+        guard vm.notchState == .closed, !coordinator.isBeforeFirstUse else { return }
 
         withAnimation(animationSpring) {
             gestureProgress = (translation / Defaults[.gestureSensitivity]) * 20
@@ -778,15 +752,18 @@ struct ContentView: View {
     }
 
     private func handleUpGesture(translation: CGFloat, phase: NSEvent.Phase) {
-        guard vm.notchState == .open && !vm.isHoveringCalendar && !vm.isHoveringClaudeScroll else { return }
-
-        withAnimation(animationSpring) {
-            gestureProgress = (translation / Defaults[.gestureSensitivity]) * -20
-        }
-
+        // kxisland: before the state is looked at: the notch may have closed during the swipe.
         if phase == .ended {
             withAnimation(animationSpring) {
                 gestureProgress = .zero
+            }
+        }
+
+        guard vm.notchState == .open && !vm.isHoveringCalendar && !vm.isHoveringClaudeScroll else { return }
+
+        if phase != .ended {
+            withAnimation(animationSpring) {
+                gestureProgress = (translation / Defaults[.gestureSensitivity]) * -20
             }
         }
 

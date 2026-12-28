@@ -113,7 +113,7 @@ struct KxislandGetStartedView: View {
             permissionRow(
                 permissions.reminders,
                 key: "Reminders",
-                detail: Text("Shows your reminders next to the events."),
+                detail: Text("Your to-do list on the Home tab, and reminders next to the events."),
                 ask: permissions.requestReminders,
                 more: (.calendar, nil)
             )
@@ -223,7 +223,7 @@ struct KxislandGetStartedView: View {
             action = ask.map { ("Allow…", $0) }
         case .denied:
             mark = .denied
-            note = Text("Not allowed: turn on Boring Notch in System Settings.")
+            note = Text("Not allowed: turn on kxisland in System Settings.")
             action = ask.map { ("Open System Settings", $0) }
         case .unknown:
             mark = .unavailable

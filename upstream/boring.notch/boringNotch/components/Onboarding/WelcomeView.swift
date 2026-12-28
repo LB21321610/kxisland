@@ -14,7 +14,7 @@ struct WelcomeView: View {
     var body: some View {
         ZStack(alignment: .top) {
             VStack(spacing: 6) {
-                Text(verbatim: "Boring Notch kx version")
+                Text(verbatim: "kxisland")
                     .font(.system(size: 26, weight: .semibold))
                     .foregroundStyle(.white)
                 Text("Welcome")
@@ -30,12 +30,6 @@ struct WelcomeView: View {
                 .padding(.top, 28)
             }
             .padding(.top, 390)
-
-            Text(verbatim: "kxisland")
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.6))
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, 22)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }

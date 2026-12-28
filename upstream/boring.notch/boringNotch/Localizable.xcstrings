@@ -533,6 +533,16 @@
         }
       }
     },
+    "%@ %@ points, %@ %@ points" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ 分，%3$@ %4$@ 分"
+          }
+        }
+      }
+    },
     "%@ %@ usage %@" : {
       "localizations" : {
         "en" : {
@@ -821,6 +831,16 @@
         }
       }
     },
+    "%@, %@ points" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，%@ 分"
+          }
+        }
+      }
+    },
     "%@, last try failed: %@" : {
       "localizations" : {
         "en" : {
@@ -1102,6 +1122,22 @@
         }
       }
     },
+    "%lld days ago" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld days ago"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天前"
+          }
+        }
+      }
+    },
     "%lld days left" : {
       "localizations" : {
         "en" : {
@@ -1262,6 +1298,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 秒"
+          }
+        }
+      }
+    },
+    "%lld to do" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld to do"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 项待办"
           }
         }
       }
@@ -1977,6 +2029,32 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "摄像头下方滑出一行提示；收起的刘海里有该时段的额度表时，它也会闪一下，标签变橙色。每个时段只提醒一次。"
+          }
+        }
+      }
+    },
+    "Add a league by link" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用链接添加联盟"
+          }
+        }
+      }
+    },
+    "Add a to-do…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a to-do…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加待办…"
           }
         }
       }
@@ -3263,6 +3341,22 @@
         }
       }
     },
+    "All done" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All done"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "都做完了"
+          }
+        }
+      }
+    },
     "All three are GPL-3.0. Click a repository to open it on GitHub." : {
       "localizations" : {
         "en" : {
@@ -3506,6 +3600,22 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
+            "value" : "允许访问"
+          }
+        }
+      }
+    },
+    "Allow access" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow access"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
             "value" : "允许访问"
           }
         }
@@ -4881,6 +4991,16 @@
         }
       }
     },
+    "Basketball leagues only, private ones included." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只支持篮球联盟，私人联盟也可以。"
+          }
+        }
+      }
+    },
     "Battery" : {
       "localizations" : {
         "ar" : {
@@ -5616,35 +5736,35 @@
         }
       }
     },
-    "Boring Notch kx version" : {
+    "kxisland" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Boring Notch kx version"
+            "value" : "kxisland"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Boring Notch kx version"
+            "value" : "kxisland"
           }
         }
       }
     },
-    "Boring Notch kx version Settings" : {
+    "kxisland Settings" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Boring Notch kx version Settings"
+            "value" : "kxisland Settings"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Boring Notch kx version 设置"
+            "value" : "kxisland 设置"
           }
         }
       }
@@ -5655,22 +5775,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 局下"
-          }
-        }
-      }
-    },
-    "Both" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Both"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "两个都显示"
           }
         }
       }
@@ -5740,12 +5844,49 @@
         }
       }
     },
+    "Calendar and to-dos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendar and to-dos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日历和待办"
+          }
+        }
+      }
+    },
     "Can't read the details right now" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "暂时读不到详情"
+          }
+        }
+      }
+    },
+    "Can't read the league right now" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时读不到联盟"
+          }
+        }
+      }
+    },
+    "Can't read the players right now" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时读不到球员"
           }
         }
       }
@@ -6753,6 +6894,26 @@
         }
       }
     },
+    "Choose a league" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择联盟"
+          }
+        }
+      }
+    },
+    "Choose a league in Settings" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在设置里选择联盟"
+          }
+        }
+      }
+    },
     "Choose Application" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7124,6 +7285,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选好联赛或主队后，这里会显示比分"
+          }
+        }
+      }
+    },
+    "Choose lists" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose lists"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择列表"
           }
         }
       }
@@ -8350,22 +8527,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收起的刘海"
-          }
-        }
-      }
-    },
-    "Closed notch shows" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Closed notch shows"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "收起的刘海显示"
           }
         }
       }
@@ -10963,6 +11124,16 @@
         }
       }
     },
+    "Doesn't count toward the total" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不计入总分"
+          }
+        }
+      }
+    },
     "Done" : {
       "localizations" : {
         "en" : {
@@ -12830,12 +13001,72 @@
         }
       }
     },
+    "ESPN did not show this league. The sign-in may have run out, or this account is not in the league." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ESPN 没有显示这个联盟。可能是登录已失效，或这个账号不在联盟里。"
+          }
+        }
+      }
+    },
+    "ESPN Fantasy" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ESPN Fantasy"
+          }
+        }
+      }
+    },
+    "ESPN Fantasy account" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ESPN Fantasy 账号"
+          }
+        }
+      }
+    },
     "ESPN has every league, with the clock, the score of each period and the key moments. Tencent Sports answers faster in China, but has the score and the period only, for the best known leagues such as the NBA, the NFL and the big football leagues. The other leagues, and some cup games, always come from ESPN. kxisland has no connection with either." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ESPN 的联赛最全，有剩余时间、各节比分和关键事件。腾讯体育在国内更快，但只有比分和节次，也只有 NBA、NFL、五大联赛等主要联赛。其他联赛和部分杯赛始终来自 ESPN。kxisland 和这两家都没有关系。"
+          }
+        }
+      }
+    },
+    "ESPN lists no basketball league for this account. You can add one by its link." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ESPN 上这个账号没有篮球联盟。你可以用链接添加。"
+          }
+        }
+      }
+    },
+    "ESPN's list of your leagues could not be read." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没能从 ESPN 读取你的联盟列表。"
+          }
+        }
+      }
+    },
+    "ESPN's page could not be loaded." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ESPN 的页面打不开。"
           }
         }
       }
@@ -13446,6 +13677,26 @@
         }
       }
     },
+    "Fantasy" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fantasy"
+          }
+        }
+      }
+    },
+    "Fantasy league" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fantasy 联盟"
+          }
+        }
+      }
+    },
     "Farther away" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13706,6 +13957,16 @@
         }
       }
     },
+    "Finish signing in to ESPN in the window that opened" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在打开的窗口里登录 ESPN"
+          }
+        }
+      }
+    },
     "Firmer after %lld more days of records" : {
       "localizations" : {
         "en" : {
@@ -13769,6 +14030,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "放音乐时会跟着节奏跳。"
+          }
+        }
+      }
+    },
+    "For a league missing from the list. Its number works too." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于列表里没有的联盟，也可以只填联盟编号。"
           }
         }
       }
@@ -17070,6 +17341,26 @@
         }
       }
     },
+    "League %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "联盟 %@"
+          }
+        }
+      }
+    },
+    "League link" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "联盟链接"
+          }
+        }
+      }
+    },
     "Leagues" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18317,6 +18608,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "与实际刘海同高"
+          }
+        }
+      }
+    },
+    "Matchups" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对阵"
           }
         }
       }
@@ -20178,6 +20479,22 @@
         }
       }
     },
+    "No access to Reminders" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No access to Reminders"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有提醒事项权限"
+          }
+        }
+      }
+    },
     "No Accessibility permission." : {
       "localizations" : {
         "en" : {
@@ -20926,6 +21243,16 @@
         }
       }
     },
+    "No game, or not started" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有比赛，或还没开始"
+          }
+        }
+      }
+    },
     "No games today" : {
       "localizations" : {
         "zh-Hans" : {
@@ -21012,6 +21339,16 @@
         }
       }
     },
+    "No opponent" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本轮没有对手"
+          }
+        }
+      }
+    },
     "No paired Bluetooth devices" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21079,6 +21416,26 @@
         }
       }
     },
+    "No players yet" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有球员"
+          }
+        }
+      }
+    },
+    "No points yet this round" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本轮还没有得分"
+          }
+        }
+      }
+    },
     "No quota data" : {
       "localizations" : {
         "en" : {
@@ -21091,6 +21448,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无额度数据"
+          }
+        }
+      }
+    },
+    "No reminder list is turned on" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No reminder list is turned on"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有选中的提醒事项列表"
           }
         }
       }
@@ -21253,18 +21626,18 @@
         }
       }
     },
-    "Not allowed: turn on Boring Notch in System Settings." : {
+    "Not allowed: turn on kxisland in System Settings." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not allowed: turn on Boring Notch in System Settings."
+            "value" : "Not allowed: turn on kxisland in System Settings."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未允许：请在系统设置里打开 Boring Notch。"
+            "value" : "未允许：请在系统设置里打开 kxisland。"
           }
         }
       }
@@ -21379,22 +21752,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "还没读取"
-          }
-        }
-      }
-    },
-    "Not read: choose Codex or Both above to show it" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not read: choose Codex or Both above to show it"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有读取：在上面选 Codex 或“两个都显示”后才会显示"
           }
         }
       }
@@ -21864,6 +22221,22 @@
         }
       }
     },
+    "Nothing left for today" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing left for today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天没有剩下的事"
+          }
+        }
+      }
+    },
     "Nothing shows while the session's own terminal or app is in front. Click the line to open the Claude tab." : {
       "localizations" : {
         "en" : {
@@ -22054,6 +22427,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这里只能给 Claude 桌面版的会话发消息。"
+          }
+        }
+      }
+    },
+    "Only head-to-head points leagues are shown for now" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前只支持每周对战、比总分的联盟（H2H Points）"
           }
         }
       }
@@ -22335,6 +22718,379 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开的刘海"
+          }
+        }
+      }
+    },
+    "Read only: kxisland never changes anything in a league. Your sign-in is kept in this Mac's Keychain and sent only to ESPN. This is not an official ESPN service and may stop working." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只读：kxisland 不会改动联盟里的任何东西。登录信息存在这台 Mac 的钥匙串里，只会发给 ESPN。这不是 ESPN 的官方服务，以后可能会失效。"
+          }
+        }
+      }
+    },
+    "Reminders couldn't save that. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reminders couldn't save that. Try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没能保存到提醒事项，请重试。"
+          }
+        }
+      }
+    },
+    "Scores come from the web interfaces behind ESPN's and Tencent Sports' own pages. They are not public services, so they can change or stop without notice. Only the leagues, teams and games you chose are asked for, with no account and nothing about you. ESPN Fantasy above is separate: it uses your own sign-in." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比分来自 ESPN 和腾讯体育网页自己用的接口。它们不是公开服务，可能随时改变或停用。只请求你选的联赛、球队和比赛，不需要账号，也不带任何关于你的信息。上面的 ESPN Fantasy 是另一回事，用的是你自己的登录。"
+          }
+        }
+      }
+    },
+    "Season" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "赛季"
+          }
+        }
+      }
+    },
+    "Show to-do list" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show to-do list"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示待办"
+          }
+        }
+      }
+    },
+    "Show window" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示窗口"
+          }
+        }
+      }
+    },
+    "Sign in" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录"
+          }
+        }
+      }
+    },
+    "Sign in again" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新登录"
+          }
+        }
+      }
+    },
+    "Sign in to ESPN" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录 ESPN"
+          }
+        }
+      }
+    },
+    "Sign in to ESPN to see your fantasy league" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录 ESPN 后可以看你的 fantasy 联盟"
+          }
+        }
+      }
+    },
+    "Sign in…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录…"
+          }
+        }
+      }
+    },
+    "Sign out" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出登录"
+          }
+        }
+      }
+    },
+    "Sign out of ESPN Fantasy?" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出 ESPN Fantasy 登录？"
+          }
+        }
+      }
+    },
+    "Signed in" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已登录"
+          }
+        }
+      }
+    },
+    "Signing in again takes your ESPN password. Leagues you added by link are forgotten too." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再次登录需要输入 ESPN 密码。用链接添加的联盟也会清除。"
+          }
+        }
+      }
+    },
+    "Signing in…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在登录…"
+          }
+        }
+      }
+    },
+    "stage.caption.todo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your to-dos in the open notch. Example items."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "展开的刘海里的待办。事项是示例。"
+          }
+        }
+      }
+    },
+    "stage.todo.call" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Call the dentist"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "给牙医打电话"
+          }
+        }
+      }
+    },
+    "stage.todo.milk" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buy milk"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "买牛奶"
+          }
+        }
+      }
+    },
+    "stage.todo.passport" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renew passport"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "续签护照"
+          }
+        }
+      }
+    },
+    "Standings" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排行"
+          }
+        }
+      }
+    },
+    "That is not a link to an ESPN basketball league." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这不是 ESPN 篮球联盟的链接。"
+          }
+        }
+      }
+    },
+    "The password could not be saved in the Keychain. It lasts until kxisland quits." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密码没能存进钥匙串，退出 kxisland 后就失效。"
+          }
+        }
+      }
+    },
+    "The sign-in could not be saved in the Keychain. It lasts until kxisland quits." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录信息没能存进钥匙串，退出 kxisland 后需要重新登录。"
+          }
+        }
+      }
+    },
+    "There is a saved sign-in, but the Keychain did not let kxisland read it. Click Sign in… to try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钥匙串里有保存的登录信息，但 kxisland 没能读取。点“登录…”再试一次。"
+          }
+        }
+      }
+    },
+    "This league was not found on ESPN" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ESPN 上找不到这个联盟"
+          }
+        }
+      }
+    },
+    "This matchup is not in the current round" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这组对阵不在本轮"
+          }
+        }
+      }
+    },
+    "This round" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本轮"
+          }
+        }
+      }
+    },
+    "This team is no longer in the league" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这支队伍已经不在联盟里"
+          }
+        }
+      }
+    },
+    "To-dos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To-dos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待办"
+          }
+        }
+      }
+    },
+    "todo.today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        }
+      }
+    },
+    "View details" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看详情"
           }
         }
       }
@@ -24475,19 +25231,19 @@
         }
       }
     },
-    "Random animation: no sound received from %@. If you denied audio recording, allow Boring Notch in System Settings > Privacy & Security > Screen & System Audio Recording > System Audio Recording Only." : {
+    "Random animation: no sound received from %@. If you denied audio recording, allow kxisland in System Settings > Privacy & Security > Screen & System Audio Recording > System Audio Recording Only." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Random animation: no sound received from %@. If you denied audio recording, allow Boring Notch in System Settings > Privacy & Security > Screen & System Audio Recording > System Audio Recording Only."
+            "value" : "Random animation: no sound received from %@. If you denied audio recording, allow kxisland in System Settings > Privacy & Security > Screen & System Audio Recording > System Audio Recording Only."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "随机动画：没有收到 %@ 的声音。如果你拒绝过录音权限，请在 系统设置 > 隐私与安全性 > 录屏与系统录音 > 仅系统录音 里允许 Boring Notch。"
+            "value" : "随机动画：没有收到 %@ 的声音。如果你拒绝过录音权限，请在 系统设置 > 隐私与安全性 > 录屏与系统录音 > 仅系统录音 里允许 kxisland。"
           }
         }
       }
@@ -24756,6 +25512,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "红牌"
+          }
+        }
+      }
+    },
+    "Settings window" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings window"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置窗口"
+          }
+        }
+      }
+    },
+    "Preview background" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview background"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预览背景"
+          }
+        }
+      }
+    },
+    "The picture at the top of this window is your desktop wallpaper." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The picture at the top of this window is your desktop wallpaper."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个窗口顶部的图片是你的桌面壁纸。"
+          }
+        }
+      }
+    },
+    "Changed your wallpaper, or moved to another desktop, while this window was open? Refresh shows the one on the current desktop. If it is a plain colour, you see the macOS default instead." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed your wallpaper, or moved to another desktop, while this window was open? Refresh shows the one on the current desktop. If it is a plain colour, you see the macOS default instead."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开着这个窗口时换了壁纸，或切到了另一个桌面？点“刷新”会换成当前桌面的壁纸。纯色壁纸会改用 macOS 默认壁纸。"
           }
         }
       }
@@ -26222,18 +27042,18 @@
         }
       }
     },
-    "Restart Boring Notch kx version" : {
+    "Restart kxisland" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restart Boring Notch kx version"
+            "value" : "Restart kxisland"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重启 Boring Notch kx version"
+            "value" : "重启 kxisland"
           }
         }
       }
@@ -26465,16 +27285,6 @@
         }
       }
     },
-    "Scores come from the web interfaces behind ESPN's and Tencent Sports' own pages. They are not public services, so they can change or stop without notice. Only the leagues, teams and games you chose are asked for, with no account and nothing about you." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比分来自 ESPN 和腾讯体育网页自己用的接口。它们不是公开服务，可能随时改变或停用。只请求你选的联赛、球队和比赛，不需要账号，也不带任何关于你的信息。"
-          }
-        }
-      }
-    },
     "Scores from" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -26505,6 +27315,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在展开的刘海里显示比分标签"
+          }
+        }
+      }
+    },
+    "Scroll to see all of it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scroll to see all of it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向下滚动查看全部内容"
           }
         }
       }
@@ -29038,22 +29864,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "让刘海里也显示 Codex 会话和卡片。"
-          }
-        }
-      }
-    },
-    "Shows your reminders next to the events." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows your reminders next to the events."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在日程旁边显示提醒事项。"
           }
         }
       }
@@ -32328,22 +33138,6 @@
         }
       }
     },
-    "Usage tab shows" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usage tab shows"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用量标签页显示"
-          }
-        }
-      }
-    },
     "Usage tab: limits and reset times, extra usage, estimated Claude Code cost, and when the 5-hour quota runs out at the current pace" : {
       "localizations" : {
         "en" : {
@@ -33866,6 +34660,32 @@
         }
       }
     },
+    "Yesterday" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yesterday"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "昨天"
+          }
+        }
+      }
+    },
+    "You are signed out, but the saved sign-in could not be removed from the Keychain. Delete “%@” in Keychain Access, or it will be used again the next time kxisland starts." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已退出登录，但没能从钥匙串删除保存的登录信息。请在“钥匙串访问”里删除“%@”，否则下次启动 kxisland 时会再次使用。"
+          }
+        }
+      }
+    },
     "You can now enjoy the app. If you want to tweak things further, you can always visit the settings." : {
       "localizations" : {
         "ar" : {
@@ -33962,6 +34782,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "如果您想进一步调整内容，您可以随时访问设置。"
+          }
+        }
+      }
+    },
+    "You type your password on ESPN's own page, shown in a window of this app. kxisland does not read or keep what you type there. When you are signed in, ESPN hands back a session; kxisland keeps it in this Mac's Keychain and sends it only to ESPN." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密码是在 ESPN 自己的页面上输入的，这个页面显示在本 app 的窗口里。kxisland 不会读取或保存你在那里输入的内容。登录后 ESPN 会返回登录信息，kxisland 把它存在这台 Mac 的钥匙串里，只会发给 ESPN。"
           }
         }
       }
@@ -34066,6 +34896,22 @@
         }
       }
     },
+    "Your Apple Reminders on the Home tab: add, tick off. With the calendar on too, a switch goes between them." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Apple Reminders on the Home tab: add, tick off. With the calendar on too, a switch goes between them."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主页显示“提醒事项”，可以新增和打勾。和日历同时打开时，用小开关切换。"
+          }
+        }
+      }
+    },
     "Your draft in Claude was copied." : {
       "localizations" : {
         "en" : {
@@ -34078,6 +34924,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你在 Claude 里的草稿已复制。"
+          }
+        }
+      }
+    },
+    "Your reminders, in the notch" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your reminders, in the notch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在刘海里管理提醒事项"
           }
         }
       }
@@ -34105,6 +34967,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主队的比赛开始后自动显示；也可以在比分页固定任何一场。"
+          }
+        }
+      }
+    },
+    "Your to-do list on the Home tab, and reminders next to the events." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your to-do list on the Home tab, and reminders next to the events."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主页的待办列表，以及日程旁边的提醒事项。"
           }
         }
       }
@@ -36112,19 +36990,19 @@
         }
       }
     },
-    "Play again" : {
+    "Play again and refresh the background" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Play again"
+            "value" : "Play again and refresh the background"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "再播一次"
+            "value" : "重播并刷新背景"
           }
         }
       }
@@ -36622,19 +37500,19 @@
         }
       }
     },
-    "Quit Boring Notch kx version" : {
+    "Quit kxisland" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quit Boring Notch kx version"
+            "value" : "Quit kxisland"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "退出 Boring Notch kx version"
+            "value" : "退出 kxisland"
           }
         }
       }
@@ -36737,23 +37615,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "多久后收起"
-          }
-        }
-      }
-    },
-    "Tool" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tool"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "工具"
           }
         }
       }
@@ -37189,13 +38050,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Events and reminders in the open notch."
+            "value" : "Events, reminders and to-dos in the open notch."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在展开的刘海里看日程和提醒事项。"
+            "value" : "在展开的刘海里看日程、提醒事项和待办。"
           }
         }
       }
@@ -39478,56 +40339,6 @@
         }
       }
     },
-    "Left of the camera" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Left of the camera"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "摄像头左边"
-          }
-        }
-      }
-    },
-    "Right of the camera" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Right of the camera"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "摄像头右边"
-          }
-        }
-      }
-    },
-    "Nothing" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不显示"
-          }
-        }
-      }
-    },
     "Type" : {
       "localizations" : {
         "en" : {
@@ -40084,6 +40895,125 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "提醒覆盖 Claude、Codex 和其他 AI 服务的所有额度窗口。余额低于你为该服务设的金额时提醒。开着提醒时，即使额度条关了或只显示一个工具，也会读取用量。"
+          }
+        }
+      }
+    },
+    "AIs to show" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AIs to show"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示哪些 AI"
+          }
+        }
+      }
+    },
+    "AIs in the closed notch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AIs in the closed notch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起的刘海显示哪些 AI"
+          }
+        }
+      }
+    },
+    "Up to 4. The numbers are the order from left to right. The more you choose, the smaller each one is." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to 4. The numbers are the order from left to right. The more you choose, the smaller each one is."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多 4 个。数字是从左到右的顺序。选得越多，每个就越小。"
+          }
+        }
+      }
+    },
+    "AIs in the Usage tab" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AIs in the Usage tab"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用量页显示哪些 AI"
+          }
+        }
+      }
+    },
+    "Up to 4. The numbers are the order. The list button in the Usage tab changes the same choice." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to 4. The numbers are the order. The list button in the Usage tab changes the same choice."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多 4 个。数字是排列顺序。用量页里的清单按钮改的是同一份选择。"
+          }
+        }
+      }
+    },
+    "%@ balance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ balance"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 的余额"
+          }
+        }
+      }
+    },
+    "Not read: choose Codex above to show it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not read: choose Codex above to show it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有读取：在上面选 Codex 后才会显示"
           }
         }
       }

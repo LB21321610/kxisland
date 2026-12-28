@@ -1,0 +1,449 @@
+{
+ "gameId": 3,
+ "id": 1234567,
+ "seasonId": 2027,
+ "segmentId": 0,
+ "scoringPeriodId": 66,
+ "members": [
+  {
+   "id": "{00000001-0000-4000-8000-000000000000}",
+   "displayName": "player1",
+   "firstName": "Test",
+   "lastName": "Owner1"
+  },
+  {
+   "id": "{00000002-0000-4000-8000-000000000000}",
+   "displayName": "player2",
+   "firstName": "Test",
+   "lastName": "Owner2"
+  },
+  {
+   "id": "{00000003-0000-4000-8000-000000000000}",
+   "displayName": "player3",
+   "firstName": "Test",
+   "lastName": "Owner3"
+  },
+  {
+   "id": "{00000004-0000-4000-8000-000000000000}",
+   "displayName": "player4",
+   "firstName": "Test",
+   "lastName": "Owner4"
+  },
+  {
+   "id": "{00000005-0000-4000-8000-000000000000}",
+   "displayName": "player5",
+   "firstName": "Test",
+   "lastName": "Owner5"
+  },
+  {
+   "id": "{00000006-0000-4000-8000-000000000000}",
+   "displayName": "player6",
+   "firstName": "Test",
+   "lastName": "Owner6"
+  },
+  {
+   "id": "{00000007-0000-4000-8000-000000000000}",
+   "displayName": "player7",
+   "firstName": "Test",
+   "lastName": "Owner7"
+  },
+  {
+   "id": "{00000008-0000-4000-8000-000000000000}",
+   "displayName": "player8",
+   "firstName": "Test",
+   "lastName": "Owner8"
+  },
+  {
+   "id": "{00000009-0000-4000-8000-000000000000}",
+   "displayName": "player9",
+   "firstName": "Test",
+   "lastName": "Owner9"
+  },
+  {
+   "id": "{00000010-0000-4000-8000-000000000000}",
+   "displayName": "player10",
+   "firstName": "Test",
+   "lastName": "Owner10"
+  }
+ ],
+ "settings": {
+  "name": "Sample League",
+  "size": 10,
+  "isPublic": false,
+  "scoringSettings": {
+   "scoringType": "H2H_POINTS"
+  }
+ },
+ "status": {
+  "currentMatchupPeriod": 10,
+  "latestScoringPeriod": 66,
+  "firstScoringPeriod": 1,
+  "finalScoringPeriod": 174,
+  "isActive": true
+ },
+ "teams": [
+  {
+   "id": 1,
+   "abbrev": "T1",
+   "name": "Paper Tigers",
+   "owners": [
+    "{00000001-0000-4000-8000-000000000000}"
+   ],
+   "primaryOwner": "{00000001-0000-4000-8000-000000000000}",
+   "playoffSeed": 2,
+   "rankCalculatedFinal": 0,
+   "record": {
+    "overall": {
+     "wins": 9,
+     "losses": 4,
+     "ties": 0,
+     "percentage": 0.5,
+     "pointsFor": 11000.0,
+     "pointsAgainst": 11200.0
+    }
+   }
+  },
+  {
+   "id": 2,
+   "abbrev": "T2",
+   "name": "Corner Three Club",
+   "owners": [
+    "{00000002-0000-4000-8000-000000000000}"
+   ],
+   "primaryOwner": "{00000002-0000-4000-8000-000000000000}",
+   "playoffSeed": 9,
+   "rankCalculatedFinal": 0,
+   "record": {
+    "overall": {
+     "wins": 4,
+     "losses": 9,
+     "ties": 0,
+     "percentage": 0.5,
+     "pointsFor": 11100.5,
+     "pointsAgainst": 11200.0
+    }
+   }
+  },
+  {
+   "id": 3,
+   "abbrev": "T3",
+   "name": "Glass Cleaners",
+   "owners": [
+    "{00000003-0000-4000-8000-000000000000}",
+    "{ABCDEF01-0000-4000-8000-00000000BEEF}"
+   ],
+   "primaryOwner": "{00000003-0000-4000-8000-000000000000}",
+   "playoffSeed": 3,
+   "rankCalculatedFinal": 0,
+   "record": {
+    "overall": {
+     "wins": 8,
+     "losses": 5,
+     "ties": 0,
+     "percentage": 0.5,
+     "pointsFor": 11201.0,
+     "pointsAgainst": 11200.0
+    }
+   }
+  },
+  {
+   "id": 6,
+   "abbrev": "T6",
+   "name": "Night Owls",
+   "owners": [
+    "{00000004-0000-4000-8000-000000000000}"
+   ],
+   "primaryOwner": "{00000004-0000-4000-8000-000000000000}",
+   "playoffSeed": 4,
+   "rankCalculatedFinal": 0,
+   "record": {
+    "overall": {
+     "wins": 7,
+     "losses": 5,
+     "ties": 1,
+     "percentage": 0.5,
+     "pointsFor": 11301.5,
+     "pointsAgainst": 11200.0
+    }
+   }
+  },
+  {
+   "id": 10,
+   "abbrev": "T10",
+   "name": "Slow Break",
+   "owners": [
+    "{00000005-0000-4000-8000-000000000000}"
+   ],
+   "primaryOwner": "{00000005-0000-4000-8000-000000000000}",
+   "playoffSeed": 10,
+   "rankCalculatedFinal": 0,
+   "record": {
+    "overall": {
+     "wins": 3,
+     "losses": 10,
+     "ties": 0,
+     "percentage": 0.5,
+     "pointsFor": 11402.0,
+     "pointsAgainst": 11200.0
+    }
+   }
+  },
+  {
+   "id": 11,
+   "abbrev": "T11",
+   "name": "Bench Mob",
+   "owners": [
+    "{00000006-0000-4000-8000-000000000000}"
+   ],
+   "primaryOwner": "{00000006-0000-4000-8000-000000000000}",
+   "playoffSeed": 1,
+   "rankCalculatedFinal": 0,
+   "record": {
+    "overall": {
+     "wins": 10,
+     "losses": 3,
+     "ties": 0,
+     "percentage": 0.5,
+     "pointsFor": 11502.5,
+     "pointsAgainst": 11200.0
+    }
+   }
+  },
+  {
+   "id": 13,
+   "abbrev": "T13",
+   "name": "Pick and Pop",
+   "owners": [
+    "{00000007-0000-4000-8000-000000000000}"
+   ],
+   "primaryOwner": "{00000007-0000-4000-8000-000000000000}",
+   "playoffSeed": 8,
+   "rankCalculatedFinal": 0,
+   "record": {
+    "overall": {
+     "wins": 5,
+     "losses": 8,
+     "ties": 0,
+     "percentage": 0.5,
+     "pointsFor": 11603.0,
+     "pointsAgainst": 11200.0
+    }
+   }
+  },
+  {
+   "id": 14,
+   "abbrev": "T14",
+   "name": "Lucky Bounce",
+   "owners": [
+    "{00000008-0000-4000-8000-000000000000}"
+   ],
+   "primaryOwner": "{00000008-0000-4000-8000-000000000000}",
+   "playoffSeed": 5,
+   "rankCalculatedFinal": 0,
+   "record": {
+    "overall": {
+     "wins": 6,
+     "losses": 6,
+     "ties": 1,
+     "percentage": 0.5,
+     "pointsFor": 11703.5,
+     "pointsAgainst": 11200.0
+    }
+   }
+  },
+  {
+   "id": 15,
+   "abbrev": "T15",
+   "name": "Full Court Press",
+   "owners": [
+    "{00000009-0000-4000-8000-000000000000}"
+   ],
+   "primaryOwner": "{00000009-0000-4000-8000-000000000000}",
+   "playoffSeed": 6,
+   "rankCalculatedFinal": 0,
+   "record": {
+    "overall": {
+     "wins": 6,
+     "losses": 7,
+     "ties": 0,
+     "percentage": 0.5,
+     "pointsFor": 11804.0,
+     "pointsAgainst": 11200.0
+    }
+   }
+  },
+  {
+   "id": 16,
+   "abbrev": "T16",
+   "name": "Box Score Heroes",
+   "owners": [
+    "{00000010-0000-4000-8000-000000000000}"
+   ],
+   "primaryOwner": "{00000010-0000-4000-8000-000000000000}",
+   "playoffSeed": 7,
+   "rankCalculatedFinal": 0,
+   "record": {
+    "overall": {
+     "wins": 6,
+     "losses": 7,
+     "ties": 0,
+     "percentage": 0.5,
+     "pointsFor": 11904.5,
+     "pointsAgainst": 11200.0
+    }
+   }
+  }
+ ],
+ "schedule": [
+  {
+   "id": 46,
+   "matchupPeriodId": 10,
+   "playoffTierType": "NONE",
+   "winner": "UNDECIDED",
+   "home": {
+    "teamId": 1,
+    "totalPoints": 501.5,
+    "adjustment": 0.0,
+    "pointsByScoringPeriod": {
+     "63": 150.0,
+     "64": 180.5,
+     "65": 171.0,
+     "66": 0.0
+    },
+    "totalPointsLive": 519.5
+   },
+   "away": {
+    "teamId": 2,
+    "totalPoints": 413.0,
+    "adjustment": 0.0,
+    "pointsByScoringPeriod": {
+     "63": 120.0,
+     "64": 133.0,
+     "65": 160.0,
+     "66": 0.0
+    },
+    "totalPointsLive": 413.0
+   }
+  },
+  {
+   "id": 47,
+   "matchupPeriodId": 10,
+   "playoffTierType": "NONE",
+   "winner": "UNDECIDED",
+   "home": {
+    "teamId": 3,
+    "totalPoints": 575.0,
+    "adjustment": 0.0,
+    "pointsByScoringPeriod": {
+     "63": 210.0,
+     "64": 175.0,
+     "65": 190.0,
+     "66": 0.0
+    },
+    "totalPointsLive": 575.0
+   },
+   "away": {
+    "teamId": 6,
+    "totalPoints": 394.0,
+    "adjustment": 0.0,
+    "pointsByScoringPeriod": {
+     "63": 99.0,
+     "64": 140.0,
+     "65": 155.0,
+     "66": 0.0
+    },
+    "totalPointsLive": 394.0
+   }
+  },
+  {
+   "id": 48,
+   "matchupPeriodId": 10,
+   "playoffTierType": "NONE",
+   "winner": "UNDECIDED",
+   "home": {
+    "teamId": 10,
+    "totalPoints": 391.0,
+    "adjustment": 0.0,
+    "pointsByScoringPeriod": {
+     "63": 160.0,
+     "64": 120.0,
+     "65": 111.0,
+     "66": 0.0
+    },
+    "totalPointsLive": 391.0
+   },
+   "away": {
+    "teamId": 11,
+    "totalPoints": 566.0,
+    "adjustment": 0.0,
+    "pointsByScoringPeriod": {
+     "63": 188.0,
+     "64": 201.0,
+     "65": 177.0,
+     "66": 0.0
+    },
+    "totalPointsLive": 566.0
+   }
+  },
+  {
+   "id": 49,
+   "matchupPeriodId": 10,
+   "playoffTierType": "NONE",
+   "winner": "UNDECIDED",
+   "home": {
+    "teamId": 13,
+    "totalPoints": 455.0,
+    "adjustment": 0.0,
+    "pointsByScoringPeriod": {
+     "63": 143.0,
+     "64": 150.0,
+     "65": 162.0,
+     "66": 0.0
+    },
+    "totalPointsLive": 455.0
+   },
+   "away": {
+    "teamId": 14,
+    "totalPoints": 395.0,
+    "adjustment": 0.0,
+    "pointsByScoringPeriod": {
+     "63": 130.0,
+     "64": 144.0,
+     "65": 121.0,
+     "66": 0.0
+    },
+    "totalPointsLive": 395.0
+   }
+  },
+  {
+   "id": 50,
+   "matchupPeriodId": 10,
+   "playoffTierType": "NONE",
+   "winner": "UNDECIDED",
+   "home": {
+    "teamId": 15,
+    "totalPoints": 324.0,
+    "adjustment": 0.0,
+    "pointsByScoringPeriod": {
+     "63": 101.0,
+     "64": 90.0,
+     "65": 133.0,
+     "66": 0.0
+    },
+    "totalPointsLive": 324.0
+   },
+   "away": {
+    "teamId": 16,
+    "totalPoints": 499.0,
+    "adjustment": 0.0,
+    "pointsByScoringPeriod": {
+     "63": 175.0,
+     "64": 166.0,
+     "65": 158.0,
+     "66": 0.0
+    },
+    "totalPointsLive": 499.0
+   }
+  }
+ ]
+}

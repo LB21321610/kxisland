@@ -183,11 +183,11 @@ final class ClaudeIslandModel: ObservableObject {
     /// Codex shows no approval prompt of its own while its PermissionRequest
     /// hook waits for the notch: this answers the hook with no decision, so
     /// Codex asks in its own window instead.
-    func handBackToCodex(sessionID: String) {
+    func handBackToCodex(sessionID: String, requestID: UUID) {
         guard let session = state.session(id: sessionID), session.tool == .codex,
-              session.permissionRequest != nil else { return }
+              session.permissionRequest?.id == requestID else { return }
         Self.logger.notice("handBackToCodex session=\(sessionID, privacy: .public)")
-        bridgeServer.releaseCodexApproval(sessionID: sessionID)
+        bridgeServer.releaseCodexApproval(sessionID: sessionID, requestID: requestID)
     }
 
     func dismissCompletion() {

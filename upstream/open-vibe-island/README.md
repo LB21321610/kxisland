@@ -179,7 +179,7 @@ See [docs/architecture.md](docs/architecture.md) for the full system design.
 
 <!-- SPONSORS:START -->
 <div align="center">
-  <a href="mailto:wdznb1@gmail.com?subject=Open%20Island%20Sponsorship">
+  <a href="https://github.com/Octane0411/open-vibe-island#sponsors">
     <img src="docs/images/sponsor-cta.svg" alt="Sponsor Open Island" width="440">
   </a>
   <p>
@@ -187,7 +187,7 @@ See [docs/architecture.md](docs/architecture.md) for the full system design.
   </p>
   <p>
     <strong>Featured Sponsor</strong> (<code>440px</code> showcase card + intro + link) and <strong>Standard Sponsor</strong> placements are synced across both our English and Chinese READMEs.<br>
-    Interested in sponsoring? Reach out at <a href="mailto:wdznb1@gmail.com?subject=Open%20Island%20Sponsorship">wdznb1@gmail.com</a>.
+    Interested in sponsoring? See the <a href="https://github.com/Octane0411/open-vibe-island#sponsors">original Open Island project</a>.
   </p>
 </div>
 <!-- SPONSORS:END -->

@@ -6,7 +6,7 @@
 //  and finds rain, snow, thunderstorms, freezing rain, strong gusts and
 //  extreme feels-like temperatures starting soon. Pure functions on plain
 //  values (Foundation only), so they are tested outside the app with swiftc;
-//  see docs/weather-alerts-plan.md.
+//  see docs/archive/plans/weather-alerts-plan.md.
 //
 //  The forecast is hourly model data, not radar: "Rain from 15:00" means the
 //  hour from 15:00 is forecast to be wet, nothing more precise.

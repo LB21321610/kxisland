@@ -178,7 +178,7 @@ Hooks **fail open**——如果 Open Island 没在运行，你的 agents 不受�
 
 <!-- SPONSORS:START -->
 <div align="center">
-  <a href="mailto:wdznb1@gmail.com?subject=Open%20Island%20%E8%B5%9E%E5%8A%A9%E5%90%88%E4%BD%9C">
+  <a href="https://github.com/Octane0411/open-vibe-island#sponsors">
     <img src="docs/images/sponsor-cta.svg" alt="赞助 Open Island" width="440">
   </a>
   <p>
@@ -186,7 +186,7 @@ Hooks **fail open**——如果 Open Island 没在运行，你的 agents 不受�
   </p>
   <p>
     提供 <strong>Featured Sponsor</strong>（<code>440px</code> 独立展示卡 + 简介 + 链接）与 <strong>Standard Sponsor</strong> 赞助展示位，<strong>中英文双语 README 同步曝光</strong>。<br>
-    商务与赞助合作请联系：<a href="mailto:wdznb1@gmail.com?subject=Open%20Island%20%E8%B5%9E%E5%8A%A9%E5%90%88%E4%BD%9C">wdznb1@gmail.com</a>
+    商务与赞助合作请见 <a href="https://github.com/Octane0411/open-vibe-island#sponsors">Open Island 原项目</a>
   </p>
 </div>
 <!-- SPONSORS:END -->

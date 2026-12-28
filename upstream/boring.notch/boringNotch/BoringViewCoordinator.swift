@@ -57,6 +57,9 @@ class BoringViewCoordinator: ObservableObject {
     private var hudEnableTask: Task<Void, Never>?
 
     @AppStorage("firstLaunch") var firstLaunch: Bool = true
+    /// kxisland: the opening plays or the first-launch pages are not done. The
+    /// Home tab is still empty, so nothing the user does opens the notch.
+    var isBeforeFirstUse: Bool { firstLaunch || helloAnimationRunning }
     @AppStorage("showWhatsNew") var showWhatsNew: Bool = true
     @AppStorage("musicLiveActivityEnabled") var musicLiveActivityEnabled: Bool = true
     @AppStorage("currentMicStatus") var currentMicStatus: Bool = true
@@ -263,9 +266,20 @@ class BoringViewCoordinator: ObservableObject {
         browser: BrowserType = .chromium
     ) {
         Task { @MainActor in
+            // kxisland: while it shows, the closed notch hides its other rows; not for a row that is not drawn.
+            if status, !self.drawsExpandedRow(type) { return }
             withAnimation(.smooth) {
                 self.expandingView = .init(show: status, type: type, value: value, browser: browser)
             }
+        }
+    }
+
+    /// kxisland: ContentView's own tests for the charging notice and the music row.
+    private func drawsExpandedRow(_ type: SneakContentType) -> Bool {
+        switch type {
+        case .battery: return Defaults[.showPowerStatusNotifications]
+        case .music: return musicLiveActivityEnabled && (MusicManager.shared.isPlaying || !MusicManager.shared.isPlayerIdle)
+        default: return true
         }
     }
 

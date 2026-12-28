@@ -32,6 +32,15 @@ class BoringViewModel: NSObject, ObservableObject {
     /// kxisland: the pointer is over a scrolling Claude list; scrolling must not close the notch.
     var isHoveringClaudeScroll: Bool = false
     @Published var isBatteryPopoverActive: Bool = false
+    /// kxisland: a to-do is being typed on the Home tab.
+    @Published var isTypingTodo: Bool = false {
+        didSet {
+            guard oldValue, !isTypingTodo else { return }
+            Task { @MainActor in ClaudePopoutController.shared.todoTypingEnded() }
+        }
+    }
+    /// kxisland: the notch stays open while the pointer is elsewhere.
+    var staysOpen: Bool { isBatteryPopoverActive || isTypingTodo }
 
     @Published var screenUUID: String?
 
@@ -64,8 +73,7 @@ class BoringViewModel: NSObject, ObservableObject {
             .map { shelf, drag, general in
                 shelf || drag || general
             }
-            .assign(to: \.anyDropZoneTargeting, on: self)
-            .store(in: &cancellables)
+            .assign(to: &$anyDropZoneTargeting) // kxisland: `on: self` kept every closed window's view model alive
         
         setupDetectorObserver()
         ClaudeNotchRegistry.register(self)
@@ -208,6 +216,7 @@ class BoringViewModel: NSObject, ObservableObject {
         self.closedNotchSize = self.notchSize
         self.notchState = .closed
         self.isBatteryPopoverActive = false
+        self.isTypingTodo = false // kxisland
         self.coordinator.sneakPeek.show = false
 
         // Set the current view to shelf if it contains files and the user enables openShelfByDefault

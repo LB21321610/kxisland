@@ -17,7 +17,7 @@ protocol CalendarServiceProviding {
 }
 
 class CalendarService: CalendarServiceProviding {
-    private let store = EKEventStore()
+    let store = EKEventStore() // kxisland: also used by the to-do list (TodoModel)
     
     @MainActor
     func requestAccess(to type: EKEntityType) async throws -> Bool {

@@ -123,6 +123,7 @@ public struct SessionState: Equatable, Sendable {
                 return
             }
 
+            if session.permissionRequest?.id != payload.request.id { session.attentionSince = payload.timestamp }
             session.phase = .waitingForApproval
             session.summary = payload.request.summary
             session.permissionRequest = payload.request
@@ -135,6 +136,7 @@ public struct SessionState: Equatable, Sendable {
                 return
             }
 
+            if session.questionPrompt?.id != payload.prompt.id { session.attentionSince = payload.timestamp }
             session.phase = .waitingForAnswer
             session.summary = payload.prompt.title
             session.questionPrompt = payload.prompt
@@ -297,7 +299,7 @@ public struct SessionState: Equatable, Sendable {
         } else {
             session.phase = .completed
             switch session.tool {
-            case .claudeCode, .geminiCLI, .qoder, .qwenCode, .factory, .codebuddy, .kimiCLI, .zcode:
+            case .claudeCode, .codex, .geminiCLI, .qoder, .qwenCode, .factory, .codebuddy, .kimiCLI, .zcode:
                 // Same as BridgeServer: without interrupt the turn goes on
                 // until its Stop hook.
                 if case .deny(_, interrupt: false) = resolution {

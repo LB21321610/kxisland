@@ -40,7 +40,7 @@ struct DynamicNotchApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra("Boring Notch kx version", systemImage: "sparkle", isInserted: $showMenuBarIcon) {
+        MenuBarExtra("kxisland", systemImage: "sparkle", isInserted: $showMenuBarIcon) {
             Button("Settings") {
                 DispatchQueue.main.async {
                     SettingsWindowController.shared.showWindow()
@@ -49,7 +49,7 @@ struct DynamicNotchApp: App {
             .keyboardShortcut(KeyEquivalent(","), modifiers: .command)
             CheckForUpdatesView(updater: updaterController.updater)
             Divider()
-            Button("Restart Boring Notch kx version") {
+            Button("Restart kxisland") {
                 ApplicationRelauncher.restart()
             }
             Button("Quit", role: .destructive) {
@@ -160,12 +160,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         if shouldCleanupMulti {
             windows.values.forEach { window in
+                window.contentView = nil // kxisland: closing alone never tells an open tab that it is gone
                 window.close()
                 NotchSpaceManager.shared.notchSpace.windows.remove(window)
             }
             windows.removeAll()
             viewModels.removeAll()
         } else if let window = window {
+            window.contentView = nil // kxisland: as above
             window.close()
             NotchSpaceManager.shared.notchSpace.windows.remove(window)
             if let obs = windowScreenDidChangeObserver {
@@ -231,7 +233,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleDragEntersNotchRegion(onScreen screen: NSScreen) {
-        guard Defaults[.boringShelf] else { return } // kxisland: shelf off, nothing to drop into
+        guard Defaults[.boringShelf], !coordinator.isBeforeFirstUse else { return } // kxisland: shelf off, nothing to drop into; or too early
         guard let uuid = screen.displayUUID else { return }
         
         if Defaults[.showOnAllDisplays], let viewModel = viewModels[uuid] {
@@ -267,6 +269,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         window.orderFrontRegardless()
         NotchSpaceManager.shared.notchSpace.windows.insert(window)
+        ClaudeNotchRegistry.shared.add(viewModel) // kxisland
 
         // Observe when the window's screen changes so we can update drag detectors
         windowScreenDidChangeObserver = NotificationCenter.default.addObserver(
@@ -419,6 +422,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
                 switch viewModel.notchState {
                 case .closed:
+                    guard !self.coordinator.isBeforeFirstUse else { return } // kxisland
                     await MainActor.run {
                         viewModel.open()
                     }
@@ -428,7 +432,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                             try await Task.sleep(for: .seconds(3))
                             // In use: wait until the pointer has left and nobody types.
                             while let viewModel, viewModel.notchState == .open,
-                                  viewModel.isMouseHovering() || viewModel.isBatteryPopoverActive
+                                  viewModel.isMouseHovering() || viewModel.staysOpen
                                     || NSApp.keyWindow is BoringNotchSkyLightWindow {
                                 try await Task.sleep(for: .milliseconds(500))
                             }
@@ -516,6 +520,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             // Remove windows for screens that no longer exist
             for uuid in windows.keys where !currentScreenUUIDs.contains(uuid) {
                 if let window = windows[uuid] {
+                    window.contentView = nil // kxisland: as in cleanupWindows
                     window.close()
                     NotchSpaceManager.shared.notchSpace.windows.remove(window)
                     windows.removeValue(forKey: uuid)
@@ -524,6 +529,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
 
             // Create or update windows for all screens
+            var madeWindow = false // kxisland
             for screen in NSScreen.screens {
                 guard let uuid = screen.displayUUID else { continue }
                 
@@ -533,6 +539,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
                     windows[uuid] = window
                     viewModels[uuid] = viewModel
+                    madeWindow = true
                 }
 
                 if let window = windows[uuid], let viewModel = viewModels[uuid] {
@@ -543,6 +550,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     }
                 }
             }
+            if madeWindow { ClaudePopoutController.shared.windowsRebuilt() } // kxisland: after close(), which resets the tab
         } else {
             let selectedScreen: NSScreen
 
@@ -561,7 +569,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
 
             vm.screenUUID = selectedScreen.displayUUID
-            vm.notchSize = getClosedNotchSize(screenUUID: selectedScreen.displayUUID)
+            if vm.notchState == .closed { // kxisland: an open notch keeps its height
+                vm.notchSize = getClosedNotchSize(screenUUID: selectedScreen.displayUUID)
+            }
 
             if window == nil {
                 window = createBoringNotchWindow(for: selectedScreen, with: vm)

@@ -47,9 +47,11 @@
 //  exercise the choice of tabs ("line" clicks the "finished" line).
 //  "icons:<devices|mirror|gear|battery>=1|0" switches a header icon.
 //  "sports:..." plays saved games and drives the scores (see handleSports, SportsReplay).
+//  "fantasy:..." drives the Fantasy page (see handleFantasy).
 //  "onboarding" plays the first launch again (settings are only changed by its buttons).
 //  "onboarding:tap:<x>,<y>" clicks in that window (points from its top left).
 //  "film:<seconds>:<dir>" saves what this app's windows look like, as often as it can.
+//  "todo:..." drives the to-do list on the Home tab (see TodoDebug).
 //  "phone:dump|pair|allow|deny|remove|age:<days>" exercise the phone second screen.
 //
 
@@ -131,6 +133,10 @@ enum ClaudeIslandDebugControl {
             }
             return
         }
+        if command.hasPrefix("todo:") {
+            TodoDebug.handle(String(command.dropFirst("todo:".count)))
+            return
+        }
         if command.hasPrefix("tabs:") {
             handleTabs(command.split(separator: ":").dropFirst().map(String.init))
             return
@@ -150,8 +156,8 @@ enum ClaudeIslandDebugControl {
         if command == "handback" {
             // The "Answer in Codex" button of the Codex request being shown.
             let model = ClaudeIslandModel.shared
-            if let session = ClaudePopoutController.shared.displayedRequest(in: model.state) {
-                model.handBackToCodex(sessionID: session.id)
+            if let session = ClaudePopoutController.shared.displayedRequest(in: model.state), let request = session.permissionRequest {
+                model.handBackToCodex(sessionID: session.id, requestID: request.id)
             }
             return
         }
@@ -212,13 +218,18 @@ enum ClaudeIslandDebugControl {
             debugQuotaSources(String(command.dropFirst("quota:sources:".count)))
             return
         }
+        if command.hasPrefix("quota:page:") {
+            // quota:page:<usage|picker|sources>: the Usage tab's page, when the tab is open.
+            NotificationCenter.default.post(name: Notification.Name("kxisland.debugUsagePage"), object: String(command.dropFirst("quota:page:".count)))
+            return
+        }
         if command == "quota:codex" {
             let quota = ClaudeQuotaModel.shared
-            let readings = quota.readings
-            func text(_ r: ClaudeQuotaReading?) -> String {
-                r.map { "\($0.provider):\($0.label)=\(Int($0.usedPercentage.rounded()))" } ?? "nil"
+            let layout = quota.closedLayout
+            func text(_ r: ClaudeQuotaReading) -> String {
+                "\(r.provider):\(r.label)=\(Int(r.usedPercentage.rounded()))"
             }
-            ClaudeIslandModel.logger.notice("debug quota:codex closed=\(quota.closedProvider.rawValue, privacy: .public) tab=\(quota.tabProvider.rawValue, privacy: .public) source=\(quota.codexSource ?? "none", privacy: .public) \(quota.codexSnapshot.map { ClaudeQuotaModel.describe($0) } ?? "nil", privacy: .public) failure=\(String(describing: quota.codexAccountFailure), privacy: .public) left=\(text(readings.left), privacy: .public) right=\(text(readings.right), privacy: .public)")
+            ClaudeIslandModel.logger.notice("debug quota:codex closed=\(QuotaShown.text(quota.closedShown), privacy: .public) tab=\(QuotaShown.text(quota.tabShown), privacy: .public) source=\(quota.codexSource ?? "none", privacy: .public) \(quota.codexSnapshot.map { ClaudeQuotaModel.describe($0) } ?? "nil", privacy: .public) failure=\(String(describing: quota.codexAccountFailure), privacy: .public) left=\(layout.left.map(text).joined(separator: ","), privacy: .public) right=\(layout.right.map(text).joined(separator: ","), privacy: .public)")
             return
         }
         if command.hasPrefix("quota:forecast") {
@@ -309,6 +320,10 @@ enum ClaudeIslandDebugControl {
         }
         if command.hasPrefix("sports:") {
             handleSports(String(command.dropFirst("sports:".count)))
+            return
+        }
+        if command.hasPrefix("fantasy:") {
+            handleFantasy(String(command.dropFirst("fantasy:".count)))
             return
         }
         if command == "onboarding" {
@@ -655,8 +670,9 @@ enum ClaudeIslandDebugControl {
             }
             model.debugDemo(demo)
         }
-        let readings = ClaudeQuotaModel.shared.readings
-        ClaudeIslandModel.logger.notice("debug quota:sources count=\(model.sources.count, privacy: .public) answers=\(model.sources.map { source in "\(source.name)=" + (model.snapshots[source.id].map(QuotaSourceText.summary) ?? model.errors[source.id].map(QuotaSourceText.error) ?? "none") }.joined(separator: "; "), privacy: .public) left=\(readings.left?.balance?.text ?? readings.left?.label ?? "nil", privacy: .public) right=\(readings.right?.balance?.text ?? readings.right?.label ?? "nil", privacy: .public)")
+        let layout = ClaudeQuotaModel.shared.closedLayout
+        func text(_ readings: [ClaudeQuotaReading]) -> String { readings.map { $0.balance?.text ?? $0.label }.joined(separator: ",") }
+        ClaudeIslandModel.logger.notice("debug quota:sources count=\(model.sources.count, privacy: .public) answers=\(model.sources.map { source in "\(source.name)=" + (model.snapshots[source.id].map(QuotaSourceText.summary) ?? model.errors[source.id].map(QuotaSourceText.error) ?? "none") }.joined(separator: "; "), privacy: .public) left=\(text(layout.left), privacy: .public) right=\(text(layout.right), privacy: .public)")
     }
 
     /// Usage alerts: `quota:alertstate` (log settings, marks, queue),
@@ -708,9 +724,8 @@ enum ClaudeIslandDebugControl {
                        ClaudeQuotaSettings.valueKey, ClaudeQuotaSettings.useAccountKey,
                        ClaudeQuotaSettings.showWhenIdleKey, ClaudeQuotaSettings.useClaudeCodeKey,
                        ClaudeQuotaSettings.legacyAutoRenewKey,
-                       ClaudeQuotaSettings.closedProviderKey, ClaudeQuotaSettings.tabProviderKey,
+                       QuotaPlace.closedNotch.key, QuotaPlace.usageTab.key,
                        ClaudeQuotaSettings.useCodexAccountKey, ClaudeQuotaSettings.planKey,
-                       ClaudeQuotaSettings.leftSlotKey, ClaudeQuotaSettings.rightSlotKey,
                        ClaudeUsageRightPane.key, ClaudeQuotaAlertSettings.planNoticeKey,
                        ClaudeQuotaAlertSettings.lowEnabledKey, ClaudeQuotaAlertSettings.exhaustedSoundKey,
                        ClaudeQuotaAlertSettings.criticalEnabledKey, ClaudeQuotaAlertSettings.resetNoticeKey,
@@ -840,7 +855,8 @@ enum ClaudeIslandDebugControl {
     /// `sports:dump`, `sports:leagues:<ids>` (comma-separated; empty clears),
     /// `sports:follow:<league>|<team id>|<abbreviation>|<name>`, `sports:unfollow`
     /// (all), `sports:toggle:<game id>` (the "Show in notch" button),
-    /// `sports:open:<game id>` (its detail; empty goes back), `sports:refresh`,
+    /// `sports:open:<game id>` (its detail; empty goes back), `sports:tap:<game id>`
+    /// (clicks its card as the Scores tab does), `sports:refresh`,
     /// `sports:sleep` / `sports:wake`, `sports:music:on|off` (pretend music plays), `sports:line` (click the line under the
     /// camera), `sports:news:<start|score|period|final>:<game id>` (as if it had
     /// just happened), `sports:find:league|team:<text>` (type into Settings),
@@ -861,6 +877,7 @@ enum ClaudeIslandDebugControl {
         case "unfollow": model.teams.forEach { model.setTeam($0, false) }
         case "toggle": if let game = model.debugGame(argument) { model.toggleClosed(game) }
         case "open": model.open(argument.isEmpty ? nil : model.debugGame(argument))
+        case "tap": if let game = model.debugGame(argument) { model.openFromCard(game) }
         case "refresh": model.refresh()
         case "music": // looks like music playing; nothing is played
             MusicManager.shared.isPlaying = argument == "on"
@@ -879,6 +896,30 @@ enum ClaudeIslandDebugControl {
             NotificationCenter.default.post(name: Notification.Name(parts[0] == "team" ? "kxisland.debugSportsTeamSearch" : "kxisland.debugSportsLeagueSearch"), object: parts[1])
         case "reset": SportsSettings.allKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
         default: ClaudeIslandModel.logger.notice("debug sports: unknown \(command, privacy: .public)")
+        }
+    }
+
+    /// `fantasy:page` / `fantasy:scores` (the switch in the Scores tab),
+    /// `fantasy:demo` (a made-up league, no requests) / `fantasy:demo:off`,
+    /// `fantasy:home`, `fantasy:team:<id>`, `fantasy:matchup:<id>`, `fantasy:refresh`,
+    /// `fantasy:signin` (opens ESPN's page, types nothing),
+    /// `fantasy:dump` (counts only: nothing of the user's or the league's).
+    private static func handleFantasy(_ command: String) {
+        let model = FantasyModel.shared
+        let parts = command.split(separator: ":").map(String.init)
+        let id = parts.dropFirst().first.flatMap(Int.init)
+        switch parts.first {
+        case "page": UserDefaults.standard.set(SportsPage.fantasy.rawValue, forKey: SportsPage.key)
+        case "scores": UserDefaults.standard.set(SportsPage.scores.rawValue, forKey: SportsPage.key)
+        case "demo": command == "demo:off" ? model.debugShow(nil, [:]) : model.debugShow(FantasyDemo.board, FantasyDemo.rosters)
+        case "home": model.open(.home)
+        case "team": if let id { model.open(.team(id)) }
+        case "matchup": if let id { model.open(.matchup(id)) }
+        case "refresh": model.refresh()
+        case "signin": FantasyAccount.shared.signIn()
+        case "dump":
+            ClaudeIslandModel.logger.notice("fantasy: dump phase=\(String(describing: model.phase), privacy: .public) teams=\(model.board?.teams.count ?? 0) matchups=\(model.board?.matchups.count ?? 0) rosters=\(model.rosters.count) error=\(model.lastError?.reason ?? "-", privacy: .public) signedIn=\(FantasyAccount.shared.state == .signedIn) leagues=\(FantasyAccount.shared.leagues.count)")
+        default: ClaudeIslandModel.logger.notice("debug fantasy: unknown \(command, privacy: .public)")
         }
     }
 

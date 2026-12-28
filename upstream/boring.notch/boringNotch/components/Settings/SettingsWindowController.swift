@@ -51,7 +51,7 @@ class SettingsWindowController: NSWindowController {
     private func setupWindow() {
         guard let window = window else { return }
         
-        window.title = L("Boring Notch kx version Settings")
+        window.title = L("kxisland Settings")
         // kxisland: the preview reaches the window's top edge. The window moves
         // by the preview and the sidebar's top, not by its rows (they hold
         // sliders and draggable buttons).

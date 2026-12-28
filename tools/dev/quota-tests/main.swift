@@ -433,6 +433,65 @@ check("a tool that hangs is ended", QuotaSourceLocal.run("/bin/sh", ["-c", "slee
 check("and one that floods", QuotaSourceLocal.run("/usr/bin/yes", [], environment: [:], folder: home, timeout: 20) == nil && Date().timeIntervalSince(begun) < 15)
 try? FileManager.default.removeItem(at: home)
 
+// MARK: The shown AIs (QuotaShown)
+
+let mimo = QuotaShownAI.source("A-1"), yuan = QuotaShownAI.source("B-2", currency: "CNY")
+equal("a list is stored and read back", QuotaShown.parse(QuotaShown.text([mimo, .claude, yuan])), [mimo, .claude, yuan])
+equal("an empty list shows Claude", QuotaShown.parse(""), [.claude])
+equal("unknown entries are left out", QuotaShown.parse("nothing,codex"), [.codex])
+equal("each AI once, whatever the currency", QuotaShown.parse("source:B-2:USD,claude,source:B-2:CNY,claude"), [.source("B-2", currency: "USD"), .claude])
+equal("four at most", QuotaShown.parse("claude,codex,source:1,source:2,source:3").count, 4)
+equal("nothing chosen before", QuotaShown.legacy(tool: nil, left: nil, right: "source:A-1"), [.claude])
+equal("Codex before", QuotaShown.legacy(tool: "codex", left: nil, right: nil), [.codex])
+equal("both before", QuotaShown.legacy(tool: "both", left: nil, right: nil), [.claude, .codex])
+equal("two sides before", QuotaShown.legacy(tool: "sources", left: "source:A-1", right: "source:B-2:CNY"), [mimo, yuan])
+equal("only the default left side before", QuotaShown.legacy(tool: "sources", left: nil, right: ""), [.claude])
+equal("two empty sides before", QuotaShown.legacy(tool: "sources", left: "", right: ""), [.claude])
+equal("added at the end", QuotaShown.toggled(mimo, in: [.claude]), [.claude, mimo])
+equal("taken off, whatever the currency", QuotaShown.toggled(.source("B-2"), in: [yuan, .claude]), [.claude])
+equal("the last one stays", QuotaShown.toggled(.claude, in: [.claude]), [.claude])
+equal("a fifth is not added", QuotaShown.toggled(.source("C"), in: [.claude, .codex, mimo, yuan]).count, 4)
+
+// Each place keeps its own list.
+let suite = FileManager.default.temporaryDirectory.appendingPathComponent("kxisland-quota-tests-\(UUID().uuidString)").path
+let stored = UserDefaults(suiteName: suite)!
+stored.removePersistentDomain(forName: suite)
+equal("the closed notch starts with Claude", QuotaPlace.closedNotch.shown(in: stored), [.claude])
+equal("and the Usage tab too", QuotaPlace.usageTab.shown(in: stored), [.claude])
+QuotaPlace.usageTab.setShown([.claude, .codex, mimo], in: stored)
+equal("a choice for the Usage tab is kept", QuotaPlace.usageTab.shown(in: stored), [.claude, .codex, mimo])
+equal("and leaves the closed notch alone", QuotaPlace.closedNotch.shown(in: stored), [.claude])
+QuotaPlace.closedNotch.setShown([.codex], in: stored)
+equal("a choice for the closed notch leaves the Usage tab alone", QuotaPlace.usageTab.shown(in: stored), [.claude, .codex, mimo])
+equal("and is kept", QuotaPlace.closedNotch.shown(in: stored), [.codex])
+stored.removePersistentDomain(forName: suite)
+stored.set("codex", forKey: "kxisland.quotaClosedProvider")
+stored.set("both", forKey: "kxisland.quotaTabProvider")
+equal("the closed notch's earlier choice", QuotaPlace.closedNotch.shown(in: stored), [.codex])
+equal("the Usage tab's earlier choice", QuotaPlace.usageTab.shown(in: stored), [.claude, .codex])
+stored.removePersistentDomain(forName: suite)
+stored.set("sources", forKey: "kxisland.quotaTabProvider")
+equal("other AIs before, none added", QuotaPlace.usageTab.shown(in: stored), [.claude])
+stored.set(Data(#"[{"id":"A-1","kind":"deepSeek","name":"a"},{"id":"B-2","kind":"relay","name":"b"}]"#.utf8), forKey: "kxisland.quotaSources")
+equal("other AIs before: all that were added", QuotaPlace.usageTab.shown(in: stored), [mimo, .source("B-2")])
+equal("that says nothing about the closed notch", QuotaPlace.closedNotch.shown(in: stored), [.claude])
+stored.set("source:B-2:CNY", forKey: "kxisland.quotaRightSlot")
+equal("the closed notch's sides are not the Usage tab's", QuotaPlace.usageTab.shown(in: stored), [mimo, .source("B-2")])
+stored.set(Data(#"[{"id":"1"},{"id":"2"},{"id":"3"},{"id":"4"},{"id":"5"}]"#.utf8), forKey: "kxisland.quotaSources")
+equal("four of them at most", QuotaPlace.usageTab.shown(in: stored).count, 4)
+stored.set("claude", forKey: "kxisland.quotaShown")
+equal("a new choice counts more", QuotaPlace.usageTab.shown(in: stored), [.claude])
+stored.removePersistentDomain(forName: suite)
+
+// MARK: Icons
+
+let icons = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../upstream/boring.notch/boringNotch/Assets.xcassets/AIIcons")
+func hasIcon(_ name: String) -> Bool { FileManager.default.fileExists(atPath: icons.appendingPathComponent("\(name).imageset/\(name).svg").path) }
+for name in ["claude", "codex"] + QuotaSourceKind.allCases.compactMap({ $0.iconName() }) + QuotaRelayBackend.allCases.compactMap({ QuotaSourceKind.relay.iconName(backend: $0) }) {
+    check("icon \(name) exists", hasIcon(name))
+}
+equal("services without an icon", QuotaSourceKind.allCases.filter { $0.iconName() == nil }, [.relay, .liteLLM, .custom, .synthetic])
+
 let leaks = try! await URLSession.shared.data(from: base("leaks")).0
 let counts = P.object(leaks)!
 equal("no key reached the other host", P.number(counts["leaked"]), 0)

@@ -62,7 +62,7 @@ if [ "$YES" != "-y" ]; then
   [ "$ANSWER" = y ] || [ "$ANSWER" = Y ] || { echo "not published"; exit 1; }
 fi
 gh release create "$TAG" "$DMG" "$WORK/appcast.xml" -R "$REPO" --target "$HEAD_SHA" \
-  --title "Boring Notch kx version $SHORT" --notes-file "$NOTES" --latest
+  --title "kxisland $SHORT" --notes-file "$NOTES" --latest
 
 # 5. Check what is online now. The release exists from here on: running this script again
 # would publish the next version, so nothing below may fail without saying that.

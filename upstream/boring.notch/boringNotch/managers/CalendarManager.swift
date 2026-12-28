@@ -24,7 +24,7 @@ class CalendarManager: ObservableObject {
     @Published var calendarAuthorizationStatus: EKAuthorizationStatus = .notDetermined
     @Published var reminderAuthorizationStatus: EKAuthorizationStatus = .notDetermined
     private var selectedCalendars: [CalendarModel] = []
-    private let calendarService = CalendarService()
+    let calendarService = CalendarService() // kxisland: its store is also the to-do list's
 
     private var eventStoreChangedObserver: NSObjectProtocol?
 
@@ -60,7 +60,26 @@ class CalendarManager: ObservableObject {
         self.eventCalendars = all.filter { !$0.isReminder }
         self.reminderLists = all.filter { $0.isReminder }
         self.allCalendars = all // for legacy compatibility, can be removed if not needed
+        showNewKinds()
         updateSelectedCalendars()
+    }
+
+    /// kxisland: the IDs of each kind there is access to.
+    private var listsByKind: [String: Set<String>] {
+        var lists: [String: Set<String>] = [:]
+        if EKEventStore.authorizationStatus(for: .event) == .fullAccess { lists["events"] = Set(eventCalendars.map(\.id)) }
+        if EKEventStore.authorizationStatus(for: .reminder) == .fullAccess { lists["reminders"] = Set(reminderLists.map(\.id)) }
+        return lists
+    }
+
+    /// kxisland: calendars and reminder lists share one selection. The kind that
+    /// access is given to later must not count as hidden.
+    private func showNewKinds() {
+        guard case .selected(let identifiers) = Defaults[.calendarSelectionState] else { return }
+        let known = Defaults[.calendarSelectionKinds]
+        let new = TodoRules.selection(identifiers, known: known, lists: listsByKind)
+        if new.selected != identifiers { Defaults[.calendarSelectionState] = .selected(new.selected) }
+        if new.known != known { Defaults[.calendarSelectionKinds] = new.known }
     }
 
     func checkCalendarAuthorization() async {
@@ -155,6 +174,8 @@ class CalendarManager: ObservableObject {
             if !isSelected {
                 let identifiers = Set(allCalendars.map { $0.id }).subtracting([calendar.id])
                 selectionState = .selected(identifiers)
+                // kxisland: not a kind whose lists have not loaded yet; they would count as hidden.
+                Defaults[.calendarSelectionKinds] = Set(listsByKind.filter { !$0.value.isEmpty }.keys)
             }
 
         case .selected(var identifiers):

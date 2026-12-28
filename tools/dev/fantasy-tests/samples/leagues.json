@@ -1,0 +1,124 @@
+{
+ "id": "{00000003-0000-4000-8000-000000000000}",
+ "preferences": [
+  {
+   "typeId": 9,
+   "metaData": {
+    "entry": {
+     "gameId": 3,
+     "seasonId": 2026,
+     "entryId": 8,
+     "entryMetadata": {
+      "teamName": "Any"
+     },
+     "groups": [
+      {
+       "groupId": 1234567,
+       "groupName": "Old Name"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "typeId": 9,
+   "metaData": {
+    "entry": {
+     "gameId": 1,
+     "seasonId": 2027,
+     "entryId": 2,
+     "entryMetadata": {
+      "teamName": "Any"
+     },
+     "groups": [
+      {
+       "groupId": 7654321,
+       "groupName": "Football"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "typeId": 9,
+   "metaData": {
+    "entry": {
+     "gameId": 3,
+     "seasonId": 2027,
+     "entryId": 3,
+     "entryMetadata": {
+      "teamName": "Any"
+     },
+     "groups": [
+      {
+       "groupId": 1234567,
+       "groupName": "Sample League"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "typeId": 9,
+   "metaData": {
+    "entry": {
+     "gameId": 3,
+     "seasonId": 2025,
+     "entryId": 1,
+     "entryMetadata": {
+      "teamName": "Any"
+     },
+     "groups": [
+      {
+       "groupId": 1234567,
+       "groupName": "Older Name"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "typeId": 9,
+   "metaData": {
+    "entry": {
+     "gameId": 3,
+     "seasonId": 2026,
+     "entryId": 5,
+     "entryMetadata": {
+      "teamName": "Any"
+     },
+     "groups": [
+      {
+       "groupId": 2345678,
+       "groupName": "Finished League"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "typeId": 1,
+   "metaData": {}
+  },
+  {
+   "metaData": {
+    "entry": {
+     "gameId": 3,
+     "seasonId": 2027,
+     "entryId": 4
+    }
+   }
+  },
+  {
+   "metaData": {
+    "entry": {
+     "gameId": 3,
+     "seasonId": 2027,
+     "entryId": 4,
+     "groups": []
+    }
+   }
+  },
+  "broken"
+ ]
+}
