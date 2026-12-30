@@ -33,6 +33,8 @@ struct SettingsView: View {
             }
             .background(Color(nsColor: .windowBackgroundColor))
         }
+        .overlay { BuddyMedalPreviewLayer() }
+        .coordinateSpace(.named(BuddyMedalPreview.space))
         .ignoresSafeArea()
         .frame(minWidth: 780, maxWidth: .infinity, minHeight: 600, maxHeight: .infinity)
     }

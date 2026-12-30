@@ -156,6 +156,8 @@ public struct CodexHookPayload: Equatable, Codable, Sendable {
     public var model: String
     public var permissionMode: CodexPermissionMode
     public var sessionID: String
+    /// kxisland: set for a subagent, which shares the session but has turns of its own.
+    public var agentID: String?
     public var terminalApp: String?
     public var terminalSessionID: String?
     public var terminalTTY: String?
@@ -181,6 +183,7 @@ public struct CodexHookPayload: Equatable, Codable, Sendable {
         case model
         case permissionMode = "permission_mode"
         case sessionID = "session_id"
+        case agentID = "agent_id"
         case terminalApp = "terminal_app"
         case terminalSessionID = "terminal_session_id"
         case terminalTTY = "terminal_tty"
@@ -204,6 +207,7 @@ public struct CodexHookPayload: Equatable, Codable, Sendable {
         model: String,
         permissionMode: CodexPermissionMode,
         sessionID: String,
+        agentID: String? = nil,
         terminalApp: String? = nil,
         terminalSessionID: String? = nil,
         terminalTTY: String? = nil,
@@ -225,6 +229,7 @@ public struct CodexHookPayload: Equatable, Codable, Sendable {
         self.model = model
         self.permissionMode = permissionMode
         self.sessionID = sessionID
+        self.agentID = agentID
         self.terminalApp = terminalApp
         self.terminalSessionID = terminalSessionID
         self.terminalTTY = terminalTTY
@@ -249,6 +254,7 @@ public struct CodexHookPayload: Equatable, Codable, Sendable {
         model = try container.decode(String.self, forKey: .model)
         permissionMode = try container.decodeIfPresent(CodexPermissionMode.self, forKey: .permissionMode) ?? .default
         sessionID = try container.decode(String.self, forKey: .sessionID)
+        agentID = try container.decodeIfPresent(String.self, forKey: .agentID)
         terminalApp = try container.decodeIfPresent(String.self, forKey: .terminalApp)
         terminalSessionID = try container.decodeIfPresent(String.self, forKey: .terminalSessionID)
         terminalTTY = try container.decodeIfPresent(String.self, forKey: .terminalTTY)
@@ -432,12 +438,14 @@ public extension CodexHookPayload {
 
     var defaultCodexMetadata: CodexSessionMetadata {
         CodexSessionMetadata(
-            transcriptPath: transcriptPath,
+            // kxisland: a subagent names its own log and turn; the session is the main agent's.
+            transcriptPath: agentID == nil ? transcriptPath : nil,
             initialUserPrompt: prompt.flatMap(CodexRolloutReducer.userVisiblePromptSegment),
             lastUserPrompt: prompt.flatMap(CodexRolloutReducer.userVisiblePromptSegment),
             lastAssistantMessage: lastAssistantMessage,
             currentTool: toolName,
-            currentCommandPreview: commandPreview
+            currentCommandPreview: commandPreview,
+            turnID: agentID == nil ? turnID : nil
         )
     }
 

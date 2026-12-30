@@ -27,6 +27,13 @@ public final class BridgeServer: @unchecked Sendable {
         let toolInput: ClaudeHookJSONValue?
     }
 
+    /// kxisland: a tool call that has started and not ended yet.
+    private struct RunningTool {
+        let key: String
+        let name: String?
+        let preview: String?
+    }
+
     private struct PendingTaskCreation {
         let sessionID: String
         let tempID: String
@@ -108,6 +115,9 @@ public final class BridgeServer: @unchecked Sendable {
     /// Tracks the portion of each live Claude transcript already inspected for
     /// terminal background-agent task notifications.
     private var claudeTranscriptCursors: [String: ClaudeTranscriptCursor] = [:]
+    /// kxisland: per session, in the order they started. Tools run in parallel,
+    /// so the end of one says nothing about the others.
+    private var runningTools: [String: [RunningTool]] = [:]
     private var stateSnapshot = SessionState()
     /// Local working state: tracks sessions emitted by this server between
     /// snapshot pushes from AppModel. This is NOT a duplicate of AppModel's
@@ -215,6 +225,19 @@ public final class BridgeServer: @unchecked Sendable {
             removeCodexApprovals(sessionID: sessionID, summary: "Handed back to Codex to approve there.") {
                 $0.request.id == requestID
             }
+            presentPendingCodexApproval(sessionID: sessionID)
+        }
+    }
+
+    /// kxisland: releases what still waits of an interrupted Codex turn, for
+    /// which no Stop hook runs. Requests known to be of another turn stay.
+    public func endCodexTurn(sessionID: String, turnID: String?) {
+        queue.async { [self] in
+            let isOver = { (approval: PendingApproval) in
+                turnID == nil || approval.payload.turnID == nil || approval.payload.turnID == turnID
+            }
+            guard pendingApprovals[sessionID]?.contains(where: isOver) == true else { return }
+            removeCodexApprovals(sessionID: sessionID, summary: "Codex turn was interrupted.", where: isOver)
             presentPendingCodexApproval(sessionID: sessionID)
         }
     }
@@ -381,6 +404,7 @@ public final class BridgeServer: @unchecked Sendable {
         pendingAgentDescriptions.removeAll()
         pendingTaskCreations.removeAll()
         phaseAfterCompaction.removeAll()
+        runningTools.removeAll()
         pendingOpenCodeInteractions.removeAll()
         pendingCursorInteractions.removeAll()
 
@@ -744,7 +768,8 @@ public final class BridgeServer: @unchecked Sendable {
                     summary: "Codex wants to run a shell command.",
                     affectedPath: payload.commandText ?? command,
                     primaryActionTitle: "Allow",
-                    secondaryActionTitle: "Deny"
+                    secondaryActionTitle: "Deny",
+                    agentID: payload.agentID
                 )
             ))
 
@@ -763,7 +788,8 @@ public final class BridgeServer: @unchecked Sendable {
                     primaryActionTitle: "Allow",
                     secondaryActionTitle: "Deny",
                     toolName: payload.toolName,
-                    toolUseID: payload.toolUseID
+                    toolUseID: payload.toolUseID,
+                    agentID: payload.agentID
                 )
             ))
 
@@ -2747,7 +2773,55 @@ public final class BridgeServer: @unchecked Sendable {
         )
     }
 
+    private func toolStarted(_ tool: RunningTool, sessionID: String) {
+        toolEnded(key: tool.key, sessionID: sessionID)
+        runningTools[sessionID, default: []].append(tool)
+    }
+
+    private func toolEnded(key: String, sessionID: String) {
+        runningTools[sessionID]?.removeAll { $0.key == key }
+        if runningTools[sessionID]?.isEmpty == true { runningTools[sessionID] = nil }
+    }
+
+    private func toolKey(for payload: CodexHookPayload) -> String {
+        payload.toolUseID ?? "\(payload.toolName ?? "")|\(payload.commandText ?? "")"
+    }
+
+    private func toolKey(for payload: ClaudeHookPayload) -> String {
+        claudeToolUseID(for: payload) ?? payload.permissionCorrelationKey
+    }
+
+    private func trackTools(for payload: CodexHookPayload) {
+        switch payload.hookEventName {
+        case .preToolUse:
+            toolStarted(RunningTool(key: toolKey(for: payload), name: payload.toolName, preview: payload.commandPreview), sessionID: payload.sessionID)
+        case .postToolUse:
+            toolEnded(key: toolKey(for: payload), sessionID: payload.sessionID)
+        case .userPromptSubmit, .stop:
+            runningTools[payload.sessionID] = nil
+        case .sessionStart, .permissionRequest:
+            break
+        }
+    }
+
+    private func trackTools(for payload: ClaudeHookPayload) {
+        switch payload.hookEventName {
+        case .preToolUse:
+            toolStarted(RunningTool(key: toolKey(for: payload), name: payload.toolName, preview: payload.toolInputPreview), sessionID: payload.sessionID)
+        case .postToolUseFailure where payload.isInterrupt == true:
+            // An interrupt ends the turn, and with it every call.
+            runningTools[payload.sessionID] = nil
+        case .postToolUse, .postToolUseFailure, .permissionDenied:
+            toolEnded(key: toolKey(for: payload), sessionID: payload.sessionID)
+        case .userPromptSubmit, .stop, .stopFailure, .sessionEnd:
+            runningTools[payload.sessionID] = nil
+        case .sessionStart, .permissionRequest, .notification, .subagentStart, .subagentStop, .preCompact:
+            break
+        }
+    }
+
     private func synchronizeCodexMetadata(for payload: CodexHookPayload) {
+        trackTools(for: payload)
         guard let existingSession = localState.session(id: payload.sessionID) else {
             return
         }
@@ -2755,6 +2829,7 @@ public final class BridgeServer: @unchecked Sendable {
         let mergedMetadata = mergedCodexMetadata(
             existing: existingSession.codexMetadata,
             update: payload.defaultCodexMetadata,
+            running: runningTools[payload.sessionID]?.last,
             hookEventName: payload.hookEventName
         )
         guard !mergedMetadata.isEmpty else {
@@ -2871,6 +2946,7 @@ public final class BridgeServer: @unchecked Sendable {
     }
 
     private func synchronizeClaudeMetadata(for payload: ClaudeHookPayload) {
+        trackTools(for: payload)
         guard let existingSession = localState.session(id: payload.sessionID) else {
             return
         }
@@ -2878,6 +2954,7 @@ public final class BridgeServer: @unchecked Sendable {
         let mergedMetadata = mergedClaudeMetadata(
             existing: existingSession.claudeMetadata,
             update: payload.defaultClaudeMetadata,
+            running: runningTools[payload.sessionID]?.last,
             hookEventName: payload.hookEventName
         )
         guard !mergedMetadata.isEmpty else {
@@ -2902,6 +2979,7 @@ public final class BridgeServer: @unchecked Sendable {
     private func mergedCodexMetadata(
         existing: CodexSessionMetadata?,
         update: CodexSessionMetadata,
+        running: RunningTool?,
         hookEventName: CodexHookEventName
     ) -> CodexSessionMetadata {
         CodexSessionMetadata(
@@ -2912,36 +2990,38 @@ public final class BridgeServer: @unchecked Sendable {
             currentTool: mergedCurrentTool(
                 existing: existing?.currentTool,
                 update: update.currentTool,
+                running: running?.name,
                 hookEventName: hookEventName
             ),
             currentCommandPreview: mergedCurrentCommandPreview(
                 existing: existing?.currentCommandPreview,
                 update: update.currentCommandPreview,
+                running: running?.preview,
                 hookEventName: hookEventName
-            )
+            ),
+            turnID: update.turnID ?? existing?.turnID
         )
     }
 
     private func mergedCurrentTool(
         existing: String?,
         update: String?,
+        running: String?,
         hookEventName: CodexHookEventName
     ) -> String? {
-        if let update {
-            return update
-        }
-
         switch hookEventName {
+        // kxisland: these name the tool as well, but it is over. Another may still run.
         case .userPromptSubmit, .postToolUse, .stop:
-            return nil
+            return running
         case .sessionStart, .preToolUse, .permissionRequest:
-            return existing
+            return update ?? existing
         }
     }
 
     private func mergedClaudeMetadata(
         existing: ClaudeSessionMetadata?,
         update: ClaudeSessionMetadata,
+        running: RunningTool?,
         hookEventName: ClaudeHookEventName
     ) -> ClaudeSessionMetadata {
         ClaudeSessionMetadata(
@@ -2952,11 +3032,13 @@ public final class BridgeServer: @unchecked Sendable {
             currentTool: mergedClaudeCurrentTool(
                 existing: existing?.currentTool,
                 update: update.currentTool,
+                running: running?.name,
                 hookEventName: hookEventName
             ),
             currentToolInputPreview: mergedClaudeCurrentToolInputPreview(
                 existing: existing?.currentToolInputPreview,
                 update: update.currentToolInputPreview,
+                running: running?.preview,
                 hookEventName: hookEventName
             ),
             model: update.model ?? existing?.model,
@@ -3307,51 +3389,45 @@ public final class BridgeServer: @unchecked Sendable {
     private func mergedClaudeCurrentTool(
         existing: String?,
         update: String?,
+        running: String?,
         hookEventName: ClaudeHookEventName
     ) -> String? {
-        if let update {
-            return update
-        }
-
         switch hookEventName {
-        case .postToolUse, .postToolUseFailure, .permissionDenied, .stop, .stopFailure, .sessionEnd:
-            return nil
-        case .sessionStart, .userPromptSubmit, .preToolUse, .permissionRequest, .notification, .subagentStart, .subagentStop, .preCompact:
-            return existing
+        // kxisland: these name the tool as well, but it is over. Another may still run.
+        case .userPromptSubmit, .postToolUse, .postToolUseFailure, .permissionDenied, .stop, .stopFailure, .sessionEnd:
+            return running
+        case .sessionStart, .preToolUse, .permissionRequest, .notification, .subagentStart, .subagentStop, .preCompact:
+            return update ?? existing
         }
     }
 
     private func mergedClaudeCurrentToolInputPreview(
         existing: String?,
         update: String?,
+        running: String?,
         hookEventName: ClaudeHookEventName
     ) -> String? {
-        if let update {
-            return update
-        }
-
         switch hookEventName {
-        case .postToolUse, .postToolUseFailure, .permissionDenied, .stop, .stopFailure, .sessionEnd:
-            return nil
-        case .sessionStart, .userPromptSubmit, .preToolUse, .permissionRequest, .notification, .subagentStart, .subagentStop, .preCompact:
-            return existing
+        // kxisland: these name the tool as well, but it is over. Another may still run.
+        case .userPromptSubmit, .postToolUse, .postToolUseFailure, .permissionDenied, .stop, .stopFailure, .sessionEnd:
+            return running
+        case .sessionStart, .preToolUse, .permissionRequest, .notification, .subagentStart, .subagentStop, .preCompact:
+            return update ?? existing
         }
     }
 
     private func mergedCurrentCommandPreview(
         existing: String?,
         update: String?,
+        running: String?,
         hookEventName: CodexHookEventName
     ) -> String? {
-        if let update {
-            return update
-        }
-
         switch hookEventName {
+        // kxisland: these name the tool as well, but it is over. Another may still run.
         case .userPromptSubmit, .postToolUse, .stop:
-            return nil
+            return running
         case .sessionStart, .preToolUse, .permissionRequest:
-            return existing
+            return update ?? existing
         }
     }
 
@@ -3361,6 +3437,8 @@ public final class BridgeServer: @unchecked Sendable {
         }
         let remaining = Array(pendingApprovals[sessionID, default: []].dropFirst())
         pendingApprovals[sessionID] = remaining.isEmpty ? nil : remaining
+        // A denied call never runs, so nothing else says that it is over.
+        if case .deny = resolution { toolEnded(key: toolKey(for: pendingApproval.payload), sessionID: sessionID) }
 
         let response: BridgeResponse
         switch (pendingApproval.hookEventName, resolution) {
@@ -3389,6 +3467,9 @@ public final class BridgeServer: @unchecked Sendable {
         guard let pendingInteraction = popClaudeInteraction(sessionID: sessionID) else {
             return
         }
+
+        // A denied call never runs, so nothing else says that it is over.
+        if case .deny = resolution { toolEnded(key: toolKey(for: pendingInteraction.payload), sessionID: sessionID) }
 
         let directive: ClaudeHookDirective
         let summary: String

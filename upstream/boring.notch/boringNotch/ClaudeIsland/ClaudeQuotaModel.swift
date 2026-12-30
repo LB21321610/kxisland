@@ -64,17 +64,18 @@ enum ClaudeQuotaValueChoice: String, CaseIterable, Identifiable {
     }
 }
 
-/// kxisland: how each window is drawn in the closed notch. The ring is as
-/// wide as the album art, so the notch grows far less than with the bar.
+/// kxisland: how each window is drawn in the closed notch. The number
+/// is narrower, so the notch grows far less than with the bar.
 enum ClaudeQuotaGaugeStyle: String, CaseIterable, Identifiable {
-    case ring
+    /// Stored as "ring": it was a ring until 2026-12-29.
+    case number = "ring"
     case bar
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .ring: return String(localized: "Rings")
+        case .number: return String(localized: "Numbers")
         case .bar: return String(localized: "Bars")
         }
     }
@@ -143,11 +144,11 @@ enum ClaudeQuotaSettings {
     /// A shown Codex window's reset time passed: ask the account again after this long.
     static let codexResetInterval: TimeInterval = 60
 
-    /// Closed-notch gauge style (ClaudeQuotaGaugeStyle), rings by default.
+    /// Closed-notch gauge style (ClaudeQuotaGaugeStyle), numbers by default.
     static let styleKey = "kxisland.quotaBarStyle"
 
     static var style: ClaudeQuotaGaugeStyle {
-        UserDefaults.standard.string(forKey: styleKey).flatMap(ClaudeQuotaGaugeStyle.init(rawValue:)) ?? .ring
+        UserDefaults.standard.string(forKey: styleKey).flatMap(ClaudeQuotaGaugeStyle.init(rawValue:)) ?? .number
     }
 
     /// The AIs whose usage a place shows.
@@ -229,7 +230,8 @@ enum ClaudeQuotaSettings {
     /// seconds: at most this often (CodexBar's floor), unless a window has
     /// reset since. "Refresh now" always reads.
     static let claudeCodeInterval: TimeInterval = 15 * 60
-    /// After a reset time, an early read waits at least this long after the last one.
+    /// After a reset time, an early read waits at least this long after the last
+    /// one (not the first read after that time).
     static let claudeCodeResetInterval: TimeInterval = 2 * 60
 
     /// The account endpoint is asked at most this often, whatever the interval.
@@ -247,6 +249,13 @@ enum ClaudeQuotaSettings {
     /// at most `resetReadRetries` times.
     static let resetRetryDelay: TimeInterval = 20
     static let resetReadRetries = 3
+
+    /// After the "5-hour quota has reset" line, the closed notch shows that
+    /// tool's 5-hour window for this long, even when the weekly one is higher.
+    static let resetHold: TimeInterval = 60
+    /// Old numbers whose window reset at most this long ago are shown as unused
+    /// during that time; after longer, use since then is too likely.
+    static let resetGuessLimit: TimeInterval = 5 * 60
 
     static var refreshSeconds: Int {
         let value = UserDefaults.standard.integer(forKey: refreshSecondsKey)
@@ -412,6 +421,9 @@ final class ClaudeQuotaModel: ObservableObject {
     /// read never clears it). Nil until the account has been read.
     @Published private(set) var extraUsage: ClaudeExtraUsage?
     private(set) var lastReadAt: Date?
+    /// Tools whose 5-hour reset line showed in the last `resetHold` seconds
+    /// (storage key -> when), see `afterReset`.
+    @Published private var heldResets: [String: Date] = [:]
     /// Reads of each tool's 5-hour window, for the run-out forecast (ClaudeQuotaForecast).
     @Published private(set) var claudeFiveHourSamples: [ClaudeQuotaSample] = []
     @Published private(set) var codexFiveHourSamples: [ClaudeQuotaSample] = []
@@ -959,9 +971,11 @@ final class ClaudeQuotaModel: ObservableObject {
     /// Why a background read through Claude Code is not needed now, or nil.
     private func claudeCodeSkipReason(now: Date) -> String? {
         // Claude Code is running: its status line keeps the gauge current
-        // (its numbers changed lately, and no other source is ahead of them).
+        // (its numbers changed lately, no window of theirs has reset since, and
+        // no other source is ahead of them).
         if let file = fileSnapshot, let cachedAt = file.cachedAt,
            now.timeIntervalSince(cachedAt) < ClaudeQuotaSettings.claudeCodeInterval,
+           ![file.fiveHour?.resetsAt, file.sevenDay?.resetsAt].compactMap({ $0 }).contains(where: { $0 <= now }),
            ![accountSnapshot, claudeCodeSnapshot].compactMap({ $0 }).contains(where: { Self.isBehind(file, $0) }) {
             return "fresh status line"
         }
@@ -970,11 +984,21 @@ final class ClaudeQuotaModel: ObservableObject {
         guard let last = lastClaudeCodeAttempt else { return nil }
         let elapsed = now.timeIntervalSince(last)
         if elapsed >= ClaudeQuotaSettings.claudeCodeInterval { return nil }
-        // A window shown from Claude Code has reset since: read early, but only
-        // when the last attempt worked (a failing one waits the full interval).
+        // A shown window has reset since: read early, but only when the last
+        // attempt worked (a failing one waits the full interval). The first read
+        // after a reset time does not wait; if it still gave the old window, the
+        // next ones do. A window Claude Code has already given anew since does not
+        // count: another source's old numbers can stay shown (see `publishNewest`).
         let lastWorked = lastClaudeCodeRead.map { $0 >= last } ?? false
-        let resets = [claudeCodeSnapshot?.fiveHour?.resetsAt, claudeCodeSnapshot?.sevenDay?.resetsAt].compactMap { $0 }
-        if lastWorked, resets.contains(where: { $0 <= now }), elapsed >= ClaudeQuotaSettings.claudeCodeResetInterval {
+        let resets = [
+            (snapshot?.fiveHour, claudeCodeSnapshot?.fiveHour),
+            (snapshot?.sevenDay, claudeCodeSnapshot?.sevenDay),
+        ].compactMap { shown, read -> Date? in
+            guard let reset = shown?.resetsAt, reset <= now else { return nil }
+            let isReadAnew = lastClaudeCodeRead.map { $0 >= reset } == true && read?.resetsAt.map { $0 > now } ?? true
+            return isReadAnew ? nil : reset
+        }
+        if lastWorked, resets.contains(where: { $0 > last || elapsed >= ClaudeQuotaSettings.claudeCodeResetInterval }) {
             return nil
         }
         return "throttle"
@@ -1281,9 +1305,9 @@ final class ClaudeQuotaModel: ObservableObject {
     var closedLayout: QuotaClosedLayout {
         guard isEnabled else { return QuotaClosedLayout([]) }
         switch closedShown {
-        case [.claude]: return QuotaClosedLayout(claudeReadings)
-        case [.codex]: return QuotaClosedLayout(codexReadings)
-        default: return QuotaClosedLayout(closedShown.compactMap(reading(for:)), showsMarks: closedShown.count > 1)
+        case [.claude]: return QuotaClosedLayout(claudeReadings.map { afterReset($0) ?? $0 })
+        case [.codex]: return QuotaClosedLayout(codexReadings.map { afterReset($0) ?? $0 })
+        default: return QuotaClosedLayout(closedShown.compactMap(reading(for:)).map { afterReset($0) ?? $0 }, showsMarks: closedShown.count > 1)
         }
     }
 
@@ -1305,7 +1329,7 @@ final class ClaudeQuotaModel: ObservableObject {
             switch window {
             case .fiveHour: return windows.first
             case .sevenDay: return windows.last
-            case .both, .higher: return Self.higher(windows)
+            case .both, .higher: return higher(windows)
             }
         }
     }
@@ -1352,12 +1376,39 @@ final class ClaudeQuotaModel: ObservableObject {
         case .sevenDay:
             return seven
         case .higher:
-            return Self.higher([five, seven].compactMap { $0 })
+            return higher([five, seven].compactMap { $0 })
         }
     }
 
-    /// Prefers windows whose reset time has not passed, then the most used.
-    private static func higher(_ candidates: [ClaudeQuotaReading]) -> ClaudeQuotaReading? {
+    /// The reset line of this tool's 5-hour quota shows: the closed notch shows
+    /// that window for `resetHold`, so its number fits the line.
+    func holdFiveHour(of provider: ClaudeQuotaReading.Provider) {
+        let key = provider.storageKey
+        let shownAt = Date()
+        heldResets[key] = shownAt
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(ClaudeQuotaSettings.resetHold))
+            guard let self, self.heldResets[key] == shownAt else { return }
+            self.heldResets[key] = nil
+        }
+    }
+
+    /// A 5-hour window whose reset line just showed, or nil for any other. Until
+    /// its new numbers are read it counts as unused, as of the reset (the old
+    /// numbers' time would grey it out).
+    private func afterReset(_ reading: ClaudeQuotaReading) -> ClaudeQuotaReading? {
+        guard reading.kind == .fiveHour, !reading.isMissing, heldResets[reading.provider.storageKey] != nil else { return nil }
+        let now = Date()
+        guard let resetsAt = reading.resetsAt, resetsAt <= now else { return reading }
+        guard now.timeIntervalSince(resetsAt) <= ClaudeQuotaSettings.resetGuessLimit else { return nil }
+        return ClaudeQuotaReading(kind: reading.kind, usedPercentage: 0, resetsAt: nil, provider: reading.provider,
+                                  cachedAt: resetsAt, showsProvider: reading.showsProvider)
+    }
+
+    /// A window that has just reset, then windows whose reset time has not
+    /// passed, then the most used.
+    private func higher(_ candidates: [ClaudeQuotaReading]) -> ClaudeQuotaReading? {
+        if let fresh = candidates.lazy.compactMap({ self.afterReset($0) }).first { return fresh }
         let now = Date()
         let current = candidates.filter { !$0.isPastReset(now: now) }
         let pool = current.isEmpty ? candidates : current
@@ -1393,7 +1444,7 @@ final class ClaudeQuotaModel: ObservableObject {
         switch window {
         case .fiveHour: return windows.first
         case .sevenDay: return windows.last
-        case .both, .higher: return Self.higher(windows)
+        case .both, .higher: return higher(windows)
         }
     }
 

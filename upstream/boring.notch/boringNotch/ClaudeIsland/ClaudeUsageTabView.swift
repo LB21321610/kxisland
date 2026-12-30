@@ -4,9 +4,9 @@
 //
 //  kxisland: the open notch's fourth tab. Left: what is left of the 5-hour and
 //  weekly quotas, plus extra usage when the account has it. Right, switched
-//  between two pages: an estimated API cost of the Claude Code logs (today,
-//  this week's window, the last 30 days) and a 30-day bar chart; or the quota
-//  record with a plan suggestion (ClaudeQuotaRecordView).
+//  between two pages: an estimated API cost of the Claude Code and Codex logs
+//  (today, this week's window, the last 30 days) and a 30-day bar chart; or
+//  the quota record with a plan suggestion (ClaudeQuotaRecordView).
 //
 
 import OpenIslandCore
@@ -34,7 +34,9 @@ struct ClaudeUsageTabView: View {
                 accountStatus: quota.accountStatus,
                 isStale: quota.isStale(now: context.date),
                 palette: quota.palette,
-                summary: cost.summary,
+                summary: cost.claudeSummary,
+                codexSummary: cost.codexSummary,
+                combinedSummary: cost.combinedSummary,
                 isScanning: cost.isScanning,
                 pricingStatus: cost.pricingStatus,
                 shown: quota.tabShown,
@@ -47,7 +49,9 @@ struct ClaudeUsageTabView: View {
                 now: context.date,
                 onRefresh: {
                     ClaudeQuotaModel.shared.reloadNow(reason: "usage tab", userInitiated: true, onlyInTab: true)
-                    if quota.tabShown.contains(.claude) { ClaudeCostModel.shared.scan(reason: "refresh button") }
+                    if quota.tabShown.contains(.claude) || quota.tabShown.contains(.codex) {
+                        ClaudeCostModel.shared.scan(reason: "refresh button")
+                    }
                     if showsSource { sources.refreshNow() }
                 },
                 onPick: { page = .picker }
@@ -82,6 +86,8 @@ struct ClaudeUsageTabContent: View {
     let isStale: Bool
     let palette: ClaudeQuotaPaletteChoice
     let summary: ClaudeCostSummary?
+    var codexSummary: ClaudeCostSummary? = nil
+    var combinedSummary: ClaudeCostSummary? = nil
     let isScanning: Bool
     let pricingStatus: ModelsDevCatalogCache.Status
     var shown: [QuotaShownAI] = [.claude]
@@ -98,6 +104,7 @@ struct ClaudeUsageTabContent: View {
     /// Opens the choice of the shown AIs.
     var onPick: (() -> Void)? = nil
     @AppStorage(ClaudeUsageRightPane.key) private var rightPane: ClaudeUsageRightPane = .cost
+    @AppStorage(CostShownAI.key) private var costShown: CostShownAI = .claude
     /// The page on screen. Follows `rightPane` inside an animation: a change
     /// of the stored setting alone reaches the view outside the click's
     /// transaction, so the pages would swap without moving.
@@ -106,9 +113,7 @@ struct ClaudeUsageTabContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if shown == [.codex] {
-            codexOnly
-        } else if shown.contains(.claude) {
+        if shown.contains(.claude) || shown.contains(.codex) {
             claudeLayout
         } else {
             othersLayout
@@ -120,6 +125,8 @@ struct ClaudeUsageTabContent: View {
             Group {
                 if shown == [.claude] {
                     quotaColumn
+                } else if shown == [.codex] {
+                    codexQuotaColumn
                 } else {
                     severalColumn
                 }
@@ -258,8 +265,8 @@ struct ClaudeUsageTabContent: View {
 
     // MARK: Codex
 
-    /// Codex alone: its windows, its plan and where the numbers came from.
-    private var codexOnly: some View {
+    /// Codex windows for the left column when Codex is the only AI shown.
+    private var codexQuotaColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 AgentToolTag(tool: .codex)
@@ -267,18 +274,18 @@ struct ClaudeUsageTabContent: View {
                     Text(String(localized: "\(plan.capitalized) plan"))
                         .font(.system(size: 10))
                         .foregroundStyle(.gray)
+                        .lineLimit(1)
                 }
-                Spacer(minLength: 6)
-                codexSourceLine
             }
             .frame(height: 16)
-            Spacer(minLength: 4)
+            Spacer(minLength: 0)
             let rows = codexRows
             if rows.isEmpty {
                 Text("No Codex usage data. It appears after Codex has answered once, or when the Codex account can be read.")
                     .font(.system(size: 12))
                     .foregroundStyle(.gray)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
@@ -290,10 +297,6 @@ struct ClaudeUsageTabContent: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 6)
-        .padding(.top, 4)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .transition(.opacity)
     }
 
     private var codexSourceLine: some View {
@@ -376,6 +379,11 @@ struct ClaudeUsageTabContent: View {
     }
 
     private var sourceText: String {
+        if effectiveCost == .codex {
+            guard let cachedAt = codex?.cachedAt else { return "" }
+            let ago = ClaudeRelativeTime.text(cachedAt, now: now)
+            return codexSource == "account" ? String(localized: "Account · \(ago)") : String(localized: "Codex log · \(ago)")
+        }
         guard let cachedAt = snapshot?.cachedAt else { return "" }
         let ago = ClaudeRelativeTime.text(cachedAt, now: now)
         switch snapshotSource {
@@ -383,6 +391,26 @@ struct ClaudeUsageTabContent: View {
         case "Claude Code": return String(localized: "Claude Code · \(ago)")
         default: return String(localized: "Status line · \(ago)")
         }
+    }
+
+    /// Claude by default. Codex alone shows Codex. Both can switch.
+    private var effectiveCost: CostShownAI {
+        if shown == [.codex] { return .codex }
+        if !shown.contains(.codex) { return .claude }
+        if !shown.contains(.claude) { return .codex }
+        return costShown
+    }
+
+    private var activeSummary: ClaudeCostSummary? {
+        switch effectiveCost {
+        case .claude: return summary
+        case .codex: return codexSummary
+        case .all: return combinedSummary
+        }
+    }
+
+    private var canSwitchCost: Bool {
+        shown.contains(.claude) && shown.contains(.codex)
     }
 
     private var fiveHourRow: ClaudeUsageBarRow.Content {
@@ -506,7 +534,18 @@ struct ClaudeUsageTabContent: View {
     private var rightColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
-                if let planAdvice {
+                if canSwitchCost {
+                    costSourceButton(.claude)
+                    costSourceButton(.codex)
+                    costSourceButton(.all)
+                    if recordAdvice != nil {
+                        Text(verbatim: "|")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.gray.opacity(0.6))
+                            .accessibilityHidden(true)
+                        paneButton(.record)
+                    }
+                } else if recordAdvice != nil {
                     paneButton(.cost)
                         .help(Text(ClaudePricingStatusText.text(pricingStatus, now: now)))
                     Text(verbatim: "|")
@@ -520,7 +559,7 @@ struct ClaudeUsageTabContent: View {
                         .foregroundStyle(.gray)
                         .help(Text(ClaudePricingStatusText.text(pricingStatus, now: now)))
                 }
-                if showsRecord == false, summary?.hasUnpriced == true {
+                if showsRecord == false, activeSummary?.hasUnpriced == true {
                     Image(systemName: "exclamationmark.circle")
                         .font(.system(size: 10))
                         .foregroundStyle(.gray)
@@ -535,8 +574,8 @@ struct ClaudeUsageTabContent: View {
             // The cost page sits left of the record page: switching slides
             // the old page out and the new one in from its side.
             ZStack(alignment: .top) {
-                if showsRecord, let planAdvice {
-                    ClaudeQuotaRecordPane(advice: planAdvice, palette: palette, now: now)
+                if showsRecord, let recordAdvice {
+                    ClaudeQuotaRecordPane(advice: recordAdvice, palette: palette, now: now)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .transition(pageTransition(from: .trailing))
                 } else {
@@ -566,7 +605,9 @@ struct ClaudeUsageTabContent: View {
     }
 
     private var pane: ClaudeUsageRightPane { shownPane ?? rightPane }
-    private var showsRecord: Bool { planAdvice != nil && pane == .record }
+    /// The record and its advice are about the Claude plan.
+    private var recordAdvice: ClaudePlanAdvice? { shown.contains(.claude) ? planAdvice : nil }
+    private var showsRecord: Bool { recordAdvice != nil && pane == .record }
 
     private func paneButton(_ pane: ClaudeUsageRightPane) -> some View {
         let selected = self.pane == pane
@@ -595,28 +636,58 @@ struct ClaudeUsageTabContent: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
+    private func costSourceButton(_ source: CostShownAI) -> some View {
+        let selected = effectiveCost == source
+        return Button {
+            if pane == .record {
+                withAnimation(paneAnimation) { shownPane = .cost }
+                rightPane = .cost
+            }
+            guard costShown != source else { return }
+            costShown = source
+        } label: {
+            Text(source.title)
+                .font(.system(size: 10, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? .white : .gray)
+                .lineLimit(1)
+                .overlay(alignment: .bottom) {
+                    if selected {
+                        Capsule()
+                            .fill(ClaudeQuotaPalette.of(palette).bright[0].color)
+                            .frame(height: 1.5)
+                            .offset(y: 3)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(Text(ClaudePricingStatusText.text(pricingStatus, now: now)))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     @ViewBuilder
     private var costBody: some View {
-        if let summary, summary.hasNoLogs {
+        let shownSummary = activeSummary
+        if let shownSummary, shownSummary.hasNoLogs {
             Spacer(minLength: 0)
-            Text("No Claude Code logs found")
+            Text(emptyCostText)
                 .font(.system(size: 12))
                 .foregroundStyle(.gray)
             Spacer(minLength: 0)
         } else {
             Spacer(minLength: 4)
             HStack(alignment: .top, spacing: 8) {
-                costCell(String(localized: "Today"), total: summary?.today)
+                costCell(String(localized: "Today"), total: shownSummary?.today)
                 weekCell
-                costCell(String(localized: "Last 30 days"), total: summary?.last30Days)
+                costCell(String(localized: "Last 30 days"), total: shownSummary?.last30Days)
             }
             Spacer(minLength: 6)
-            ClaudeCostChart(days: summary?.daily ?? [], palette: palette)
+            ClaudeCostChart(days: shownSummary?.daily ?? [], palette: palette)
                 .frame(height: 40)
             HStack {
-                Text(summary?.daily.first.map { Self.shortDate($0.day) } ?? "")
+                Text(shownSummary?.daily.first.map { Self.shortDate($0.day) } ?? "")
                 Spacer(minLength: 4)
-                Text(summary.map { String(localized: "Today \(Self.cost($0.today.cost))") } ?? "")
+                Text(shownSummary.map { String(localized: "Today \(Self.cost($0.today.cost))") } ?? "")
             }
             .font(.system(size: 10).monospacedDigit())
             .foregroundStyle(.gray)
@@ -625,13 +696,22 @@ struct ClaudeUsageTabContent: View {
         }
     }
 
+    private var emptyCostText: String {
+        switch effectiveCost {
+        case .claude: return String(localized: "No Claude Code logs found")
+        case .codex: return String(localized: "No Codex logs found")
+        case .all: return String(localized: "No usage logs found")
+        }
+    }
+
     @ViewBuilder
     private var weekCell: some View {
         let title = String(localized: "This week's window")
-        if summary != nil, summary?.weekWindow == nil {
+        let shownSummary = activeSummary
+        if shownSummary != nil, shownSummary?.weekWindow == nil {
             ClaudeCostCell(title: title, amount: "—", detail: String(localized: "No quota data"), isLoading: false)
         } else {
-            costCell(title, total: summary?.weekWindow)
+            costCell(title, total: shownSummary?.weekWindow)
         }
     }
 
@@ -640,7 +720,7 @@ struct ClaudeUsageTabContent: View {
             title: title,
             amount: total.map { Self.cost($0.cost) } ?? "",
             detail: total.map { String(localized: "\(Self.tokens($0.tokens)) tok") } ?? "",
-            isLoading: summary == nil
+            isLoading: activeSummary == nil
         )
     }
 

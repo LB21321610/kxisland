@@ -10,6 +10,7 @@
 //
 
 import Combine
+import Defaults
 import SwiftUI
 
 enum KxislandGetStarted {
@@ -30,6 +31,7 @@ struct KxislandGetStartedView: View {
     @ObservedObject private var weather = WeatherModel.shared
     @ObservedObject private var location = WeatherLocationProvider.shared
     @ObservedObject private var phone = PhoneCompanionModel.shared
+    @Default(.showNotHumanFace) private var hasBuddy
 
     /// Picks up changes made in System Settings while this page is open.
     private let ticker = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
@@ -153,6 +155,13 @@ struct KxislandGetStartedView: View {
                     : Text("Turn it on in Phone. The first time, macOS may ask whether to accept incoming connections: allow it, or the phone can't connect."),
                 action: nil,
                 more: (.phone, nil)
+            )
+            row(
+                mark: hasBuddy ? .done : .optional,
+                key: "Notch buddy",
+                detail: Text("Stands beside the camera. Now and then it does something: blows a bubble, goes fishing, hangs its tongue out of the notch."),
+                action: hasBuddy ? nil : ("Turn on", { hasBuddy = true }),
+                more: (.look, nil)
             )
         }
     }

@@ -52,7 +52,7 @@ extension NotchTab {
 enum NotchTabSettings {
     static let orderKey = "kxisland.notchTabs.order"
     static let hiddenKey = "kxisland.notchTabs.hidden"
-    /// Tabs that start hidden (Scores) and were turned on.
+    /// Tabs saved as shown (Scores), see `NotchTab.savesShown`.
     static let shownKey = "kxisland.notchTabs.shown"
 
     static var layout: NotchTabLayout {

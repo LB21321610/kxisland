@@ -1,0 +1,4 @@
+- Enter a topic worktree on a feature branch before editing; never edit the shared `main` worktree directly.
+- End every round that modifies files with a commit on the feature branch.
+- Write commit messages in conventional style, such as `feat:`, `fix:`, `docs:` or `chore:`.
+- Never run destructive Git commands such as `git reset --hard` without explicit approval.

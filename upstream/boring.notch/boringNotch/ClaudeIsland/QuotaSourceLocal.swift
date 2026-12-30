@@ -4,7 +4,8 @@
 //
 //  kxisland: the AI services whose own command-line tool is logged in on this
 //  Mac: Grok CLI and Gemini CLI (their login files are read, never written or
-//  renewed), and Antigravity CLI, which is asked with its documented
+//  renewed), Grok Build 2, whose `cursor::session` is asked with the documented
+//  `grok usage --json`, and Antigravity CLI, which is asked with its documented
 //  `agy usage --json`. Google's terms do not allow other apps to use
 //  Antigravity's login, so that one is never read. Nothing here is logged.
 //
@@ -16,6 +17,8 @@ struct QuotaSourceLocal: Sendable {
     var home = FileManager.default.homeDirectoryForCurrentUser
     /// Where `agy` is looked for before asking a login shell; nil: the usual places.
     var agyCandidates: [String]?
+    /// Where `grok` is looked for before asking a login shell; nil: the usual places.
+    var grokCandidates: [String]?
 
     // MARK: Login files
 
@@ -32,6 +35,59 @@ struct QuotaSourceLocal: Sendable {
     private func read(_ path: String) -> Data? {
         guard let data = try? Data(contentsOf: home.appendingPathComponent(path)), data.count < 1 << 20 else { return nil }
         return data
+    }
+
+    // MARK: Grok CLI
+
+    /// `grok usage --json` reads the plan with whatever login Grok CLI holds,
+    /// including Grok Build 2's `cursor::session`.
+    func grokCLIUsage(now: Date = Date()) -> Result<QuotaSourceSnapshot, QuotaSourceError> {
+        let tool = "Grok CLI"
+        guard let grok = findGrok() else { return .failure(.needsTool(tool)) }
+        var environment = ProcessInfo.processInfo.environment
+        environment["GROK_DISABLE_AUTOUPDATER"] = "1"
+        environment["HOME"] = home.path
+        environment["GROK_HOME"] = home.appendingPathComponent(".grok").path
+        // The tool may start helpers installed beside it.
+        environment["PATH"] = [(grok as NSString).deletingLastPathComponent, "/opt/homebrew/bin", "/usr/local/bin",
+                               environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"].joined(separator: ":")
+        // Logged out, it must not open a browser in the background.
+        environment["BROWSER"] = "/usr/bin/false"
+
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("kxisland-grok-\(UUID().uuidString)", isDirectory: true)
+        guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])) != nil else {
+            return .failure(.unsupported)
+        }
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        // An older one would take "usage" for something to ask the model; asked
+        // for help it only prints its own.
+        guard let help = Self.run(grok, ["usage", "--help"], environment: environment, folder: folder, timeout: 10) else {
+            return .failure(.network("grok: time-out"))
+        }
+        let options = String(decoding: help.output, as: UTF8.self).lowercased()
+        guard help.status == 0, options.contains("grok usage"), options.contains("--json") else { return .failure(.needsTool(tool)) }
+        guard let usage = Self.run(grok, ["usage", "--json"], environment: environment, folder: folder, timeout: 60) else {
+            return .failure(.network("grok: time-out"))
+        }
+        if usage.status == 0, let snapshot = QuotaSourceParser.grokUsage(usage.output, now: now) { return .success(snapshot) }
+        // What went wrong is on stderr.
+        let words = String(decoding: usage.output + usage.errors, as: UTF8.self).lowercased()
+        if ["unknown command", "unrecognized", "unexpected argument", "report usage yet"].contains(where: words.contains) {
+            return .failure(.needsTool(tool))
+        }
+        if usage.status != 0, words.allSatisfy(\.isWhitespace) { return .failure(.needsLogin("grok login")) }
+        let isLoggedOut = ["sign in", "signin", "log in", "login", "authenticat", "not signed"].contains(where: words.contains)
+        if isLoggedOut { return .failure(.needsLogin("grok login")) }
+        // "can't show your plan's usage here yet" stays so; any other failure,
+        // such as no connection, can be over soon.
+        if usage.status == 0 || words.contains("usage here yet") { return .failure(.unsupported) }
+        return .failure(.network("grok usage"))
+    }
+
+    private func findGrok() -> String? {
+        findTool("grok", grokCandidates, ["\(home.path)/.grok/bin/grok", "\(home.path)/.local/bin/grok",
+                                          "/opt/homebrew/bin/grok", "/usr/local/bin/grok"])
     }
 
     // MARK: Antigravity CLI
@@ -77,11 +133,17 @@ struct QuotaSourceLocal: Sendable {
     }
 
     private func findAgy() -> String? {
+        findTool("agy", agyCandidates, ["\(home.path)/.local/bin/agy", "/opt/homebrew/bin/agy", "/usr/local/bin/agy"])
+    }
+
+    /// The first executable of `candidates`, or of `usual` and then a login
+    /// shell when `candidates` is nil (the tests pass their own list).
+    private func findTool(_ name: String, _ candidates: [String]?, _ usual: [String]) -> String? {
         let files = FileManager.default
-        let candidates = agyCandidates ?? ["\(home.path)/.local/bin/agy", "/opt/homebrew/bin/agy", "/usr/local/bin/agy"]
-        if let path = candidates.first(where: files.isExecutableFile) { return path }
-        guard agyCandidates == nil,
-              let shell = Self.run("/bin/zsh", ["-lc", "command -v agy"], environment: ProcessInfo.processInfo.environment, folder: home, timeout: 5) else { return nil }
+        let paths = candidates ?? usual
+        if let path = paths.first(where: files.isExecutableFile) { return path }
+        guard candidates == nil,
+              let shell = Self.run("/bin/zsh", ["-lc", "command -v \(name)"], environment: ProcessInfo.processInfo.environment, folder: home, timeout: 5) else { return nil }
         let path = String(decoding: shell.output, as: UTF8.self).split(whereSeparator: \.isNewline).last.map { $0.trimmingCharacters(in: .whitespaces) }
         return path.flatMap { $0.hasPrefix("/") && files.isExecutableFile(atPath: $0) ? $0 : nil }
     }

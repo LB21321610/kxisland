@@ -583,7 +583,7 @@ private struct TodoAllDone: View {
     }
 }
 
-private struct TodoNotice: View {
+struct TodoNotice: View {
     let symbol: String
     let title: LocalizedStringKey
     let button: LocalizedStringKey

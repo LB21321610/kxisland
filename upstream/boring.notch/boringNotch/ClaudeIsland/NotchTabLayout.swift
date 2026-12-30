@@ -20,14 +20,15 @@ enum NotchTab: String, CaseIterable, Identifiable {
     /// Home stays: the notch goes back to it when it closes.
     var canHide: Bool { self != .home }
 
-    /// Off until the user turns it on, for new and updated installs alike.
-    var startsHidden: Bool { self == .sports }
+    /// Saved as shown rather than hidden. It was off by default until kx.23, so
+    /// tabs arranged before then have it off unless it was turned on.
+    var savesShown: Bool { self == .sports }
 }
 
 /// Order and hidden tabs are saved apart, both as IDs. A tab the saved order
 /// does not know (added by an update) therefore shows, at the end; IDs this
-/// version does not know (saved by a newer one) are kept as they are. Tabs
-/// that start hidden are saved the other way round: only once turned on.
+/// version does not know (saved by a newer one) are kept as they are. Scores
+/// is saved the other way round (`savesShown`), and shows until tabs are saved.
 struct NotchTabLayout: Equatable {
     /// Every known tab once, plus unknown IDs in their saved places.
     private var orderIDs: [String]
@@ -40,7 +41,7 @@ struct NotchTabLayout: Equatable {
         var seen = Set<String>()
         orderIDs = (Self.ids(order) + NotchTab.allCases.map(\.rawValue)).filter { seen.insert($0).inserted }
         hiddenIDs = Set(Self.ids(hidden))
-        shownIDs = Set(Self.ids(shown))
+        shownIDs = Set(shown.map(Self.ids) ?? NotchTab.allCases.filter(\.savesShown).map(\.rawValue))
         self.shelfIsOn = shelfIsOn
     }
 
@@ -60,14 +61,14 @@ struct NotchTabLayout: Equatable {
         switch tab {
         case .home: return true
         case .shelf: return shelfIsOn
-        default: return tab.startsHidden ? shownIDs.contains(tab.rawValue) : !hiddenIDs.contains(tab.rawValue)
+        default: return tab.savesShown ? shownIDs.contains(tab.rawValue) : !hiddenIDs.contains(tab.rawValue)
         }
     }
 
     /// Home and the shelf are not decided here (see `isShown`).
     mutating func setShown(_ tab: NotchTab, _ shown: Bool) {
         guard tab.canHide, tab != .shelf else { return }
-        if tab.startsHidden {
+        if tab.savesShown {
             if shown { shownIDs.insert(tab.rawValue) } else { shownIDs.remove(tab.rawValue) }
         } else {
             if shown { hiddenIDs.remove(tab.rawValue) } else { hiddenIDs.insert(tab.rawValue) }

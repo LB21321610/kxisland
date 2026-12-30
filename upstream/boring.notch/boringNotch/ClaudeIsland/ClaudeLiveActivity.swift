@@ -45,6 +45,8 @@ enum ClaudeIslandStyle {
 struct ClaudeLiveActivity: View {
     @EnvironmentObject var vm: BoringViewModel
     let mode: ClaudeLiveActivityMode
+    /// The notch buddy stands where the dots are; how many run is then on the spark.
+    var lendsLastPlace = false
 
     private var side: CGFloat { max(0, vm.effectiveClosedNotchHeight - 12) }
 
@@ -54,6 +56,9 @@ struct ClaudeLiveActivity: View {
 
             ClaudeSparkIcon(isAttention: isAttention)
                 .frame(width: side, height: side)
+                .overlay(alignment: .bottomTrailing) {
+                    if lendsLastPlace, case let .running(count) = mode, count > 1 { countBadge(count) }
+                }
 
             ClaudeQuotaGaugeSlot(position: .left)
 
@@ -65,6 +70,8 @@ struct ClaudeLiveActivity: View {
 
             Group {
                 switch mode {
+                case .running where lendsLastPlace:
+                    Color.clear
                 case let .attention(count):
                     Image(systemName: count > 1 ? "\(min(count, 50)).circle.fill" : "exclamationmark.circle.fill")
                         .font(.system(size: max(10, side * 0.7), weight: .bold))
@@ -84,6 +91,15 @@ struct ClaudeLiveActivity: View {
         .frame(height: vm.effectiveClosedNotchHeight, alignment: .center)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
+    }
+
+    private func countBadge(_ count: Int) -> some View {
+        Text("\(count)")
+            .font(.system(size: max(8, side * 0.5), weight: .bold, design: .rounded))
+            .foregroundStyle(ClaudeIslandStyle.accent)
+            .padding(.horizontal, 2)
+            .background(.black, in: Capsule())
+            .offset(x: side * 0.25, y: side * 0.2)
     }
 
     private var isAttention: Bool {
@@ -135,11 +151,13 @@ struct ClaudeAlbumBadge: View {
 }
 
 /// kxisland: the closed notch with nothing else to show (no music, no Claude
-/// indicator): just the usage gauges either side of the camera. Keeps the
-/// "not human face" if that is turned on.
+/// indicator): just the usage gauges either side of the camera, and room for
+/// the notch buddy if that is turned on (ContentView draws it over the notch).
+/// Across from the buddy stands the mark of the AI the gauges are for.
 struct ClaudeQuotaIdleActivity: View {
+    @ObservedObject private var quota = ClaudeQuotaModel.shared
     @EnvironmentObject var vm: BoringViewModel
-    let showsFace: Bool
+    let hasBuddy: Bool
 
     private var side: CGFloat { max(0, vm.effectiveClosedNotchHeight - 12) }
 
@@ -147,8 +165,14 @@ struct ClaudeQuotaIdleActivity: View {
         HStack {
             ClaudeQuotaMirrorSpacer()
 
-            if showsFace {
-                Color.clear.frame(width: side, height: side)
+            if hasBuddy {
+                ZStack {
+                    if let provider = markedProvider {
+                        QuotaMark(provider: provider, size: side * 0.8)
+                            .foregroundStyle(provider == .claude ? ClaudeIslandStyle.accent : .white.opacity(0.85))
+                    }
+                }
+                .frame(width: side, height: side)
             }
 
             ClaudeQuotaGaugeSlot(position: .left)
@@ -159,11 +183,19 @@ struct ClaudeQuotaIdleActivity: View {
 
             ClaudeQuotaGaugeSlot(position: .right)
 
-            if showsFace {
-                MinimalFaceFeatures()
+            if hasBuddy {
+                Color.clear.frame(width: side, height: side)
             }
         }
         .frame(height: vm.effectiveClosedNotchHeight, alignment: .center)
+    }
+
+    /// The only AI shown; nil when the gauges say themselves whose they are.
+    private var markedProvider: ClaudeQuotaReading.Provider? {
+        let layout = quota.closedLayout
+        guard !layout.showsMarks, let reading = layout.right.first,
+              quota.style == .number || !reading.showsProvider else { return nil }
+        return reading.provider
     }
 }
 
@@ -186,7 +218,7 @@ struct QuotaGaugeRow: View {
                     cachedAt: quota.snapshot?.cachedAt,
                     palette: quota.palette,
                     showsRemaining: quota.value == .remaining,
-                    ringSide: layout.ringSide(side, style: quota.style),
+                    numberSize: layout.numberSize(side, style: quota.style),
                     barWidth: layout.barWidth,
                     showsMark: layout.showsMarks
                 )

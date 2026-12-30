@@ -27,7 +27,7 @@ struct ClaudeSettingsView: View {
     @AppStorage(ClaudeQuotaSettings.enabledKey) private var quotaEnabled = true
     @AppStorage(ClaudeQuotaSettings.windowKey) private var quotaWindow: ClaudeQuotaWindowChoice = .both
     @AppStorage(ClaudeQuotaSettings.paletteKey) private var quotaPalette: ClaudeQuotaPaletteChoice = .neon
-    @AppStorage(ClaudeQuotaSettings.styleKey) private var quotaStyle: ClaudeQuotaGaugeStyle = .ring
+    @AppStorage(ClaudeQuotaSettings.styleKey) private var quotaStyle: ClaudeQuotaGaugeStyle = .number
     @AppStorage(ClaudeQuotaSettings.valueKey) private var quotaValue: ClaudeQuotaValueChoice = .used
     @AppStorage(ClaudeQuotaSettings.refreshSecondsKey) private var quotaRefreshSeconds = ClaudeQuotaSettings.defaultRefreshSeconds
     @AppStorage(ClaudeQuotaSettings.useAccountKey) private var quotaUseAccount = true
@@ -207,7 +207,7 @@ struct ClaudeSettingsView: View {
             SettingsToggle("Show usage in the closed notch", isOn: $quotaEnabled)
             Group {
                 SettingsToggle("Also show usage when the notch is idle", isOn: $quotaShowWhenIdle)
-                SettingsRow("Style", info: "Rings are as wide as the album art, so the closed notch covers less of the menu bar. Bars also show the window (5H / 7D).") {
+                SettingsRow("Style", info: "Numbers are narrower, so the closed notch covers less of the menu bar. Bars also show the window (5H / 7D).") {
                     SettingsChoice(selection: $quotaStyle, options: ClaudeQuotaGaugeStyle.allCases) { Text($0.title) }
                 }
                 SettingsRow("Window") {
@@ -240,7 +240,7 @@ struct ClaudeSettingsView: View {
                     }
                 }
             }
-            SettingsRow("Prices") {
+            SettingsRow("Prices", info: "Estimated API prices for the Claude Code and Codex logs in the Usage tab. They come from models.dev when it can be reached, otherwise from the built-in tables.") {
                 TimelineView(.periodic(from: .now, by: 60)) { context in
                     status(ClaudePricingStatusText.text(cost.pricingStatus, now: context.date))
                 }

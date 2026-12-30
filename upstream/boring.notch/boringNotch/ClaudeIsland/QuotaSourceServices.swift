@@ -82,7 +82,8 @@ extension QuotaSourceParser {
 
     /// The token `grok login` keeps in ~/.grok/auth.json: one entry per login
     /// address; the subscription's comes first. Of several of a kind the one that
-    /// lasts longest is used (JSON objects have no order).
+    /// lasts longest is used (JSON objects have no order). Grok Build 2's
+    /// `cursor::session` is not a billing token: the proxy refuses it.
     static func grokLogin(_ data: Data, now: Date) -> Result<String, QuotaSourceError> {
         let logins = (object(data) ?? [:]).compactMap { scope, value -> (scope: String, key: String, expiry: Date?)? in
             guard let entry = value as? [String: Any], let key = entry["key"] as? String, !key.isEmpty,
@@ -96,6 +97,19 @@ extension QuotaSourceParser {
         let valid = logins.filter { $0.expiry.map { $0 > now } ?? true }
         guard let login = valid.max(by: { rank($0) < rank($1) }) else { return .failure(.needsLogin("grok")) }
         return .success(login.key)
+    }
+
+    /// `grok usage --json`: the plan's included pool, for a Grok Build 2 login
+    /// the billing proxy will not take. `payAsYouGo` is left out: it is not the
+    /// extra-usage meter.
+    static func grokUsage(_ data: Data, now: Date) -> QuotaSourceSnapshot? {
+        guard let root = object(data), text(root["status"]) == "ok",
+              let used = number(root["usedPercent"]) else { return nil }
+        let period = (text(root["period"]) ?? "weekly").lowercased()
+        let length = period.contains("month") ? month : week
+        return .init(windows: [.init(minutes: length, usedPercentage: percentage(used), resetsAt: date(root["resetsAt"]),
+                                     isPeriod: length != week)],
+                     plan: text(root["plan"]), fetchedAt: now)
     }
 
     /// Grok CLI's GET /v1/billing?format=credits.

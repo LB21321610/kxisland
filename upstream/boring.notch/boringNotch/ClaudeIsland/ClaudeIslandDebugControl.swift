@@ -50,8 +50,17 @@
 //  "fantasy:..." drives the Fantasy page (see handleFantasy).
 //  "onboarding" plays the first launch again (settings are only changed by its buttons).
 //  "onboarding:tap:<x>,<y>" clicks in that window (points from its top left).
-//  "film:<seconds>:<dir>" saves what this app's windows look like, as often as it can.
+//  "film:<seconds>:<dir>" saves what this app's windows look like, as often as it can;
+//  "filmclose:<seconds>:<dir>" only the right end of the closed notch, at 2x.
 //  "todo:..." drives the to-do list on the Home tab (see TodoDebug).
+//  "buddy:state" logs what the notch buddy is up to; "buddy:act:<name>[,<name>]" plays clips
+//  now, "buddy:event:<name>" reports one, "buddy:world:rain,falling,feels=-20,idle=400,…|off"
+//  makes up the weather, time and battery, "buddy:look:<x>,<y>" moves the pointer for it
+//  (points of its canvas), "buddy:pet:<name>" plays the preview in Settings.
+//  "buddy:medals" logs earned medals; "buddy:medals:reset" clears them.
+//  "settingstap:<x>,<y>" clicks in the Settings window, "settingsmove:<x>,<y>" moves the pointer
+//  there (points from its top left), "settingsscroll:<x>,<y>,<points>" turns the wheel there, "settingslook:dark|light", "settingsesc" presses Escape in it,
+//  "settingsgrab:<file>" saves what it looks like now, "settingsfilm:<seconds>:<dir>" as fast as it can, named by milliseconds.
 //  "phone:dump|pair|allow|deny|remove|age:<days>" exercise the phone second screen.
 //
 
@@ -108,6 +117,42 @@ enum ClaudeIslandDebugControl {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                 NotificationCenter.default.post(name: Notification.Name("kxisland.selectSettingsTab"), object: pane)
             }
+            return
+        }
+        if command.hasPrefix("settingstap:") {
+            tap(String(command.dropFirst("settingstap:".count)), in: SettingsWindowController.shared.window)
+            return
+        }
+        if command.hasPrefix("settingsmove:") {
+            move(String(command.dropFirst("settingsmove:".count)), in: SettingsWindowController.shared.window)
+            return
+        }
+        if command.hasPrefix("settingslook:") {
+            SettingsWindowController.shared.window?.appearance = NSAppearance(named: command.hasSuffix("dark") ? .darkAqua : .aqua)
+            return
+        }
+        if command.hasPrefix("settingsscroll:") {
+            scroll(String(command.dropFirst("settingsscroll:".count)), in: SettingsWindowController.shared.window)
+            return
+        }
+        if command.hasPrefix("settingsfilm:") {
+            filmSettings(String(command.dropFirst("settingsfilm:".count)))
+            return
+        }
+        if command == "settingsesc" {
+            guard let window = SettingsWindowController.shared.window,
+                  let event = NSEvent.keyEvent(
+                      with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                      windowNumber: window.windowNumber, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
+                      isARepeat: false, keyCode: 53
+                  ) else { return }
+            NSApp.postEvent(event, atStart: false)
+            return
+        }
+        if command.hasPrefix("settingsgrab:") {
+            guard let window = SettingsWindowController.shared.window, let image = captureOwnWindow(window) else { return }
+            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?
+                .write(to: URL(fileURLWithPath: String(command.dropFirst("settingsgrab:".count))))
             return
         }
         if command.hasPrefix("settingsshot:") {
@@ -314,6 +359,10 @@ enum ClaudeIslandDebugControl {
             handleCost(String(command.dropFirst("cost:".count)))
             return
         }
+        if command.hasPrefix("buddy:") {
+            NotchBuddyDirector.shared.debug(String(command.dropFirst("buddy:".count)))
+            return
+        }
         if command.hasPrefix("weather:") {
             handleWeather(String(command.dropFirst("weather:".count)))
             return
@@ -331,11 +380,15 @@ enum ClaudeIslandDebugControl {
             return
         }
         if command.hasPrefix("onboarding:tap:") {
-            tapOnboarding(String(command.dropFirst("onboarding:tap:".count)))
+            tap(String(command.dropFirst("onboarding:tap:".count)), in: NSApp.windows.first { $0.identifier?.rawValue == "OnboardingWindow" })
             return
         }
         if command.hasPrefix("film:") {
             film(String(command.dropFirst("film:".count)))
+            return
+        }
+        if command.hasPrefix("filmclose:") {
+            film(String(command.dropFirst("filmclose:".count)), isClose: true)
             return
         }
         if command.hasPrefix("phone:") {
@@ -400,19 +453,62 @@ enum ClaudeIslandDebugControl {
         return create(.null, 8, UInt32(window.windowNumber), 9)?.takeRetainedValue()
     }
 
-    /// `onboarding:tap:<x>,<y>`: a real click, through the window's own hit testing.
-    private static func tapOnboarding(_ argument: String) {
+    /// `settingsmove:<x>,<y>`: the pointer over the window, without moving the real one.
+    private static func move(_ argument: String, in window: NSWindow?) {
+        let parts = argument.split(separator: ",").compactMap { Double($0) }
+        guard parts.count == 2, let window,
+              let event = NSEvent.mouseEvent(
+                  with: .mouseMoved, location: NSPoint(x: parts[0], y: window.frame.height - parts[1]), modifierFlags: [],
+                  timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                  eventNumber: 0, clickCount: 0, pressure: 0
+              ) else { return }
+        window.contentView?.mouseMoved(with: event)
+    }
+
+    /// `settingsscroll:<x>,<y>,<points>`: the wheel goes to whichever view the window finds there.
+    private static func scroll(_ argument: String, in window: NSWindow?) {
+        let parts = argument.split(separator: ",").compactMap { Double($0) }
+        guard parts.count == 3, let window,
+              let view = window.contentView?.superview?.hitTest(NSPoint(x: parts[0], y: window.frame.height - parts[1])),
+              let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(parts[2]), wheel2: 0, wheel3: 0),
+              let event = NSEvent(cgEvent: wheel) else { return }
+        ClaudeIslandModel.logger.notice("debug scroll on \(String(describing: type(of: view)).prefix(60), privacy: .public)")
+        view.scrollWheel(with: event)
+    }
+
+    /// `settingsfilm:<seconds>:<dir>`
+    private static func filmSettings(_ argument: String) {
+        let parts = argument.split(separator: ":", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let seconds = Double(parts[0]), let window = SettingsWindowController.shared.window else { return }
+        let directory = URL(fileURLWithPath: parts[1])
+        let start = Date()
+        Task { @MainActor in
+            while Date().timeIntervalSince(start) < seconds {
+                let elapsed = Int(Date().timeIntervalSince(start) * 1000)
+                if let image = captureOwnWindow(window) {
+                    Task.detached {
+                        try? NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.95])?
+                            .write(to: directory.appendingPathComponent(String(format: "%05d.jpg", elapsed)))
+                    }
+                }
+                try? await Task.sleep(for: .milliseconds(8))
+            }
+        }
+    }
+
+    /// `onboarding:tap:<x>,<y>`, `settingstap:<x>,<y>`: a real click, through the window's own hit testing.
+    private static func tap(_ argument: String, in window: NSWindow?) {
         let parts = argument.split(separator: ",").compactMap { Double($0) }
         guard parts.count == 2,
-              let window = NSApp.windows.first(where: { $0.identifier?.rawValue == "OnboardingWindow" && $0.isVisible }) else {
-            ClaudeIslandModel.logger.notice("debug onboarding tap: no window")
+              let window, window.isVisible else {
+            ClaudeIslandModel.logger.notice("debug tap: no window")
             return
         }
         let point = NSPoint(x: parts[0], y: window.frame.height - parts[1])
         var hit = window.contentView?.superview?.hitTest(point)
         var path: [String] = []
         while let view = hit, path.count < 6 { path.append(String(describing: type(of: view)).prefix(60) + ""); hit = view.superview }
-        ClaudeIslandModel.logger.notice("debug onboarding tap \(argument, privacy: .public) on \(path.joined(separator: " < "), privacy: .public)")
+        ClaudeIslandModel.logger.notice("debug tap \(argument, privacy: .public) on \(path.joined(separator: " < "), privacy: .public)")
         for (type, delay) in [(NSEvent.EventType.leftMouseDown, 0.0), (.leftMouseUp, 0.08)] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                 guard let event = NSEvent.mouseEvent(
@@ -426,14 +522,16 @@ enum ClaudeIslandDebugControl {
 
     /// `film:<seconds>:<dir>`: the top middle of the main screen, this app's
     /// windows only (so no screen-recording permission), named by milliseconds.
-    private static func film(_ argument: String) {
+    private static func film(_ argument: String, isClose: Bool = false) {
         let parts = argument.split(separator: ":", maxSplits: 1).map(String.init)
         guard parts.count == 2, let seconds = Double(parts[0]), let screen = NSScreen.main else { return }
         typealias CreateImage = @convention(c) (CGRect, CFArray, UInt32) -> Unmanaged<CGImage>?
         guard let handle = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_NOW),
               let symbol = dlsym(handle, "CGWindowListCreateImageFromArray") else { return }
         let create = unsafeBitCast(symbol, to: CreateImage.self)
-        let area = CGRect(x: screen.frame.midX - 350, y: 0, width: 700, height: screen.frame.height)
+        let area = isClose ? CGRect(x: screen.frame.midX + 60, y: 0, width: 220, height: 110)
+            : CGRect(x: screen.frame.midX - 350, y: 0, width: 700, height: screen.frame.height)
+        let resolution: UInt32 = isClose ? 8 : 16 // best, or 1x
         let directory = URL(fileURLWithPath: parts[1])
         let start = Date()
         Task { @MainActor in
@@ -445,7 +543,7 @@ enum ClaudeIslandDebugControl {
                 ids.forEach { CFArrayAppendValue(list, UnsafeRawPointer(bitPattern: UInt($0))) }
                 let elapsed = Int(Date().timeIntervalSince(start) * 1000)
                 await Task.detached {
-                    guard let image = create(area, list!, 16)?.takeRetainedValue() else { return } // 16: 1x
+                    guard let image = create(area, list!, resolution)?.takeRetainedValue() else { return }
                     let url = directory.appendingPathComponent(String(format: "%05d.png", elapsed))
                     try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url)
                 }.value

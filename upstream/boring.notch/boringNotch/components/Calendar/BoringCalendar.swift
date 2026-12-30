@@ -183,6 +183,7 @@ struct CalendarView: View {
     /// kxisland: the switch to the to-do list sits in the top left corner, where the year is otherwise.
     var leavesRoomForSwitch = false
     @ObservedObject private var calendarManager = CalendarManager.shared
+    @ObservedObject private var permissions = KxislandPermissions.shared
     @State private var selectedDate = Date()
 
     var body: some View {
@@ -221,7 +222,11 @@ struct CalendarView: View {
             let filteredEvents = EventListView.filteredEvents(
                 events: calendarManager.events
             )
-            if filteredEvents.isEmpty {
+            if filteredEvents.isEmpty, permissions.calendar == .notAsked { // kxisland: shown by default, so it asks here
+                TodoNotice(symbol: "calendar", title: "Your calendar, in the notch", button: "Allow access", action: permissions.requestCalendar)
+            } else if filteredEvents.isEmpty, permissions.calendar == .denied {
+                TodoNotice(symbol: "lock", title: "No access to Calendar", button: "Open System Settings", action: permissions.requestCalendar)
+            } else if filteredEvents.isEmpty {
                 EmptyEventsView(selectedDate: selectedDate)
                 Spacer(minLength: 0)
             } else {
@@ -242,6 +247,7 @@ struct CalendarView: View {
             }
         }
         .onAppear {
+            permissions.refresh()
             Task {
                 await calendarManager.updateCurrentDate(Date.now)
                 selectedDate = Date.now

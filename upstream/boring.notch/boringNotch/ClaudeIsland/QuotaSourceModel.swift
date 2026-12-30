@@ -553,7 +553,7 @@ enum QuotaSourceText {
         switch kind {
         case .antigravity: return String(localized: "Uses Antigravity CLI 1.5.22 or later on this Mac, every 15 minutes. Install it and run “agy login” once.")
         case .geminiCLI: return String(localized: "Uses the login of Gemini CLI on this Mac. Google only serves work and school accounts here; for a personal account choose Antigravity CLI. The login lasts an hour after Gemini CLI was last used.")
-        case .grokCLI: return String(localized: "Uses the login of Grok CLI on this Mac: run “grok login” once. If it runs out, open Grok CLI to renew it.")
+        case .grokCLI: return String(localized: "Uses the login of Grok CLI on this Mac: run “grok login” once. Grok Build 2’s login is read with “grok usage”. If it runs out, open Grok CLI to renew it.")
         case .miMoPlanCN, .miMoPlanSGP: return String(localized: "The key of your Token Plan starts with tp-. China or Singapore is in the address shown with it.")
         case .miMoAPI: return String(localized: "The normal API key, which starts with sk-.")
         case .xAI: return String(localized: "Needs a management key (xAI Console > Settings > Management Keys) and the team ID. A normal API key cannot read the balance.")

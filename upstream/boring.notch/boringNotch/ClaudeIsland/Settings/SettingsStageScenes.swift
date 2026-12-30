@@ -242,7 +242,7 @@ struct StageUsage: View {
     @AppStorage(ClaudeQuotaSettings.enabledKey) private var isOn = true
     @AppStorage(ClaudeQuotaSettings.windowKey) private var window: ClaudeQuotaWindowChoice = .both
     @AppStorage(ClaudeQuotaSettings.paletteKey) private var palette: ClaudeQuotaPaletteChoice = .neon
-    @AppStorage(ClaudeQuotaSettings.styleKey) private var style: ClaudeQuotaGaugeStyle = .ring
+    @AppStorage(ClaudeQuotaSettings.styleKey) private var style: ClaudeQuotaGaugeStyle = .number
     @AppStorage(ClaudeQuotaSettings.valueKey) private var value: ClaudeQuotaValueChoice = .used
 
     var body: some View {

@@ -2,14 +2,31 @@
 //  ClaudeCostModel.swift
 //  boringNotch
 //
-//  kxisland: schedules the Claude Code log scans for the Usage tab and holds
-//  the latest cost summary. Scans run on a background queue, one at a time:
-//  once 10 seconds after launch, then every 60 seconds while the Usage tab is
-//  shown (and right away when it opens).
+//  kxisland: schedules the Claude Code and Codex log scans for the Usage tab
+//  and holds the latest cost summaries. Scans run on a background queue, one
+//  at a time: once 10 seconds after launch, then every 60 seconds while the
+//  Usage tab is shown (and right away when it opens).
 //
 
 import Combine
 import Foundation
+
+/// Which logs the Usage tab's cost page is showing.
+enum CostShownAI: String, CaseIterable {
+    case claude
+    case codex
+    case all
+
+    static let key = "kxisland.usageTab.costShown"
+
+    var title: String {
+        switch self {
+        case .claude: return String(localized: "Claude")
+        case .codex: return String(localized: "Codex")
+        case .all: return String(localized: "All")
+        }
+    }
+}
 
 @MainActor
 final class ClaudeCostModel: ObservableObject {
@@ -18,8 +35,11 @@ final class ClaudeCostModel: ObservableObject {
     static let launchDelay: Duration = .seconds(10)
     static let visibleInterval: Duration = .seconds(60)
 
-    /// Nil until the first scan has finished.
+    /// Nil until the first scan has finished. Claude only, as before.
     @Published private(set) var summary: ClaudeCostSummary?
+    @Published private(set) var claudeSummary: ClaudeCostSummary?
+    @Published private(set) var codexSummary: ClaudeCostSummary?
+    @Published private(set) var combinedSummary: ClaudeCostSummary?
     @Published private(set) var isScanning = false
     @Published private(set) var pricingStatus = ModelsDevCatalogCache.Status(fetchedAt: nil, lastFetchFailed: false)
 
@@ -28,6 +48,9 @@ final class ClaudeCostModel: ObservableObject {
     private nonisolated(unsafe) var scanner = ClaudeCostScanner(
         roots: ClaudeCostScanner.defaultRoots, cacheURL: ClaudeCostScanner.defaultCacheURL
     )
+    private nonisolated(unsafe) var codexScanner = CodexCostScanner(
+        roots: CodexCostScanner.defaultRoots, cacheURL: CodexCostScanner.defaultCacheURL
+    )
     private var hasScanned = false
     private var rescanRequested = false
     private var isTabVisible = false
@@ -35,6 +58,7 @@ final class ClaudeCostModel: ObservableObject {
     private var cancellables: Set<AnyCancellable> = []
     private var isStarted = false
     private var weekResetsAt: Date?
+    private var codexWeekResetsAt: Date?
 
     private init() {}
 
@@ -60,6 +84,16 @@ final class ClaudeCostModel: ObservableObject {
             }
             .store(in: &cancellables)
 
+        ClaudeQuotaModel.shared.$codexSnapshot
+            // Only a weekly window says when the week began; some plans have none.
+            .map { $0?.windows.first { $0.windowMinutes == 10_080 }?.resetsAt }
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { resetsAt in
+                MainActor.assumeIsolated { ClaudeCostModel.shared.codexWeekResetDidChange(resetsAt) }
+            }
+            .store(in: &cancellables)
+
         Task { @MainActor in
             try? await Task.sleep(for: Self.launchDelay)
             ClaudeCostModel.shared.scan(reason: "launch")
@@ -81,25 +115,41 @@ final class ClaudeCostModel: ObservableObject {
         }
     }
 
-    /// Scans the logs (new bytes only, after the first time) and re-sums.
+    func summary(for shown: CostShownAI) -> ClaudeCostSummary? {
+        switch shown {
+        case .claude: return claudeSummary
+        case .codex: return codexSummary
+        case .all: return combinedSummary
+        }
+    }
+
+    /// Scans the logs and re-sums. Claude files are read from the last offset;
+    /// a changed Codex file is parsed again from the start.
     func scan(reason: String) {
         guard !isScanning else {
             rescanRequested = true
             return
         }
         isScanning = true
-        let resetsAt = weekResetsAt
+        let claudeReset = weekResetsAt
+        let codexReset = codexWeekResetsAt
         queue.async { [self] in
             let stats = scanner.scan()
-            let summary = ClaudeCostScanner.summarize(
-                scanner.rows, weekResetsAt: resetsAt, hasNoLogs: stats.rootsFound == 0 || stats.rows == 0
+            let claude = ClaudeCostScanner.summarize(
+                scanner.rows, weekResetsAt: claudeReset, hasNoLogs: stats.rootsFound == 0 || stats.rows == 0
             )
-            ClaudeIslandModel.logger.info("cost: scanned \(stats.files, privacy: .public) files (\(stats.changedFiles, privacy: .public) changed, \(stats.newBytes, privacy: .public) new bytes) in \(stats.milliseconds, privacy: .public) ms, \(stats.rows, privacy: .public) rows [\(reason, privacy: .public)]")
+            let codexStats = codexScanner.scan()
+            let codex = CodexCostScanner.summarize(
+                codexScanner.rows, weekResetsAt: codexReset,
+                hasNoLogs: codexStats.rootsFound == 0 || codexStats.rows == 0
+            )
+            let combined = ClaudeCostSummary.combined(claude, codex)
+            ClaudeIslandModel.logger.info("cost: claude \(stats.files, privacy: .public) files (\(stats.changedFiles, privacy: .public) changed, \(stats.newBytes, privacy: .public) new bytes) in \(stats.milliseconds, privacy: .public) ms, \(stats.rows, privacy: .public) rows; codex \(codexStats.files, privacy: .public) files (\(codexStats.changedFiles, privacy: .public) changed) in \(codexStats.milliseconds, privacy: .public) ms, \(codexStats.rows, privacy: .public) rows [\(reason, privacy: .public)]")
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     let model = ClaudeCostModel.shared
                     model.hasScanned = true
-                    model.publish(summary)
+                    model.publish(claude: claude, codex: codex, combined: combined)
                     model.isScanning = false
                     if model.rescanRequested {
                         model.rescanRequested = false
@@ -113,19 +163,32 @@ final class ClaudeCostModel: ObservableObject {
     /// Re-sums the last scan's rows (prices or the week window changed).
     private func resummarize() {
         guard hasScanned else { return }
-        let resetsAt = weekResetsAt
-        let hasNoLogs = summary?.hasNoLogs ?? false
+        let claudeReset = weekResetsAt
+        let codexReset = codexWeekResetsAt
+        let claudeEmpty = claudeSummary?.hasNoLogs ?? false
+        let codexEmpty = codexSummary?.hasNoLogs ?? false
         queue.async { [self] in
-            let summary = ClaudeCostScanner.summarize(scanner.rows, weekResetsAt: resetsAt, hasNoLogs: hasNoLogs)
+            let claude = ClaudeCostScanner.summarize(scanner.rows, weekResetsAt: claudeReset, hasNoLogs: claudeEmpty)
+            let codex = CodexCostScanner.summarize(codexScanner.rows, weekResetsAt: codexReset, hasNoLogs: codexEmpty)
+            let combined = ClaudeCostSummary.combined(claude, codex)
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { ClaudeCostModel.shared.publish(summary) }
+                MainActor.assumeIsolated {
+                    ClaudeCostModel.shared.publish(claude: claude, codex: codex, combined: combined)
+                }
             }
         }
     }
 
-    private func publish(_ new: ClaudeCostSummary) {
-        if let summary, summary.sameContent(as: new) { return }
-        summary = new
+    private func publish(claude: ClaudeCostSummary, codex: ClaudeCostSummary, combined: ClaudeCostSummary) {
+        if let claudeSummary, claudeSummary.sameContent(as: claude),
+           let codexSummary, codexSummary.sameContent(as: codex),
+           let combinedSummary, combinedSummary.sameContent(as: combined) {
+            return
+        }
+        claudeSummary = claude
+        summary = claude
+        codexSummary = codex
+        combinedSummary = combined
     }
 
     private func pricingDidChange() {
@@ -136,6 +199,11 @@ final class ClaudeCostModel: ObservableObject {
 
     private func weekResetDidChange(_ resetsAt: Date?) {
         weekResetsAt = resetsAt
+        resummarize()
+    }
+
+    private func codexWeekResetDidChange(_ resetsAt: Date?) {
+        codexWeekResetsAt = resetsAt
         resummarize()
     }
 

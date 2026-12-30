@@ -38,6 +38,20 @@ check("default port is the same origin", QuotaSourceAddress.sameOrigin(site, URL
 check("http is another origin", !QuotaSourceAddress.sameOrigin(site, URL(string: "http://a.com/x")!))
 check("a subdomain is another origin", !QuotaSourceAddress.sameOrigin(site, URL(string: "https://b.a.com/x")!))
 
+// MARK: Claude Code's /usage panel
+
+/// The reset times read from the panel at `time` (UTC, 2027-01-15).
+func panel(_ session: String, at time: String) -> ClaudeUsageScreenReading? {
+    ClaudeUsageScreenParser.parse(lines: ["Current session", "92% used", "Resets \(session) (UTC)",
+                                          "Current week (all models)", "35% used", "Resets Jan 20 at 7am (UTC)"], now: utc("2027-01-15T\(time)Z"))
+}
+func utc(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
+equal("session resets later today", panel("1:50am", at: "01:49:00")?.session?.resetsAt, utc("2027-01-15T01:50:00Z"))
+equal("session resets after midnight", panel("1:50am", at: "22:00:00")?.session?.resetsAt, utc("2027-01-16T01:50:00Z"))
+equal("old session just after its reset", panel("1:50am", at: "01:50:03")?.session?.resetsAt, utc("2027-01-15T01:50:00Z"))
+equal("old session, reset before midnight", panel("11:59pm", at: "00:00:02")?.session?.resetsAt, utc("2027-01-14T23:59:00Z"))
+equal("week keeps its date", panel("1:50am", at: "01:50:03")?.week?.resetsAt, utc("2027-01-20T07:00:00Z"))
+
 // MARK: Relay units
 
 func units(_ fields: String) -> P.RelayUnits? { P.relayUnits(json("{\"data\":{\(fields)}}")) }
@@ -205,6 +219,14 @@ equal("Grok login ran out", grokLogin(#"{"https://auth.x.ai::c":{"key":"new","ex
 equal("no Grok login", grokLogin("{}"), .failure(.needsLogin("grok login")))
 equal("Grok: a login that ran out does not hide a valid one", grokLogin(#"{"https://auth.x.ai::a":{"key":"old","expires_at":"2020-01-01T00:00:00Z"},"https://auth.x.ai::b":{"key":"valid","expires_at":"2098-01-01T00:00:00Z"}}"#), .success("valid"))
 equal("Grok: of two valid logins the one that lasts longest", grokLogin(#"{"https://auth.x.ai::a":{"key":"longer","expires_at":"2099-01-01T00:00:00Z"},"https://auth.x.ai::b":{"key":"shorter","expires_at":"2098-01-01T00:00:00Z"}}"#), .success("longer"))
+equal("Grok Build 2 login is not a billing token", grokLogin(#"{"cursor::session":{"key":"session","expires_at":"2099-01-01T00:00:00Z"}}"#), .failure(.needsLogin("grok login")))
+let grokUsage = P.grokUsage(json(#"{"status":"ok","plan":"Premium","period":"weekly","usedPercent":12.5,"resetsAt":"2027-01-05T13:37:28Z","payAsYouGo":{"mode":"unlimited","usedCents":0}}"#), now: now)!
+equal("Grok usage week", grokUsage.windows.map(\.minutes), [10_080])
+equal("Grok usage used", grokUsage.windows[0].usedPercentage, 12.5)
+equal("Grok usage plan", grokUsage.plan, "Premium")
+equal("Grok usage reset", grokUsage.windows[0].resetsAt, ISO8601DateFormatter().date(from: "2027-01-05T13:37:28Z"))
+check("Grok usage without a percentage is not 0%", P.grokUsage(json(#"{"status":"ok","plan":"Premium","period":"weekly"}"#), now: now) == nil)
+equal("Grok usage month", P.grokUsage(json(#"{"status":"ok","period":"monthly","usedPercent":40}"#), now: now)?.windows.map(\.minutes), [43_200])
 let grok = P.grokPlan(json(#"{"config":{"creditUsagePercent":30.5,"currentPeriod":{"start":"2026-12-20T00:00:00Z","end":"2026-12-27T00:00:00Z"},"subscriptionTier":"SuperGrok","prepaidBalance":{"val":1250}}}"#), now: now)!
 equal("Grok week", grok.windows.map(\.minutes), [10_080])
 equal("Grok used", grok.windows[0].usedPercentage, 30.5)
@@ -376,8 +398,10 @@ func write(_ path: String, _ text: String, mode: Int = 0o600) {
 write(".grok/auth.json", #"{"https://auth.x.ai::c":{"key":"grok-token","expires_at":"2099-01-01T00:00:00Z"}}"#)
 write(".gemini/oauth_creds.json", #"{"access_token":"gemini-token","expiry_date":4070908800000}"#)
 let geminiFile = try! Data(contentsOf: home.appendingPathComponent(".gemini/oauth_creds.json"))
-func client(agy: String? = nil) -> QuotaSourceClient {
-    QuotaSourceClient(local: QuotaSourceLocal(home: home, agyCandidates: [agy.map { home.appendingPathComponent($0).path } ?? "/nowhere/agy"]))
+func client(agy: String? = nil, grok: String? = nil) -> QuotaSourceClient {
+    QuotaSourceClient(local: QuotaSourceLocal(home: home,
+                                              agyCandidates: [agy.map { home.appendingPathComponent($0).path } ?? "/nowhere/agy"],
+                                              grokCandidates: [grok.map { home.appendingPathComponent($0).path } ?? "/nowhere/grok"]))
 }
 func ask(_ site: String, _ kind: QuotaSourceKind, key: String = "sk-test", _ change: (inout QuotaSourceOptions) -> Void = { _ in }) async -> Result<QuotaSourceSnapshot, QuotaSourceError> {
     var options = QuotaSourceOptions()
@@ -410,6 +434,49 @@ equal("custom header", try? await ask("customheader/me", .custom) { $0.remaining
 equal("a key in its own header is not sent to another host", failure(await ask("elsewhere/me", .custom) { $0.remainingPath = "left"; $0.keyHeader = .xAPIKey }), .redirected)
 equal("Grok CLI's login", try? await ask("grok", .grokCLI, key: "").get().windows.map(\.usedPercentage), [30])
 equal("Grok CLI's login refused", failure(await ask("grokout", .grokCLI, key: "")), .needsLogin("grok login"))
+write(".grok/auth.json", #"{"cursor::session":{"key":"session","expires_at":"2099-01-01T00:00:00Z"}}"#)
+write("bin/grok-good", """
+#!/bin/sh
+[ "$1 $2" = "usage --help" ] && { echo 'Usage: grok usage [OPTIONS]  --json'; exit 0; }
+[ "$1 $2" = "usage --json" ] || exit 9
+case "$PWD" in */kxisland-grok-*) ;; *) exit 6;; esac
+[ "$GROK_DISABLE_AUTOUPDATER" = 1 ] || exit 8
+[ "$BROWSER" = /usr/bin/false ] || exit 7
+cat <<'X'
+{"status":"ok","plan":"Premium","period":"weekly","usedPercent":12.5,"resetsAt":"2027-01-05T13:37:28Z"}
+X
+
+""", mode: 0o700)
+/// Knows `usage --json`, and then does this.
+func grokStub(_ name: String, _ body: String) {
+    write("bin/\(name)", "#!/bin/sh\n[ \"$2\" = --help ] && { echo 'Usage: grok usage [OPTIONS]  --json'; exit 0; }\n\(body)\n", mode: 0o700)
+}
+grokStub("grok-out", "exit 1")
+grokStub("grok-signedout", "echo 'You are not signed in.' >&2; exit 1")
+grokStub("grok-oldservice", "echo \"Grok's background service can't report usage yet\" >&2; exit 1")
+grokStub("grok-shell", "echo 'Error: `grok usage` can'\"'\"'t show your plan'\"'\"'s usage here yet. Run /usage inside grok instead.' >&2; exit 1")
+grokStub("grok-offline", "echo 'Error: error sending request: connection refused' >&2; exit 1")
+// One without the command prints its general help, and would send "usage" to the model.
+write("bin/grok-old", "#!/bin/sh\n[ \"$2\" = --help ] && { echo 'Usage: grok [OPTIONS] [PROMPT]...'; exit 0; }\ntouch '\(home.path)/grok-prompted'\n", mode: 0o700)
+write("bin/grok-asked", "#!/bin/sh\ntouch '\(home.path)/grok-asked'\nexit 9\n", mode: 0o700)
+func askGrok(_ name: String?) async -> Result<QuotaSourceSnapshot, QuotaSourceError> {
+    await client(grok: name).read(kind: .grokCLI, base: base("grok"), key: "")
+}
+equal("Grok Build 2 login is asked with grok usage", try? await askGrok("bin/grok-good").get().windows.map(\.usedPercentage), [12.5])
+equal("no Grok CLI for a Build 2 login", failure(await askGrok(nil)), .needsTool("Grok CLI"))
+equal("Grok CLI logged out", failure(await askGrok("bin/grok-out")), .needsLogin("grok login"))
+equal("Grok CLI logged out, and says so", failure(await askGrok("bin/grok-signedout")), .needsLogin("grok login"))
+equal("Grok's service is too old", failure(await askGrok("bin/grok-oldservice")), .needsTool("Grok CLI"))
+equal("a login does not help where usage cannot be shown", failure(await askGrok("bin/grok-shell")), .unsupported)
+check("no connection is tried again soon", { if case .network = failure($0) { return true } else { return false } }(await askGrok("bin/grok-offline")))
+equal("a Grok CLI without the usage command", failure(await askGrok("bin/grok-old")), .needsTool("Grok CLI"))
+check("and nothing was asked of its model", !FileManager.default.fileExists(atPath: home.appendingPathComponent("grok-prompted").path))
+write(".grok/auth.json", #"{"https://auth.x.ai::c":{"key":"grok-token","expires_at":"2099-01-01T00:00:00Z"}}"#)
+equal("an auth.x.ai login still uses billing", try? await askGrok("bin/grok-asked").get().windows.map(\.usedPercentage), [30])
+check("and does not start grok usage", !FileManager.default.fileExists(atPath: home.appendingPathComponent("grok-asked").path))
+write(".grok/auth.json", #"{"https://auth.x.ai::c":{"key":"grok-token","expires_at":"2020-01-01T00:00:00Z"}}"#)
+equal("a login that ran out, and a Grok CLI without the usage command", failure(await askGrok("bin/grok-old")), .needsLogin("grok"))
+equal("a login that ran out, and one that has it", try? await askGrok("bin/grok-good").get().windows.map(\.usedPercentage), [12.5])
 equal("Gemini CLI's login refused", failure(await ask("geminiout", .geminiCLI, key: "")), .needsLogin("gemini"))
 equal("Gemini CLI's login", try? await ask("geminicli", .geminiCLI, key: "").get().windows.map(\.usedPercentage), [75])
 equal("an account Google no longer serves", failure(await ask("geminiold", .geminiCLI, key: "")), .geminiRetired)

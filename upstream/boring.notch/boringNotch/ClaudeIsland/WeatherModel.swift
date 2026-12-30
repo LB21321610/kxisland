@@ -53,11 +53,12 @@ enum WeatherSettings {
         return refreshChoices.contains(value) ? value : defaultRefreshMinutes
     }
 
-    /// Something shows or watches the weather: its tab, the alerts, or the
-    /// phone's weather page. Nothing is fetched otherwise.
+    /// Something shows or watches the weather: its tab, the alerts, the notch
+    /// buddy, or the phone's weather page. Nothing is fetched otherwise.
     static var isUsed: Bool {
         NotchTabSettings.layout.isShown(.weather)
             || WeatherAlertSettings.isEnabled
+            || NotchBuddySettings.usesWeather
             || (PhoneCompanionSettings.isEnabled && PhoneCompanionSettings.pages.contains("weather"))
     }
 }

@@ -64,16 +64,23 @@ final class MascotPlayback {
     private var giveUp: Task<Void, Never>?
     private var onReady: (() -> Void)?
     private var onEnd: (() -> Void)?
+    /// True only after `AVPlayerItemDidPlayToEndTime`. A give-up timeout leaves this false.
+    private(set) var playedToEnd = false
 
     var time: TimeInterval {
         let seconds = player.currentTime().seconds
         return seconds.isFinite ? seconds : 0
     }
 
-    /// `until` stops the clip early. `onEnd` always comes, also when the clip cannot be played.
-    init?(_ clip: MascotClip, loops: Bool, until: TimeInterval? = nil,
+    convenience init?(_ clip: MascotClip, loops: Bool,
+                      onReady: @escaping () -> Void, onEnd: (() -> Void)? = nil) {
+        self.init(clip.url, length: clip.length, loops: loops, onReady: onReady, onEnd: onEnd)
+    }
+
+    /// `onEnd` always comes, also when the clip cannot be played.
+    init?(_ url: URL?, length: TimeInterval, loops: Bool,
           onReady: @escaping () -> Void, onEnd: (() -> Void)? = nil) {
-        guard let url = clip.url else { return nil }
+        guard let url else { return nil }
         let item = AVPlayerItem(url: url)
         player = AVQueuePlayer()
         player.isMuted = true
@@ -83,9 +90,6 @@ final class MascotPlayback {
         layer.videoGravity = .resize
         self.onReady = onReady
         self.onEnd = onEnd
-        if let until {
-            item.forwardPlaybackEndTime = CMTime(seconds: until, preferredTimescale: 600)
-        }
         if loops {
             looper = AVPlayerLooper(player: player, templateItem: item)
         } else {
@@ -94,10 +98,13 @@ final class MascotPlayback {
             endObserver = NotificationCenter.default.addObserver(
                 forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main
             ) { [weak self] _ in
-                MainActor.assumeIsolated { self?.ended() }
+                MainActor.assumeIsolated {
+                    self?.playedToEnd = true
+                    self?.ended()
+                }
             }
             giveUp = Task { [weak self] in
-                try? await Task.sleep(for: .seconds((until ?? clip.length) + 3))
+                try? await Task.sleep(for: .seconds(length + 3))
                 if !Task.isCancelled { self?.ended() }
             }
         }
@@ -107,7 +114,8 @@ final class MascotPlayback {
         }
     }
 
-    func play() { player.play() }
+    /// `rate`: 2 is twice as fast.
+    func play(rate: Float = 1) { rate == 1 ? player.play() : player.playImmediately(atRate: rate) }
     func pause() { player.pause() }
 
     func stop() {

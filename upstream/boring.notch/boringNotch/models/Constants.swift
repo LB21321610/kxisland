@@ -106,11 +106,11 @@ extension Defaults.Keys {
     static let enableShadow = Key<Bool>("enableShadow", default: true)
     static let cornerRadiusScaling = Key<Bool>("cornerRadiusScaling", default: true)
 
-    static let showNotHumanFace = Key<Bool>("showNotHumanFace", default: false)
+    static let showNotHumanFace = Key<Bool>("showNotHumanFace", default: true) // kxisland: the notch buddy (was the "cool face")
     static let tileShowLabels = Key<Bool>("tileShowLabels", default: false)
-    static let showCalendar = Key<Bool>("showCalendar", default: false)
+    static let showCalendar = Key<Bool>("showCalendar", default: true)
     // kxisland: the to-do list (Apple Reminders) in the calendar's place on Home; with both on, a switch.
-    static let showTodo = Key<Bool>("kxislandShowTodo", default: false)
+    static let showTodo = Key<Bool>("kxislandShowTodo", default: true)
     static let homeSideMode = Key<HomeSideMode>("kxislandHomeSideMode", default: .calendar)
     static let hideCompletedReminders = Key<Bool>("hideCompletedReminders", default: true)
     static let sliderColor = Key<SliderColorEnum>(

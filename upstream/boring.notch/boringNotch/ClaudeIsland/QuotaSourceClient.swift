@@ -84,11 +84,7 @@ final class QuotaSourceClient: NSObject, URLSessionTaskDelegate, @unchecked Send
         case .geminiCLI:
             return try await readGeminiCLI(base)
         case .grokCLI:
-            let token = try local.grokToken().get()
-            let data = try await asLogin("grok login") {
-                try await get(base, "/v1/billing?format=credits", key: token, headers: [("x-xai-token-auth", "xai-grok-cli")])
-            }
-            return try parsed(Parser.grokPlan(data, now: Date()))
+            return try await readGrokCLI(base)
         case .miMoPlanCN, .miMoPlanSGP:
             return try parsed(Parser.miMoPlan(try await ask("/v1/platform/token_plan"), now: Date()))
         case .kimiCodeCN, .kimiCodeGlobal:
@@ -186,6 +182,38 @@ final class QuotaSourceClient: NSObject, URLSessionTaskDelegate, @unchecked Send
     /// user has to log in again (`command`).
     private func asLogin(_ command: String, _ request: () async throws -> Data) async throws -> Data {
         do { return try await request() } catch QuotaSourceError.unauthorized { throw QuotaSourceError.needsLogin(command) }
+    }
+
+    /// The billing proxy takes an `auth.x.ai` login. Grok Build 2's
+    /// `cursor::session` is asked through `grok usage --json` instead.
+    private func readGrokCLI(_ base: URL) async throws -> Result<QuotaSourceSnapshot, QuotaSourceError> {
+        switch local.grokToken() {
+        case let .success(token):
+            do {
+                let data = try await asLogin("grok login") {
+                    try await get(base, "/v1/billing?format=credits", key: token, headers: [("x-xai-token-auth", "xai-grok-cli")])
+                }
+                return try parsed(QuotaSourceParser.grokPlan(data, now: Date()))
+            } catch QuotaSourceError.needsLogin(let command) {
+                let fallback = await grokCLIUsage()
+                // The billing login was refused, and this Mac has no Grok CLI to ask.
+                if case .failure(.needsTool) = fallback { throw QuotaSourceError.needsLogin(command) }
+                return fallback
+            }
+        case let .failure(error):
+            let fallback = await grokCLIUsage()
+            // The billing login ran out (`grok` renews it), and no Grok CLI here knows the usage command.
+            if case .failure(.needsTool) = fallback, error == .needsLogin("grok") { throw error }
+            return fallback
+        }
+    }
+
+    private func grokCLIUsage() async -> Result<QuotaSourceSnapshot, QuotaSourceError> {
+        let local = local
+        return await withCheckedContinuation { continuation in
+            // Waits for a process: not on a thread that async work shares.
+            DispatchQueue.global(qos: .utility).async { continuation.resume(returning: local.grokCLIUsage()) }
+        }
     }
 
     private func readGeminiCLI(_ base: URL) async throws -> Result<QuotaSourceSnapshot, QuotaSourceError> {

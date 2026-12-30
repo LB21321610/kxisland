@@ -541,6 +541,7 @@ final class ClaudeQuotaAlertModel: ObservableObject {
         let next = queue.removeFirst()
         current = next
         recordShown(next, now: now)
+        if next.level == .reset { ClaudeQuotaModel.shared.holdFiveHour(of: next.provider) }
         Self.logger.notice("quota alert: show \(next.level.rawValue, privacy: .public) \(next.providerName, privacy: .public) \(next.label, privacy: .public)")
         hideTask?.cancel()
         hideTask = Task { [weak self] in

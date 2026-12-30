@@ -113,15 +113,61 @@ struct BehaviourSettings: View {
 
 // MARK: - Appearance
 
+/// Plays any act at the top of the window, without waiting for rain.
+private struct BuddyActPicker: View {
+    @ObservedObject private var preview = NotchBuddyPreview.shared
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Menu {
+                ForEach(NotchBuddyPreview.kinds, id: \.titleKey) { kind in
+                    Menu(LocalizedStringKey(kind.titleKey)) {
+                        ForEach(kind.acts, id: \.self) { act in
+                            Button(LocalizedStringKey("buddy.act.\(act.rawValue)")) { preview.play(act) }
+                        }
+                    }
+                }
+            } label: {
+                Text(LocalizedStringKey(preview.shown.map { "buddy.act.\($0.rawValue)" } ?? "Choose an act"))
+            }
+            .fixedSize()
+            Button("buddy.next") { preview.playNext() }
+        }
+        .controlSize(.small)
+    }
+}
+
 struct LookSettings: View {
     @Default(.mirrorShape) private var mirrorShape
     @Default(.nonNotchHeight) private var nonNotchHeight
     @Default(.nonNotchHeightMode) private var nonNotchHeightMode
     @Default(.notchHeight) private var notchHeight
     @Default(.notchHeightMode) private var notchHeightMode
+    @Default(.showNotHumanFace) private var hasBuddy
+    @AppStorage(NotchBuddySettings.followsKey) private var buddyFollows = true
+    @AppStorage(NotchBuddySettings.reactsKey) private var buddyReacts = true
+    @AppStorage(NotchBuddySettings.staysKey) private var buddyStays = true
+    @ObservedObject private var medals = BuddyMedalStore.shared
     @State private var hasCamera = true
 
     var body: some View {
+        SettingsSection("Notch buddy", badge: medals.hasUnseen ? "New" : nil) {
+            SettingsDefaultsToggle("Show the notch buddy", .showNotHumanFace, detail: "Stands beside the camera. Now and then it does something: blows a bubble, goes fishing, hangs its tongue out of the notch.") { on in
+                if on { NotchBuddyPreview.shared.play(.dangle) }
+            }
+            if hasBuddy {
+                SettingsToggle("Stays while music plays and Claude works", isOn: $buddyStays, detail: "Takes the place of the audio bars and the running dots. Dances in headphones, hits the keys each time Claude does something, and waits along when a command takes long.")
+                SettingsToggle("Eyes follow the pointer", isOn: $buddyFollows, detail: "Up close it goes cross-eyed. Draw quick circles and it gets dizzy.")
+                SettingsToggle("Reacts to the weather, the time and your Mac", isOn: $buddyReacts, detail: "Puts up its umbrella when rain is due within two hours, has coffee in the morning, falls asleep when you are away and runs out of battery when your Mac does. The weather is for the city or location set on the Weather page.")
+            }
+            SettingsRow("Buddy preview", title: Text("Preview"), detail: Text("When Claude finishes and its line slides out under the camera, the buddy celebrates, also while music plays.")) {
+                BuddyActPicker()
+            }
+            if hasBuddy || medals.showsBoard {
+                BuddyMedalBoard()
+            }
+        }
+
         TopRowSettings(hasCamera: hasCamera)
 
         AccentColourSection()
@@ -180,7 +226,7 @@ struct LookSettings: View {
             SettingsDefaultsToggle("Hide title bar", .hideTitleBar)
         }
 
-        SettingsSection("Mirror and face") {
+        SettingsSection("Mirror") {
             SettingsDefaultsToggle("Enable boring mirror", .showMirror, detail: "Shows you through the camera in the open notch.")
                 .disabled(!hasCamera)
             SettingsRow("Mirror shape") {
@@ -188,7 +234,6 @@ struct LookSettings: View {
                     Text(shape == .circle ? "Circle" : "Square")
                 }
             }
-            SettingsDefaultsToggle("Show cool face animation while inactive", .showNotHumanFace)
         }
         .onAppear { hasCamera = AVCaptureDevice.default(for: .video) != nil }
 
@@ -374,7 +419,7 @@ struct AboutSettings: View {
     /// Features made for kxisland itself: neither Boring Notch nor Open Island has them.
     private let features: [LocalizedStringKey] = [
         "Claude status in the closed notch, on the corner of the album art while music plays",
-        "Claude and Codex quota in the closed notch, as rings or bars; once used up, the time until it resets",
+        "Claude and Codex quota in the closed notch, as numbers or bars; once used up, the time until it resets",
         "Usage tab: limits and reset times, extra usage, estimated Claude Code cost, and when the 5-hour quota runs out at the current pace",
         "Usage alerts at 80% and 95%, a sound when a quota runs out, and a line when the 5-hour quota resets",
         "Quota record: keeps your Claude quota history and suggests whether your plan fits",

@@ -4,11 +4,14 @@
 
 ## CodexBar
 
-The Usage tab's cost estimate follows [CodexBar](https://github.com/steipete/CodexBar) by Peter Steinberger (MIT): how Claude Code log lines are filtered and de-duplicated (including "incomplete" streaming rows and replies repeated in subagent files), the cost formula (1-hour cache writes at twice the input price, long-context tiers), model ID normalising, and the models.dev price cache (24-hour refresh, 15-minute retry, merging with the old cache). No CodexBar code is copied; kxisland's Swift is written from those rules.
+The Usage tab's cost estimate follows [CodexBar](https://github.com/steipete/CodexBar) by Peter Steinberger (MIT): how Claude Code log lines are filtered and de-duplicated (including "incomplete" streaming rows and replies repeated in subagent files), the cost formula (1-hour cache writes at twice the input price, long-context tiers), model ID normalising, and the models.dev price cache (24-hour refresh, 15-minute retry, merging with the old cache). Codex cost follows the same idea for Codex rollouts: prefer per-response `token_usage_record` rows, otherwise `last_token_usage`, and treat cached input as part of input. No CodexBar code is copied; kxisland's Swift is written from those rules.
+
+Codex session archives (`.jsonl.zst`) are unpacked with the official Zstandard single-file decompressor 1.5.7 (BSD), amalgamated into `ClaudeIsland/Zstd/zstddeclib.c`.
 
 The other AI services in the Usage tab were chosen with CodexBar's provider list as a guide. Where a service does not document its balance, the answer is read the way CodexBar reads it: GLM Coding Plan, Grok CLI, Gemini CLI, Antigravity CLI, Kimi Code, GitHub Copilot, Mistral, Synthetic, DeepInfra, Venice, Poe, Vercel, ZenMux, ElevenLabs, LiteLLM. Again no code is copied.
 
-用量标签页的费用估算参考了 CodexBar 的做法：日志去重、计价规则、模型 ID 规范化和 models.dev 价格缓存。
+用量标签页的费用估算参考了 CodexBar 的做法：日志去重、计价规则、模型 ID 规范化和 models.dev 价格缓存。Codex 费用同样按本地 rollout 估算：有逐条 `token_usage_record` 就用它，否则用 `last_token_usage`，缓存输入算在输入里面。
+Codex 的压缩日志（`.jsonl.zst`）用官方 Zstandard 1.5.7 单文件解压器（BSD）解压，源码在 `ClaudeIsland/Zstd/zstddeclib.c`。
 其他 AI 服务的选择参考了 CodexBar 的列表；没有公开余额文档的服务（智谱套餐、Grok CLI、Gemini CLI、Antigravity CLI、Kimi Code、GitHub Copilot 等），返回内容的读法也参考了它，没有复制代码。
 
 CodexBar licence:

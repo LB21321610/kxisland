@@ -20,6 +20,7 @@ import SwiftUI
 
 struct SettingsStage: View {
     @ObservedObject private var navigator = SettingsNavigator.shared
+    @ObservedObject private var buddy = NotchBuddyPreview.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // Everything that changes the notch's outline is read here; what only
@@ -46,7 +47,7 @@ struct SettingsStage: View {
     @AppStorage(ClaudeLiveActivitySettings.enabledKey) private var claudeIndicator = true
     @AppStorage(ClaudeCompletionSettings.styleKey) private var completion: ClaudeCompletionStyle = ClaudeCompletionSettings.style
     @AppStorage(ClaudeQuotaSettings.enabledKey) private var usageOn = true
-    @AppStorage(ClaudeQuotaSettings.styleKey) private var usageStyle: ClaudeQuotaGaugeStyle = .ring
+    @AppStorage(ClaudeQuotaSettings.styleKey) private var usageStyle: ClaudeQuotaGaugeStyle = .number
     @AppStorage(ClaudeQuotaAlertSettings.lowEnabledKey) private var lowAlert = true
     @AppStorage(ClaudeQuotaAlertSettings.criticalEnabledKey) private var criticalAlert = true
     @AppStorage(WeatherAlertSettings.enabledKey) private var weatherAlerts = false
@@ -119,6 +120,7 @@ struct SettingsStage: View {
             case .open: return .open(392, 118)
             }
         case .look:
+            if buddy.act != nil { return Outline(width: 268, height: 32) }
             if showsClosedHeight {
                 return Outline(width: 196, height: closedHeight)
             }
@@ -180,7 +182,7 @@ struct SettingsStage: View {
 
     private var closedWithUsage: Outline {
         guard usageOn else { return Outline(width: claudeIndicator ? 268 : 196, height: 32) }
-        return Outline(width: usageStyle == .ring ? 324 : 396, height: 32)
+        return Outline(width: usageStyle == .number ? 336 : 396, height: 32)
     }
 
     // MARK: Notch
@@ -202,6 +204,7 @@ struct SettingsStage: View {
                 .frame(width: outline.width, height: outline.height, alignment: .top)
                 .clipShape(NotchShape(topCornerRadius: outline.top, bottomCornerRadius: outline.bottom))
             }
+            .notchBuddy(buddy.act, isShown: page == .look && buddy.act != nil, isAlive: false, notchHeight: 32, inset: 26)
             .shadow(color: .black.opacity(outline.height > 70 && hasShadow ? 0.45 : 0), radius: 10, y: 4)
             .environment(\.colorScheme, .dark)
     }
@@ -210,7 +213,7 @@ struct SettingsStage: View {
     private var sceneID: String {
         switch page {
         case .start, .behaviour: return "\(page.rawValue).\(demo == .open)"
-        case .look: return "look.\(showsClosedHeight)"
+        case .look: return "look.\(showsClosedHeight || buddy.act != nil)"
         case .ai: return "ai.\(sub?.rawValue ?? "").\(sub == .aiNotch ? completion.rawValue : "")"
         case .music: return sub == .musicPlayback ? "music.closed" : "music.open"
         case .weather, .battery: return "\(page.rawValue).\(sub?.rawValue ?? "")"
@@ -224,7 +227,7 @@ struct SettingsStage: View {
         case .start, .behaviour:
             if demo == .open { StageTabs() }
         case .look:
-            if !showsClosedHeight { StageLook() }
+            if !showsClosedHeight, buddy.act == nil { StageLook() }
         case .ai:
             switch sub {
             case .aiConnection:
@@ -343,7 +346,9 @@ struct SettingsStage: View {
         switch page {
         case .start: return "stage.caption.hover"
         case .behaviour: return opensOnHover ? "stage.caption.hover" : "stage.caption.swipe"
-        case .look: return showsClosedHeight ? "stage.caption.closed" : "stage.caption.open"
+        case .look:
+            if buddy.act != nil { return buddy.captionKey }
+            return showsClosedHeight ? "stage.caption.closed" : "stage.caption.open"
         case .ai:
             switch sub {
             case .aiNotch: return completion == .off ? "stage.caption.running" : "stage.caption.finished"

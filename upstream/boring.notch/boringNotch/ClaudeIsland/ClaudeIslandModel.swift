@@ -44,6 +44,8 @@ final class ClaudeIslandModel: ObservableObject {
     @Published private(set) var bridgeError: String?
     /// Most recent completed turn (Stop hook). Not set for SessionEnd or interrupts.
     @Published private(set) var lastCompletion: ClaudeCompletionNotice?
+    /// A tool started or finished, or a prompt was sent.
+    let steps = PassthroughSubject<Void, Never>()
 
     private let bridgeServer = BridgeServer()
     private var bridgeClient = LocalBridgeClient()
@@ -51,6 +53,14 @@ final class ClaudeIslandModel: ObservableObject {
     private var reconnectTask: Task<Void, Never>?
     private var nextReconnectDelay = ClaudeIslandModel.reconnectDelay
     private var isStarted = false
+    private lazy var codexSteps = CodexStepWatcher { session, steps, tool, isInterrupted, turn, superseded in
+        Task { @MainActor in
+            ClaudeIslandModel.shared.codexWorked(
+                session, steps: steps, tool: tool, isInterrupted: isInterrupted, turn: turn, superseded: superseded
+            )
+        }
+    }
+    private var codexLogs: [String: String] = [:]
 
     private init() {}
 
@@ -61,9 +71,11 @@ final class ClaudeIslandModel: ObservableObject {
     var activeActionableSession: AgentSession? { state.activeActionableSession }
 
     /// Sessions currently running (excludes stale ones and ended sessions).
-    var runningCount: Int {
-        let cutoff = Date().addingTimeInterval(-Self.runningStalenessWindow)
-        return state.sessionsByID.values.count { session in
+    var runningCount: Int { Self.runningSessions(in: state).count }
+
+    static func runningSessions(in state: SessionState) -> [AgentSession] {
+        let cutoff = Date().addingTimeInterval(-runningStalenessWindow)
+        return state.sessionsByID.values.filter { session in
             session.phase == .running && !session.isSessionEnded && session.updatedAt >= cutoff
         }
     }
@@ -291,6 +303,7 @@ final class ClaudeIslandModel: ObservableObject {
         commit(newState)
 
         Self.logger.notice("event \(Self.describe(event), privacy: .public)")
+        if case let .activityUpdated(payload) = event, payload.phase == .running { steps.send() }
 
         if case let .sessionCompleted(payload) = event,
            !wasAlreadyCompleted,
@@ -313,6 +326,48 @@ final class ClaudeIslandModel: ObservableObject {
     private func commit(_ newState: SessionState) {
         state = newState
         bridgeServer.updateStateSnapshot(newState)
+        followCodex()
+    }
+
+    // MARK: - Codex at work
+
+    /// Codex's hooks tell when a turn starts and finishes; what happens in between, and
+    /// that it was interrupted, is in its session log, followed only during a turn. Not while
+    /// a subagent's request is shown: it can outlive the turn, whose end would take its card
+    /// away. An interruption in the meantime is told once that is answered.
+    private func followCodex() {
+        let logs = state.sessionsByID.values.reduce(into: [String: String]()) { logs, session in
+            guard session.tool == .codex, session.phase != .completed, !session.isSessionEnded,
+                  session.permissionRequest?.agentID == nil else { return }
+            logs[session.id] = session.codexMetadata?.transcriptPath
+        }
+        guard logs != codexLogs else { return }
+        codexLogs = logs
+        codexSteps.watch(logs)
+    }
+
+    /// Only which tool runs, that the session is alive, and an interruption: cards and
+    /// "finished" stay with the hooks. The bridge may already be ahead of `state`, so it
+    /// is only told of the interruption.
+    private func codexWorked(_ sessionID: String, steps count: Int, tool: String?, isInterrupted: Bool, turn: String?, superseded: [String]) {
+        guard codexLogs[sessionID] != nil, let session = state.session(id: sessionID), var metadata = session.codexMetadata else { return }
+        metadata.currentTool = tool
+        Self.logger.info("codex steps=\(count, privacy: .public) running=\(tool != nil, privacy: .public) session=\(sessionID, privacy: .public)")
+        state.apply(.sessionMetadataUpdated(SessionMetadataUpdated(sessionID: sessionID, codexMetadata: metadata, timestamp: .now)))
+        for turn in superseded { bridgeServer.endCodexTurn(sessionID: sessionID, turnID: turn) }
+        if isInterrupted {
+            // The next turn may have started already: that one goes on.
+            let isCurrent = metadata.mayBeInTurn(turn)
+            if isCurrent {
+                handle(.sessionCompleted(SessionCompleted(
+                    sessionID: sessionID, summary: "Codex turn was interrupted.", timestamp: .now, isInterrupt: true
+                )))
+            }
+            bridgeServer.endCodexTurn(sessionID: sessionID, turnID: turn)
+            if isCurrent { return }
+        }
+        guard session.phase == .running else { return }
+        for _ in 0..<count { steps.send() }
     }
 
     nonisolated static func describe(_ event: AgentEvent) -> String {

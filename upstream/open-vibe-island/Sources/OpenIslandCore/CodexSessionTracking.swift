@@ -8,6 +8,8 @@ public struct CodexSessionMetadata: Equatable, Codable, Sendable {
     public var lastAssistantMessage: String?
     public var currentTool: String?
     public var currentCommandPreview: String?
+    /// kxisland: the main agent's turn, as its last hook named it.
+    public var turnID: String?
 
     public init(
         transcriptPath: String? = nil,
@@ -15,7 +17,8 @@ public struct CodexSessionMetadata: Equatable, Codable, Sendable {
         lastUserPrompt: String? = nil,
         lastAssistantMessage: String? = nil,
         currentTool: String? = nil,
-        currentCommandPreview: String? = nil
+        currentCommandPreview: String? = nil,
+        turnID: String? = nil
     ) {
         self.transcriptPath = transcriptPath
         self.initialUserPrompt = initialUserPrompt
@@ -23,6 +26,7 @@ public struct CodexSessionMetadata: Equatable, Codable, Sendable {
         self.lastAssistantMessage = lastAssistantMessage
         self.currentTool = currentTool
         self.currentCommandPreview = currentCommandPreview
+        self.turnID = turnID
     }
 
     public var isEmpty: Bool {
@@ -32,6 +36,12 @@ public struct CodexSessionMetadata: Equatable, Codable, Sendable {
             && lastAssistantMessage == nil
             && currentTool == nil
             && currentCommandPreview == nil
+            && turnID == nil
+    }
+
+    /// kxisland: false only when the session is known to be in another turn.
+    public func mayBeInTurn(_ turn: String?) -> Bool {
+        turn == nil || turnID == nil || turn == turnID
     }
 
     package var sanitizedPrompts: Self {

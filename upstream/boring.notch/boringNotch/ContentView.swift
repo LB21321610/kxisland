@@ -41,6 +41,9 @@ struct ContentView: View {
     @Default(.useMusicVisualizer) var useMusicVisualizer
 
     @Default(.showNotHumanFace) var showNotHumanFace
+    /// kxisland: the notch buddy is celebrating a finished turn, also in a row that is not its own.
+    @State private var buddyCheer: NotchBuddyView.Act?
+    @AppStorage(NotchBuddySettings.staysKey) private var buddyStays = true // kxisland
 
     // Shared interactive spring for movement/resizing to avoid conflicting animations
     private let animationSpring = Animation.interactiveSpring(response: 0.38, dampingFraction: 0.8, blendDuration: 0)
@@ -175,6 +178,27 @@ struct ContentView: View {
             && !coordinator.sneakPeek.show && !coordinator.helloAnimationRunning
     }
 
+    /// kxisland: the closed notch has nothing else to show, so its last place is the buddy's.
+    private var showsIdleBuddy: Bool {
+        guard canShowBuddy, !showsMusicActivity, !showsClaudeActivity(attention: false) else { return false }
+        return showsIdleQuota || (!musicManager.isPlaying && musicManager.isPlayerIdle)
+    }
+
+    /// kxisland: the last place of the music or Claude row is the buddy's, in place of the
+    /// audio bars or the running dots; if it does not stay there, only for a moment.
+    private var showsBuddyInRow: Bool {
+        canShowBuddy && (buddyStays || buddyCheer != nil) && (showsMusicActivity || showsClaudeActivity(attention: false))
+            && !coordinator.expandingView.show
+    }
+
+    /// kxisland: none of the rows without a place for the buddy is up.
+    private var canShowBuddy: Bool {
+        showNotHumanFace && vm.notchState == .closed && !vm.hideOnClosed && !coordinator.helloAnimationRunning
+            && !(coordinator.expandingView.show && coordinator.expandingView.type != .music)
+            && !(coordinator.sneakPeek.show && Defaults[.inlineHUD] && coordinator.sneakPeek.type != .music && coordinator.sneakPeek.type != .battery)
+            && !showsClaudeActivity(attention: true) && !showsSportsScore
+    }
+
     var body: some View {
         // Calculate scale based on gesture progress only
         let gestureScale: CGFloat = {
@@ -203,6 +227,9 @@ struct ContentView: View {
                             .frame(height: 1)
                             .padding(.horizontal, topCornerRadius)
                     }
+                    // kxisland: over the notch's shape, because the tongue hangs out of it.
+                    .notchBuddy(buddyCheer, isShown: showsIdleBuddy || showsBuddyInRow, notchHeight: vm.effectiveClosedNotchHeight,
+                                inset: cornerRadiusInsets.closed.bottom + max(0, vm.effectiveClosedNotchHeight - 12) / 2)
                     .shadow(
                         color: ((vm.notchState == .open || isHovering) && Defaults[.enableShadow])
                             ? .black.opacity(0.7) : .clear, radius: Defaults[.cornerRadiusScaling] ? 6 : 4
@@ -317,6 +344,15 @@ struct ContentView: View {
         .background(dragDetector)
         .preferredColorScheme(.dark)
         .environmentObject(vm)
+        .task(id: showsCompletionBanner ? completionLine.current?.id : nil) { // kxisland
+            guard showNotHumanFace, showsCompletionBanner, !MascotMotion.isReduced, let turn = completionLine.current?.id else { return }
+            let cheer = NotchBuddyView.Act(id: turn, clips: [.cheer])
+            withAnimation(.easeOut(duration: 0.15)) { buddyCheer = cheer }
+            // Also when the line goes early: the row gets its own last place back.
+            try? await Task.sleep(for: .seconds(BuddyAct.cheer.length + 0.2))
+            // Not when the next finished turn has started its own.
+            if buddyCheer == cheer { withAnimation(.easeOut(duration: 0.15)) { buddyCheer = nil } }
+        }
         .onChange(of: vm.anyDropZoneTargeting) { _, isTargeted in
             anyDropDebounceTask?.cancel()
 
@@ -393,13 +429,13 @@ struct ContentView: View {
                           MusicLiveActivity()
                               .frame(alignment: .center)
                       } else if showsClaudeActivity(attention: false), let mode = claudeModel.closedActivityMode {
-                          ClaudeLiveActivity(mode: mode)
+                          ClaudeLiveActivity(mode: mode, lendsLastPlace: showsBuddyInRow)
                               .transition(.opacity)
                       } else if showsIdleQuota {
-                          ClaudeQuotaIdleActivity(showsFace: showNotHumanFace)
+                          ClaudeQuotaIdleActivity(hasBuddy: showNotHumanFace)
                               .transition(.opacity)
                       } else if !coordinator.expandingView.show && vm.notchState == .closed && (!musicManager.isPlaying && musicManager.isPlayerIdle) && Defaults[.showNotHumanFace] && !vm.hideOnClosed  {
-                          BoringFaceAnimation()
+                          BuddyRow() // kxisland
                        } else if vm.notchState == .open {
                            BoringHeader()
                                .frame(height: max(24, vm.effectiveClosedNotchHeight))
@@ -514,24 +550,17 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    func BoringFaceAnimation() -> some View {
+    func BuddyRow() -> some View {
+        // kxisland: only the room; the buddy itself is drawn over the notch.
+        let side = max(0, vm.effectiveClosedNotchHeight - 12)
         HStack {
-            HStack {
-                Rectangle()
-                    .fill(.clear)
-                    .frame(
-                        width: max(0, vm.effectiveClosedNotchHeight - 12),
-                        height: max(0, vm.effectiveClosedNotchHeight - 12)
-                    )
-                Rectangle()
-                    .fill(.black)
-                    .frame(width: vm.closedNotchSize.width - 20)
-                MinimalFaceFeatures()
-            }
-        }.frame(
-            height: vm.effectiveClosedNotchHeight,
-            alignment: .center
-        )
+            Color.clear.frame(width: side, height: side)
+            Rectangle()
+                .fill(.black)
+                .frame(width: vm.closedNotchSize.width + -cornerRadiusInsets.closed.top)
+            Color.clear.frame(width: side, height: side)
+        }
+        .frame(height: vm.effectiveClosedNotchHeight, alignment: .center)
     }
 
     /// kxisland: the inline song title is 380 pt wide and leaves less room for the usage gauges.
@@ -616,7 +645,9 @@ struct ContentView: View {
             ClaudeQuotaGaugeSlot(position: .right, room: musicQuotaRoom) // kxisland
 
             HStack {
-                if useMusicVisualizer {
+                if showsBuddyInRow {
+                    Color.clear // kxisland: only the room; the buddy is drawn over the notch.
+                } else if useMusicVisualizer {
                     Rectangle()
                         .fill(
                             Defaults[.coloredSpectrogram]

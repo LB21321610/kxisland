@@ -33,10 +33,25 @@ So now the notch asks me for Claude's permissions, tells me when a task is done,
 - The Claude tab lists your sessions. Click one to read the last few messages as they come in.
 - Codex (the command line and the desktop app) works the same way.
 
+### 👾 The notch buddy 🆕
+
+<div align="center">
+<img src="assets/readme/buddy.webp" alt="The notch buddy puts on headphones and plays a DJ deck, types on its laptop, then goes fishing out of the notch" width="420">
+</div>
+
+- A little 3D character lives next to the camera. Its eyes follow your pointer, and now and then it gets up to something: yo-yo, bubble gum, a bungee jump, a bit of fishing.
+- **It dances to your music**, with headphones, a DJ deck and its tongue as a guitar. 🎧
+- **It works along with Claude and Codex**: it hits the keys at every step they take, waits when a command takes long, and celebrates when the job is done. With music on, it does both at once.
+- It knows what is going on: an umbrella when rain is coming, coffee in the morning, a nap while you are away, a white flag when your quota runs out.
+- **29 medals to collect**. The first time it finishes certain acts, you earn one. Click a medal to see it large, moving and catching the light. 🏅
+
+Settings > Appearance has the medals, a preview of every act, and the switch to turn the buddy off.
+
 ### 📊 Usage
 
-- Rings in the closed notch for the 5-hour and weekly quotas, with reset times.
+- The 5-hour and weekly quotas in the closed notch, as numbers you can read at a glance, with reset times.
 - A Usage tab with both quotas, extra usage, an estimated API cost and a run-out forecast.
+- 🆕 The cost estimate covers **Codex** too: see Claude, Codex or the two together.
 - Alerts at 80% and 95%, a sound when you run out, and a little line when the 5-hour window resets. 🔔
 - **Quota record**: it keeps a history of your Claude quota, and after a week or two it tells you whether your plan fits how you actually use it. Advice only, it never changes your plan.
 
@@ -44,7 +59,7 @@ So now the notch asks me for Claude's permissions, tells me when a task is done,
 
 - See what is left at more than 30 other AI services: plans (Gemini, Grok, Kimi Code, MiniMax, GLM, GitHub Copilot, Xiaomi MiMo...), prepaid balances (DeepSeek, OpenRouter, Kimi, xAI...) and relay sites (new-api, one-api, sub2api). For the OpenAI and Claude APIs it shows this month's spending against a budget you set.
 - Not on the list? Add **any address that answers with JSON** and name the field with the balance.
-- 🆕 Show **up to four AIs at once**, Claude and Codex included. The closed notch and the Usage tab each have their own list, and every service has its own icon.
+- Show **up to four AIs at once**, Claude and Codex included. The closed notch and the Usage tab each have their own list, and every service has its own icon.
 - A balance can warn you when it falls below an amount you choose.
 - Your keys stay in the Mac's Keychain and only go to the address you see in Settings. Gemini and Grok can use the login of their own command-line tools instead of a key.
 
@@ -63,19 +78,19 @@ Everything Boring Notch does, plus bars that move with the real sound (macOS 14.
 
 - Pick your leagues and teams out of 271 leagues. The closed notch shows your team's game once it starts, or any game you pin.
 - Alerts for the start, goals and scores, breaks and the final score.
-- A Scores tab in the open notch with game details (off by default).
+- A Scores tab in the open notch with game details.
 
 Scores come from the web interfaces behind ESPN's or Tencent Sports' own pages. You choose the main one in Settings, and the other takes over when it doesn't answer. Tencent Sports has only the score and the period, for the best known leagues: no clock and no game details. Neither is a public service, so either could stop working any day.
 
-#### ESPN fantasy basketball 🆕
+#### ESPN fantasy basketball
 
 - Your own league in the Scores tab, private ones included: this round's matchups, the standings, and every player's points.
 - Read only: it never changes anything in your league. You sign in on ESPN's own page (Settings > Scores), and the sign-in stays in the Mac's Keychain.
 - Head-to-head points leagues only for now. This isn't an official ESPN service either.
 
-### ✅ To-dos 🆕
+### ✅ To-dos
 
-See what is overdue or due today next to the music player, add a to-do and tick it off. It uses Apple Reminders. Off by default (Settings > Calendar and to-dos).
+See what is overdue or due today next to the music player, add a to-do and tick it off. It uses Apple Reminders, and shares its place with the calendar (Settings > Calendar and to-dos).
 
 ### 📱 Phone as a second screen
 
@@ -118,17 +133,18 @@ That's it. From then on it checks for updates once a day and asks before install
 
 ## What's new 🗞️
 
-**kx.22** (this release)
+**kx.23** (this release)
 
-- 🏷️ The app is now called kxisland. It used to install as Boring Notch; your settings stay
-- ✅ To-dos from Apple Reminders on the Home tab
-- 🏀 ESPN fantasy basketball in the Scores tab
-- 📊 Up to four AIs at once in the closed notch and the Usage tab, with their own icons
-- 🐛 Claude and Codex requests show the whole command and wait in line, and the volume and brightness bars under the notch can be dragged
+- 👾 The notch buddy: it dances to your music, works along with Claude and Codex, and has 29 medals to collect
+- 💰 The cost estimate covers Codex too
+- 🔢 The closed notch shows your quota as large, easy to read numbers
+- 🏠 The calendar, to-dos, Scores and the buddy are on from the start
+- 🐛 The quota shows as full right after it resets, a stopped Codex task no longer looks busy, and Grok Build 2 usage can be read again
 
 <details>
 <summary>Older versions</summary>
 
+- **kx.22**: the new name, kxisland (it used to install as Boring Notch), to-dos, ESPN fantasy basketball, up to four AIs at once, whole commands in Claude and Codex requests, volume and brightness bars you can drag.
 - **kx.21**: more than 30 other AI services (plans, balances and relay sites), scores from Tencent Sports, fixes for scores and the Keychain.
 - **kx.20**: a new opening and app icon, scores, a new Settings window, choosing and reordering the tabs, two more rounds of code review fixes. It came straight after kx.17.
 - **kx.17**: phone second screen, weather alerts, quota record and plan suggestion, quota rings, Always allow, Settings > Get started, fixes from a full code review.
@@ -148,7 +164,6 @@ Full notes for each version are on the [Releases](https://github.com/LB21321610/
 
 ### Maybe next 🛣️
 
-- [ ] A quick app launcher 🚀
 - [ ] More AI coding tools 🧩
 
 ## Thanks 🙏

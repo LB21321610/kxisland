@@ -21,13 +21,13 @@ enum ClaudeQuotaGaugeMetrics {
 struct QuotaClosedLayout: Equatable {
     /// Default spacing of the HStacks the gauges are inserted into.
     static let stackSpacing: CGFloat = 8
-    /// The mark beside a ring, with the space after it.
+    /// The mark beside a number, with the space after it.
     static let markWidth: CGFloat = 14
     static let narrowBarWidth: CGFloat = 48
 
     let left: [ClaudeQuotaReading]
     let right: [ClaudeQuotaReading]
-    /// Several AIs are chosen: each ring says whose it is.
+    /// Several AIs are chosen: each number says whose it is.
     let showsMarks: Bool
 
     init(_ readings: [ClaudeQuotaReading], showsMarks: Bool = false) {
@@ -38,13 +38,15 @@ struct QuotaClosedLayout: Equatable {
 
     var isEmpty: Bool { right.isEmpty }
     /// Between two gauges on one side.
-    static func itemSpacing(_ style: ClaudeQuotaGaugeStyle) -> CGFloat { style == .ring ? 4 : 8 }
+    static func itemSpacing(_ style: ClaudeQuotaGaugeStyle) -> CGFloat { style == .number ? 6 : 8 }
     var count: Int { left.count + right.count }
     var isCompact: Bool { count > 2 }
 
-    /// The ring's width (`side`: the album art's), nil for bars.
-    func ringSide(_ side: CGFloat, style: ClaudeQuotaGaugeStyle) -> CGFloat? {
-        style == .ring ? (isCompact ? (side * 0.9).rounded() : side) : nil
+    /// The size of a number with its line (`side`: the album art's), nil for bars.
+    func numberSize(_ side: CGFloat, style: ClaudeQuotaGaugeStyle) -> CGSize? {
+        guard style == .number else { return nil }
+        let height = isCompact ? (side * 0.9).rounded() : side
+        return CGSize(width: (height * 1.3).rounded(), height: height)
     }
 
     /// 46 pt; 60 pt when the bars carry a mark, less without the window's name.
@@ -54,7 +56,7 @@ struct QuotaClosedLayout: Equatable {
 
     func sideWidth(side: CGFloat, style: ClaudeQuotaGaugeStyle) -> CGFloat {
         guard !isEmpty else { return 0 }
-        let gauge = ringSide(side, style: style).map { $0 + (showsMarks ? Self.markWidth : 0) } ?? barWidth
+        let gauge = numberSize(side, style: style).map { $0.width + (showsMarks ? Self.markWidth : 0) } ?? barWidth
         return CGFloat(right.count) * (gauge + Self.itemSpacing(style)) - Self.itemSpacing(style)
     }
 
@@ -241,10 +243,10 @@ struct ClaudeQuotaGauge: View {
     let palette: ClaudeQuotaPaletteChoice
     /// Show what is left (100 - used) instead of what is used, number and bar.
     let showsRemaining: Bool
-    /// kxisland: draw a ring this wide instead of the bar (nil: the bar).
-    let ringSide: CGFloat?
+    /// kxisland: draw a number with a line, this large, instead of the bar (nil: the bar).
+    let numberSize: CGSize?
     let barWidth: CGFloat
-    /// Whose gauge it is, beside the ring.
+    /// Whose gauge it is, beside the number.
     let showsMark: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -261,12 +263,12 @@ struct ClaudeQuotaGauge: View {
     @State private var alertFlash = 0
     @State private var alertTint = ClaudeQuotaAlertStyle.low
 
-    init(reading: ClaudeQuotaReading, cachedAt: Date?, palette: ClaudeQuotaPaletteChoice, showsRemaining: Bool = false, ringSide: CGFloat? = nil, barWidth: CGFloat = 46, showsMark: Bool = false) {
+    init(reading: ClaudeQuotaReading, cachedAt: Date?, palette: ClaudeQuotaPaletteChoice, showsRemaining: Bool = false, numberSize: CGSize? = nil, barWidth: CGFloat = 46, showsMark: Bool = false) {
         self.reading = reading
         self.cachedAt = cachedAt
         self.palette = palette
         self.showsRemaining = showsRemaining
-        self.ringSide = ringSide
+        self.numberSize = numberSize
         self.barWidth = barWidth
         self.showsMark = showsMark
         _heat = State(initialValue: ClaudeQuotaTier(percentage: reading.usedPercentage).heat)
@@ -284,23 +286,25 @@ struct ClaudeQuotaGauge: View {
             let breath: GaugeBreath = !tier.breathes || pastReset ? .none : reduceMotion ? .held : .moving
 
             Group {
-            if let ringSide {
+            if let numberSize {
                 HStack(spacing: 0) {
                 if showsMark {
                     QuotaMark(provider: reading.provider, isAlone: true)
                         .foregroundStyle(.white.opacity(0.85))
                         .frame(width: QuotaClosedLayout.markWidth, alignment: .leading)
                 }
-                ClaudeQuotaRingFace(
-                    side: ringSide,
+                ClaudeQuotaNumberFace(
+                    width: numberSize.width,
+                    height: numberSize.height,
                     heat: heat,
                     paletteMix: paletteMix,
                     paletteA: ClaudeQuotaPalette.of(paletteA),
                     paletteB: ClaudeQuotaPalette.of(paletteB),
-                    valueText: pastReset ? nil : ringValueText(now: now),
+                    valueText: pastReset ? nil : shortValueText(now: now),
+                    showsPercent: reading.balance == nil,
                     percentValue: shownPercentage,
                     fraction: pastReset ? 0 : shownFraction,
-                    numberTint: isLowAlerting(pastReset: pastReset) ? ClaudeQuotaAlertStyle.low : nil,
+                    isLow: isLowAlerting(pastReset: pastReset) || (tier >= .critical && !pastReset),
                     breath: breath,
                     reduceMotion: reduceMotion,
                     greyness: stale ? 1 : 0
@@ -337,7 +341,7 @@ struct ClaudeQuotaGauge: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityText(now: now, pastReset: pastReset))
         }
-        .frame(width: ringSide.map { $0 + (showsMark ? QuotaClosedLayout.markWidth : 0) } ?? barWidth, height: ringSide)
+        .frame(width: numberSize.map { $0.width + (showsMark ? QuotaClosedLayout.markWidth : 0) } ?? barWidth, height: numberSize?.height)
         .modifier(ClaudeQuotaAlertFlash(trigger: alertFlash, tint: alertTint))
         .onAppear { flashIfAlerting() }
         .onChange(of: alerts.current?.id) { _, _ in flashIfAlerting() }
@@ -380,7 +384,7 @@ struct ClaudeQuotaGauge: View {
         showsRemaining ? max(0, 100 - reading.usedPercentage) : reading.usedPercentage
     }
 
-    /// Length of the bar or ring. A balance always draws what is left.
+    /// Length of the bar or line. A balance always draws what is left.
     private var shownFraction: Double {
         reading.balance?.fraction ?? min(max(shownPercentage / 100, 0), 1)
     }
@@ -396,9 +400,9 @@ struct ClaudeQuotaGauge: View {
         return Self.countdown(until: resetsAt, now: now)
     }
 
-    /// The ring's number: the percentage, or when used up the time to the
-    /// reset in one unit ("42m", "3h", "2d"), which fits inside the ring.
-    private func ringValueText(now: Date) -> String {
+    /// The large number: the percentage, or when used up the time to the
+    /// reset in one unit ("42m", "3h", "2d"), which fits over the line.
+    private func shortValueText(now: Date) -> String {
         if let balance = reading.balance {
             // The sign tells money from a percentage; long amounts leave it out to stay readable.
             let text = balance.symbol + balance.shortText

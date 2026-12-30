@@ -36,6 +36,7 @@ final class NotchIntroOverlay {
     private let panel: NSPanel
     private let root: NSView
     private let scale: CGFloat
+    private let notchHeight: CGFloat
     private var playback: MascotPlayback?
     private var runner: MascotPlayback?
     private var link: CADisplayLink?
@@ -46,12 +47,16 @@ final class NotchIntroOverlay {
     private let picture = CALayer()
     private var anchor: CGFloat = 230
     private var hasLanded = false
+    /// The character is on its way home.
+    private var hasLeft = false
     private var onLanded: (() -> Void)?
     private var onFinish: (() -> Void)?
 
     init(screen: NSScreen) {
         // Both kinds of notch are drawn 4 pt narrower than their size (see ContentView).
-        scale = max(0.5, (getClosedNotchSize(screenUUID: screen.displayUUID).width - 4) / Self.notchWidth)
+        let closed = getClosedNotchSize(screenUUID: screen.displayUUID)
+        notchHeight = closed.height
+        scale = max(0.5, (closed.width - 4) / Self.notchWidth)
         let size = CGSize(width: min(900, screen.frame.width), height: screen.frame.height)
         panel = NSPanel(
             contentRect: CGRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height, width: size.width, height: size.height),
@@ -214,17 +219,16 @@ final class NotchIntroOverlay {
 
     // MARK: Going home
 
-    /// The character runs from the window into the notch, which twitches as it
-    /// takes it in. `feet` is where it stands, on the screen.
+    /// The character runs from the window in behind the notch, which bulges as
+    /// it swallows it. `feet` is where it stands, on the screen.
     func runHome(from feet: CGPoint, onStarted: @escaping () -> Void, onFinish: @escaping () -> Void) -> Bool {
         let start = panel.convertPoint(fromScreen: feet)
         let end = CGPoint(x: root.bounds.midX, y: root.bounds.maxY - 14 * scale)
-        guard let gulp = MascotPlayback(.notchIntro, loops: false, until: 0.36, onReady: {}, onEnd: { [weak self] in
-            self?.close()
-            onFinish()
-        }) else { return false }
+        let bulge = CAShapeLayer()
+        self.onFinish = onFinish
         guard let runner = MascotPlayback(.run, loops: true, onReady: { [weak self] in
-            guard let self, let runner = self.runner else { return }
+            guard let self, let runner = self.runner, self.onFinish != nil else { return }
+            self.hasLeft = true
             onStarted()
             runner.play()
             let duration = 0.85, side = MascotStageView.side
@@ -245,31 +249,57 @@ final class NotchIntroOverlay {
             group.isRemovedOnCompletion = false
             runner.layer.bounds = CGRect(x: 0, y: 0, width: side, height: side)
             CATransaction.begin()
-            CATransaction.setCompletionBlock { [weak self] in
-                self?.runner?.stop()
-                gulp.play()
-            }
+            CATransaction.setCompletionBlock { [weak self] in self?.isHome() }
             runner.layer.add(group, forKey: "home")
+            // Starts as the shoes go in, a little before the run is over.
+            let swallow = CAKeyframeAnimation(keyPath: "transform.scale.y")
+            swallow.values = [0, 1, 0, 0.35, 0]
+            swallow.keyTimes = [0, 0.3, 0.6, 0.8, 1]
+            swallow.timingFunctions = [.easeOut, .easeInEaseOut, .easeOut, .easeInEaseOut].map { CAMediaTimingFunction(name: $0) }
+            swallow.beginTime = CACurrentMediaTime() + duration - 0.05
+            swallow.duration = 0.5
+            bulge.add(swallow, forKey: "swallow")
             CATransaction.setDisableActions(true)
             runner.layer.opacity = 1
             CATransaction.commit()
-        }) else { gulp.stop(); return false }
+        }) else { return false }
 
-        playback = gulp
+        panel.level = .mainMenu + 2 // behind the notch window
         self.runner = runner
-        let clip = CGSize(width: Self.clipSize.width * scale, height: Self.clipSize.height * scale)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        gulp.layer.frame = CGRect(x: root.bounds.midX - clip.width / 2, y: root.bounds.maxY - clip.height, width: clip.width, height: clip.height)
-        root.layer?.addSublayer(gulp.layer)
         runner.layer.anchorPoint = CGPoint(x: 0.5, y: 1 - MascotStageView.feetLine)
         runner.layer.bounds = CGRect(x: 0, y: 0, width: MascotStageView.side, height: MascotStageView.side)
         runner.layer.position = start
         runner.layer.opacity = 0
         root.layer?.addSublayer(runner.layer)
+        // A belly under the notch, flat until the character is in.
+        let belly = CGSize(width: 120 * scale, height: 11 * scale)
+        let curve = CGMutablePath()
+        curve.move(to: CGPoint(x: 0, y: belly.height))
+        curve.addCurve(to: CGPoint(x: belly.width / 2, y: 0), control1: CGPoint(x: belly.width * 0.25, y: belly.height), control2: CGPoint(x: belly.width * 0.25, y: 0))
+        curve.addCurve(to: CGPoint(x: belly.width, y: belly.height), control1: CGPoint(x: belly.width * 0.75, y: 0), control2: CGPoint(x: belly.width * 0.75, y: belly.height))
+        bulge.path = curve
+        bulge.fillColor = .black
+        bulge.bounds = CGRect(origin: .zero, size: belly)
+        bulge.anchorPoint = CGPoint(x: 0.5, y: 1)
+        bulge.position = CGPoint(x: root.bounds.midX, y: root.bounds.maxY - notchHeight + 1)
+        bulge.transform = CATransform3DMakeScale(1, 0, 1)
+        root.layer?.addSublayer(bulge)
         CATransaction.commit()
         show()
+        // The clip may never get ready.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            if self?.hasLeft == false { self?.isHome() }
+        }
         return true
+    }
+
+    private func isHome() {
+        guard let onFinish else { return }
+        self.onFinish = nil
+        close()
+        onFinish()
     }
 
     // MARK: Panel

@@ -33,6 +33,8 @@ struct ClaudeUsageScreenReading: Equatable, Sendable {
 enum ClaudeUsageScreenParser {
     /// How many lines below a header the percentage and reset lines may be.
     private static let lookahead = 4
+    /// A session lasts 5 hours, so its reset is never further away than this.
+    private static let maxSessionLead: TimeInterval = 6 * 60 * 60
 
     /// The usage on screen, or nil while the panel is missing, still
     /// refreshing, or shows neither window.
@@ -46,7 +48,7 @@ enum ClaudeUsageScreenParser {
             ?? weekHeaders.first { !trimmed[$0].contains("(") }
             ?? weekHeaders.first
 
-        let session = sessionHeader.flatMap { window(after: $0, in: trimmed, now: now) }
+        let session = sessionHeader.flatMap { window(after: $0, in: trimmed, now: now) }.map { endingToday($0, now: now) }
         let week = weekHeader.flatMap { window(after: $0, in: trimmed, now: now) }
         guard session != nil || week != nil else { return nil }
         return ClaudeUsageScreenReading(session: session, week: week)
@@ -67,6 +69,13 @@ enum ClaudeUsageScreenParser {
         }
         guard let used else { return nil }
         return ClaudeUsageScreenWindow(usedPercentage: used, resetsAt: resetsAt)
+    }
+
+    /// Just after its reset the panel can still show the old session: its time
+    /// alone was then read as tomorrow's (see `resetDate`), but has just passed.
+    private static func endingToday(_ session: ClaudeUsageScreenWindow, now: Date) -> ClaudeUsageScreenWindow {
+        guard let resetsAt = session.resetsAt, resetsAt.timeIntervalSince(now) > maxSessionLead else { return session }
+        return ClaudeUsageScreenWindow(usedPercentage: session.usedPercentage, resetsAt: resetsAt.addingTimeInterval(-24 * 60 * 60))
     }
 
     /// "35% used" → 35, "65% left" → 35.

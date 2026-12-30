@@ -97,10 +97,13 @@ struct ApprovalQueueTests {
         ))
     }
 
-    private func codex(_ event: CodexHookEventName, _ command: String? = nil, id: String = "s") -> BridgeCommand {
+    private func codex(
+        _ event: CodexHookEventName, _ command: String? = nil, id: String = "s", turn: String? = nil, agent: String? = nil,
+        log: String? = nil
+    ) -> BridgeCommand {
         .processCodexHook(CodexHookPayload(
             cwd: "/tmp/worktree", hookEventName: event, model: "gpt-5-codex", permissionMode: .default,
-            sessionID: id, transcriptPath: nil, toolName: command == nil ? nil : "Bash",
+            sessionID: id, agentID: agent, transcriptPath: log, turnID: turn, toolName: command == nil ? nil : "Bash",
             toolInput: command.map { CodexHookToolInput(command: $0) }
         ))
     }
@@ -198,7 +201,92 @@ struct ApprovalQueueTests {
         }
     }
 
+    /// Codex runs no Stop hook for an interrupted turn, and the next may already wait.
+    @Test
+    func anInterruptedCodexTurnReleasesOnlyItsOwnRequests() async throws {
+        try await withServer { server, url in
+            let observer = try await Observer(url)
+            _ = try await hook(codex(.userPromptSubmit, turn: "A"), url).value
+            let old = hook(codex(.permissionRequest, "echo A", turn: "A"), url)
+            _ = try await observer.waitForCommand("s", "echo A")
+            _ = try await hook(codex(.userPromptSubmit, turn: "B"), url).value
+            let new = hook(codex(.permissionRequest, "echo B", turn: "B"), url)
+            try await Task.sleep(for: .milliseconds(100))
+
+            server.endCodexTurn(sessionID: "s", turnID: "A")
+            #expect(try await old.value == .acknowledged)
+            let id = try await observer.waitForCommand("s", "echo B")
+
+            // Told of A once more: B still waits.
+            server.endCodexTurn(sessionID: "s", turnID: "A")
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(observer.state.session(id: "s")?.permissionRequest?.id == id)
+            observer.resolve(server, "s", id)
+            #expect(isAllowed(try await new.value))
+        }
+    }
+
+    @Test
+    func theCurrentCodexTurnIsTheOneOfTheLastPrompt() async throws {
+        try await withServer { _, url in
+            let observer = try await Observer(url)
+            _ = try await hook(codex(.userPromptSubmit, turn: "A"), url).value
+            try await observer.wait("s") { $0.codexMetadata?.turnID == "A" }
+            _ = try await hook(codex(.userPromptSubmit, turn: "B"), url).value
+            // A subagent shares the session but has turns of its own.
+            _ = try await hook(codex(.userPromptSubmit, turn: "sub", agent: "agent-1"), url).value
+            _ = try await hook(codex(.postToolUse, "ls", turn: "sub", agent: "agent-1"), url).value
+            _ = try await hook(codex(.stop, id: "marker"), url).value
+            try await observer.wait("marker") { $0.phase == .completed }
+
+            let metadata = try #require(observer.state.session(id: "s")?.codexMetadata)
+            #expect(metadata.turnID == "B")
+            #expect(metadata.mayBeInTurn("B"))
+            #expect(!metadata.mayBeInTurn("A"))
+            #expect(metadata.mayBeInTurn(nil))
+            #expect(CodexSessionMetadata().mayBeInTurn("A"))
+        }
+    }
+
+    /// Not every turn starts with a prompt: Codex goes on by itself, for example when a subagent reports.
+    @Test
+    func aCodexRequestAlsoTellsWhichTurnItIs() async throws {
+        try await withServer { server, url in
+            let observer = try await Observer(url)
+            _ = try await hook(codex(.userPromptSubmit, turn: "A"), url).value
+            _ = try await hook(codex(.stop, turn: "A"), url).value
+            let waiting = hook(codex(.permissionRequest, "make", turn: "B"), url)
+            let id = try await observer.waitForCommand("s", "make")
+            #expect(observer.state.session(id: "s")?.codexMetadata?.turnID == "B")
+            observer.resolve(server, "s", id)
+            #expect(isAllowed(try await waiting.value))
+        }
+    }
+
     // MARK: Subagents
+
+    /// Its hooks name its own log and turn; the session is the main agent's.
+    @Test
+    func aCodexSubagentLeavesLogAndTurnOfTheSessionAlone() async throws {
+        try await withServer { server, url in
+            let observer = try await Observer(url)
+            _ = try await hook(codex(.userPromptSubmit, turn: "A", log: "/tmp/main.jsonl"), url).value
+            let waiting = hook(codex(.permissionRequest, "make", turn: "sub", agent: "agent-1", log: "/tmp/sub.jsonl"), url)
+            let id = try await observer.waitForCommand("s", "make")
+            let session = try #require(observer.state.session(id: "s"))
+            #expect(session.codexMetadata?.transcriptPath == "/tmp/main.jsonl")
+            #expect(session.codexMetadata?.turnID == "A")
+            #expect(session.permissionRequest?.agentID == "agent-1")
+            observer.resolve(server, "s", id)
+            #expect(isAllowed(try await waiting.value))
+
+            let own = hook(codex(.permissionRequest, "ls", turn: "A", log: "/tmp/main.jsonl"), url)
+            let ownID = try await observer.waitForCommand("s", "ls")
+            #expect(observer.state.session(id: "s")?.permissionRequest?.agentID == nil)
+            observer.resolve(server, "s", ownID)
+            #expect(isAllowed(try await own.value))
+        }
+    }
 
     @Test
     func subagentRequestIsShownAndOutlivesTheParentsTurn() async throws {

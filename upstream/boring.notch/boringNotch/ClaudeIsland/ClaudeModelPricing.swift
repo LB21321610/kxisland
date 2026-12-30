@@ -198,9 +198,9 @@ enum ClaudeBuiltInPricing {
 
 // MARK: - models.dev cache
 
-/// Anthropic prices from https://models.dev/api.json, kept on disk at
-/// ~/Library/Caches/kxisland/model-pricing/models-dev-v1.json. Older than 24
-/// hours counts as stale: it is still used while a background refresh runs.
+/// Anthropic and OpenAI prices from https://models.dev/api.json, kept on disk
+/// at ~/Library/Caches/kxisland/model-pricing/models-dev-v1.json. Older than
+/// 24 hours counts as stale: it is still used while a background refresh runs.
 /// A failed fetch is not retried for 15 minutes; only one fetch runs at a time.
 final class ModelsDevCatalogCache: @unchecked Sendable {
     static let shared = ModelsDevCatalogCache()
@@ -228,10 +228,18 @@ final class ModelsDevCatalogCache: @unchecked Sendable {
         var version: Int
         var fetchedAt: Date
         var models: [String: ClaudeModelRates]
+        /// OpenAI / Codex prices. Missing in caches written before Codex cost.
+        var openai: [String: ClaudeModelRates]?
+    }
+
+    struct Catalogs {
+        var anthropic: [String: ClaudeModelRates]
+        var openai: [String: ClaudeModelRates]
     }
 
     private let lock = NSLock()
     private var _models: [String: ClaudeModelRates] = [:]
+    private var _openaiModels: [String: ClaudeModelRates] = [:]
     private var fetchedAt: Date?
     private var lastAttempt: Date?
     private var lastFetchFailed = false
@@ -250,11 +258,18 @@ final class ModelsDevCatalogCache: @unchecked Sendable {
         return _models
     }
 
+    var openaiModels: [String: ClaudeModelRates] {
+        loadIfNeeded()
+        lock.lock()
+        defer { lock.unlock() }
+        return _openaiModels
+    }
+
     var status: Status {
         loadIfNeeded()
         lock.lock()
         defer { lock.unlock() }
-        return Status(fetchedAt: _models.isEmpty ? nil : fetchedAt, lastFetchFailed: lastFetchFailed)
+        return Status(fetchedAt: _models.isEmpty && _openaiModels.isEmpty ? nil : fetchedAt, lastFetchFailed: lastFetchFailed)
     }
 
     private var sourceURL: URL {
@@ -288,9 +303,10 @@ final class ModelsDevCatalogCache: @unchecked Sendable {
         lock.lock()
         loaded = true
         _models = file?.models ?? [:]
+        _openaiModels = file?.openai ?? [:]
         fetchedAt = file?.fetchedAt
         lock.unlock()
-        ClaudeIslandModel.logger.info("pricing: loaded \(file?.models.count ?? 0, privacy: .public) models from cache")
+        ClaudeIslandModel.logger.info("pricing: loaded \(file?.models.count ?? 0, privacy: .public) anthropic, \(file?.openai?.count ?? 0, privacy: .public) openai models from cache")
         postChange()
     }
 
@@ -312,7 +328,8 @@ final class ModelsDevCatalogCache: @unchecked Sendable {
         loadIfNeeded()
         let now = Date()
         lock.lock()
-        let isStale = fetchedAt.map { now.timeIntervalSince($0) > Self.staleAfter } ?? true
+        let missingOpenAI = _openaiModels.isEmpty
+        let isStale = missingOpenAI || (fetchedAt.map { now.timeIntervalSince($0) > Self.staleAfter } ?? true)
         let mayRetry = lastAttempt.map { now.timeIntervalSince($0) > Self.retryAfter } ?? true
         guard !isFetching, force || (isStale && mayRetry) else {
             lock.unlock()
@@ -329,21 +346,24 @@ final class ModelsDevCatalogCache: @unchecked Sendable {
         }
     }
 
-    private func finish(_ result: Result<[String: ClaudeModelRates], Error>) {
+    private func finish(_ result: Result<Catalogs, Error>) {
         switch result {
         case let .success(fresh):
             lock.lock()
             // Models the old cache has and the new data lacks keep their old prices.
             var merged = _models
-            for (id, rates) in fresh { merged[id] = rates }
+            for (id, rates) in fresh.anthropic { merged[id] = rates }
+            var mergedOpenAI = _openaiModels
+            for (id, rates) in fresh.openai { mergedOpenAI[id] = rates }
             let now = Date()
             _models = merged
+            _openaiModels = mergedOpenAI
             fetchedAt = now
             lastFetchFailed = false
             isFetching = false
             lock.unlock()
-            write(DiskFile(version: 1, fetchedAt: now, models: merged))
-            ClaudeIslandModel.logger.info("pricing: models.dev ok, \(fresh.count, privacy: .public) anthropic models (\(merged.count, privacy: .public) kept)")
+            write(DiskFile(version: 1, fetchedAt: now, models: merged, openai: mergedOpenAI))
+            ClaudeIslandModel.logger.info("pricing: models.dev ok, \(fresh.anthropic.count, privacy: .public) anthropic (\(merged.count, privacy: .public) kept), \(fresh.openai.count, privacy: .public) openai (\(mergedOpenAI.count, privacy: .public) kept)")
         case let .failure(error):
             lock.lock()
             lastFetchFailed = true
@@ -365,7 +385,7 @@ final class ModelsDevCatalogCache: @unchecked Sendable {
     }
 
     /// A plain GET of the public catalogue: no cookies, no headers about this Mac.
-    private static func fetch(_ url: URL) async -> Result<[String: ClaudeModelRates], Error> {
+    private static func fetch(_ url: URL) async -> Result<Catalogs, Error> {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = fetchTimeout
         configuration.timeoutIntervalForResource = fetchTimeout
@@ -377,34 +397,47 @@ final class ModelsDevCatalogCache: @unchecked Sendable {
             let (data, response) = try await session.data(from: url)
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             guard code == 200 else { return .failure(FetchError(errorDescription: "HTTP \(code)")) }
-            let models = try autoreleasepool { try parseCatalog(data) }
+            let models = try autoreleasepool { try parseCatalogs(data) }
             return .success(models)
         } catch {
             return .failure(error)
         }
     }
 
-    /// The anthropic provider's priced models. Throws when there is none with
-    /// both an input and an output price (nothing is saved then).
+    /// Anthropic prices, kept for tests and older callers.
     static func parseCatalog(_ data: Data) throws -> [String: ClaudeModelRates] {
-        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let provider = root["anthropic"] as? [String: Any],
-              let models = provider["models"] as? [String: Any] else {
-            throw FetchError(errorDescription: "No anthropic models")
+        try parseCatalogs(data).anthropic
+    }
+
+    /// The anthropic and openai providers' priced models. Throws when neither
+    /// has a model with both an input and an output price.
+    static func parseCatalogs(_ data: Data) throws -> Catalogs {
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw FetchError(errorDescription: "No models.dev catalogue")
         }
+        let anthropic = pricedModels(root["anthropic"], legacyTierSize: 200_000)
+        let openai = pricedModels(root["openai"], legacyTierSize: 272_000)
+        guard !anthropic.isEmpty || !openai.isEmpty else {
+            throw FetchError(errorDescription: "No priced anthropic or openai models")
+        }
+        return Catalogs(anthropic: anthropic, openai: openai)
+    }
+
+    private static func pricedModels(_ provider: Any?, legacyTierSize: Int) -> [String: ClaudeModelRates] {
+        guard let provider = provider as? [String: Any],
+              let models = provider["models"] as? [String: Any] else { return [:] }
         var result: [String: ClaudeModelRates] = [:]
         for (key, value) in models {
             guard let model = value as? [String: Any],
                   let cost = model["cost"] as? [String: Any],
-                  let rates = rates(cost) else { continue }
+                  let rates = rates(cost, legacyTierSize: legacyTierSize) else { continue }
             let id = ((model["id"] as? String) ?? key).lowercased()
             result[id] = rates
         }
-        guard !result.isEmpty else { throw FetchError(errorDescription: "No priced anthropic models") }
         return result
     }
 
-    private static func rates(_ cost: [String: Any]) -> ClaudeModelRates? {
+    private static func rates(_ cost: [String: Any], legacyTierSize: Int = 200_000) -> ClaudeModelRates? {
         func number(_ object: [String: Any], _ key: String) -> Double? {
             (object[key] as? NSNumber)?.doubleValue
         }
@@ -419,8 +452,8 @@ final class ModelsDevCatalogCache: @unchecked Sendable {
                                    cacheRead: number(item, "cache_read"), cacheWrite: number(item, "cache_write")))
             }
         } else if let over = cost["context_over_200k"] as? [String: Any] {
-            // Legacy field models.dev derives from a tier of 200,000 or more.
-            tiers.append(.init(size: 200_000, input: number(over, "input"), output: number(over, "output"),
+            // Legacy field models.dev derives from a long-context tier.
+            tiers.append(.init(size: legacyTierSize, input: number(over, "input"), output: number(over, "output"),
                                cacheRead: number(over, "cache_read"), cacheWrite: number(over, "cache_write")))
         }
         return ClaudeModelRates(input: input, output: output,

@@ -560,9 +560,9 @@ enum MusicRhythmStatus: Equatable {
     }
 }
 
-/// Turns the tap on only while music plays and an audio-bar view is on screen,
-/// and feeds the bars real levels, or nil (random animation) when there is no
-/// real audio.
+/// Turns the tap on only while music plays and an audio-bar view (or the notch
+/// buddy in headphones) is on screen, and feeds the bars real levels, or nil
+/// (random animation) when there is no real audio.
 @MainActor
 final class MusicRhythmController: ObservableObject {
     static let shared = MusicRhythmController()
@@ -583,6 +583,8 @@ final class MusicRhythmController: ObservableObject {
     private static let silenceRMS: Float = 1e-4
 
     private let views = NSHashTable<AudioSpectrum>.weakObjects()
+    /// The notch buddy dances to the beat: gets the power of each band, at every tick with sound.
+    private var listener: (([Double]) -> Void)?
     private var cancellables: Set<AnyCancellable> = []
     private var started = false
     private var tapObject: AnyObject?
@@ -625,6 +627,12 @@ final class MusicRhythmController: ObservableObject {
         reevaluate()
     }
 
+    func hear(_ listener: (([Double]) -> Void)?) {
+        self.listener = listener
+        startIfNeeded()
+        reevaluate()
+    }
+
     private func startIfNeeded() {
         guard !started else { return }
         started = true
@@ -643,7 +651,7 @@ final class MusicRhythmController: ObservableObject {
 
     private func reevaluate() {
         let music = MusicManager.shared
-        let shouldRun = music.isPlaying && views.count > 0 && !debugHold
+        let shouldRun = music.isPlaying && (views.count > 0 || listener != nil) && !debugHold
         guard shouldRun else {
             scheduleStop()
             return
@@ -794,7 +802,10 @@ final class MusicRhythmController: ObservableObject {
         let fresh = count != lastBlockCount
         lastBlockCount = count
         let rms = analyzer.shared[MusicBandAnalyzer.bandCount]
-        if fresh && rms > Self.silenceRMS { lastSound = now }
+        if fresh && rms > Self.silenceRMS {
+            lastSound = now
+            listener?((0..<MusicBandAnalyzer.bandCount).map { Double(analyzer.shared[$0]) })
+        }
 
         let app = currentAppName
         let hasSound = now.timeIntervalSince(lastSound) < Self.silenceTimeout
