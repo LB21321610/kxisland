@@ -258,6 +258,8 @@ struct ContentView: View {
                             .animation(animationSpring, value: sportsScore.shown?.game.id) // kxisland: a score comes or goes
                     }
                     .contentShape(Rectangle())
+                    // kxisland: out here, so that the notch's edges and sides take a drag too.
+                    .onDrop(of: [.fileURL, .url, .utf8PlainText, .plainText, .data], delegate: GeneralDropTargetDelegate(isTargeted: $vm.generalDropTargeting))
                     .onHover { hovering in
                         handleHover(hovering)
                     }
@@ -304,7 +306,8 @@ struct ContentView: View {
                                 try? await Task.sleep(for: .milliseconds(100))
                                 guard !Task.isCancelled else { return }
                                 await MainActor.run {
-                                    if !self.vm.staysOpen && !self.isHovering && self.vm.notchState == .open && !SharingStateManager.shared.preventNotchClose {
+                                    // kxisland: not under a drag, whose shelf has just taken the to-do's place.
+                                    if !self.vm.staysOpen && !self.isHovering && self.vm.notchState == .open && !SharingStateManager.shared.preventNotchClose && !self.vm.anyDropZoneTargeting {
                                         self.vm.close()
                                     }
                                 }
@@ -341,7 +344,7 @@ struct ContentView: View {
             anchor: .top
         )
         .animation(.smooth, value: gestureProgress)
-        .background(dragDetector)
+        .background(alignment: .top) { dragDetector }
         .preferredColorScheme(.dark)
         .environmentObject(vm)
         .task(id: showsCompletionBanner ? completionLine.current?.id : nil) { // kxisland
@@ -349,7 +352,7 @@ struct ContentView: View {
             let cheer = NotchBuddyView.Act(id: turn, clips: [.cheer])
             withAnimation(.easeOut(duration: 0.15)) { buddyCheer = cheer }
             // Also when the line goes early: the row gets its own last place back.
-            try? await Task.sleep(for: .seconds(BuddyAct.cheer.length + 0.2))
+            try? await Task.sleep(for: .seconds(BuddySkinStore.shared.repertoire.length(of: .cheer) + 0.2))
             // Not when the next finished turn has started its own.
             if buddyCheer == cheer { withAnimation(.easeOut(duration: 0.15)) { buddyCheer = nil } }
         }
@@ -357,9 +360,12 @@ struct ContentView: View {
             anyDropDebounceTask?.cancel()
 
             if isTargeted {
-                if vm.notchState == .closed && Defaults[.boringShelf] && !coordinator.isBeforeFirstUse { // kxisland: shelf off, or too early
-                    coordinator.currentView = .shelf
-                    doOpen()
+                // kxisland: not with the shelf off, or too early. A drag that began in the open
+                // notch (the pointer was in it: some selected text) leaves the tab as it is.
+                let isOpen = vm.notchState == .open
+                if Defaults[.boringShelf] && !coordinator.isBeforeFirstUse && !(isOpen && isHovering) {
+                    coordinator.showShelfForDrag(notchIsOpen: isOpen)
+                    if !isOpen { doOpen() }
                 }
                 return
             }
@@ -374,9 +380,7 @@ struct ContentView: View {
                 }
 
                 vm.dropEvent = false
-                if !vm.staysOpen && !SharingStateManager.shared.preventNotchClose {
-                    vm.close()
-                }
+                vm.dragLeft() // kxisland
             }
         }
     }
@@ -440,6 +444,7 @@ struct ContentView: View {
                            BoringHeader()
                                .frame(height: max(24, vm.effectiveClosedNotchHeight))
                                .opacity(gestureProgress != 0 ? 1.0 - min(abs(gestureProgress) * 0.1, 0.3) : 1.0)
+                               .background { if coordinator.currentView == .shelf { headerDropTarget } } // kxisland
                        } else {
                            Rectangle().fill(.clear).frame(width: vm.closedNotchSize.width - 20, height: vm.effectiveClosedNotchHeight)
                        }
@@ -546,7 +551,6 @@ struct ContentView: View {
                 .opacity(gestureProgress != 0 ? 1.0 - min(abs(gestureProgress) * 0.1, 0.3) : 1.0)
             }
         }
-        .onDrop(of: [.fileURL, .url, .utf8PlainText, .plainText, .data], delegate: GeneralDropTargetDelegate(isTargeted: $vm.generalDropTargeting))
     }
 
     @ViewBuilder
@@ -684,11 +688,24 @@ struct ContentView: View {
         )
     }
 
+    /// kxisland: a drag opens the shelf with the pointer on the header; let go there, it is kept too.
+    private var headerDropTarget: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .onDrop(of: [.fileURL, .url, .utf8PlainText, .plainText, .data], isTargeted: $vm.dragDetectorTargeting) { providers in
+                guard !ShelfSelectionModel.shared.isDragging else { return false }
+                vm.dropEvent = true
+                ShelfStateViewModel.shared.load(providers)
+                return true
+            }
+    }
+
     @ViewBuilder
     var dragDetector: some View {
         if Defaults[.boringShelf] && vm.notchState == .closed {
+            // kxisland: only the notch; the whole window took files on their way to a folder.
             Color.clear
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(width: vm.closedNotchSize.width, height: vm.closedNotchSize.height)
                 .contentShape(Rectangle())
         .onDrop(of: [.fileURL, .url, .utf8PlainText, .plainText, .data], isTargeted: $vm.dragDetectorTargeting) { providers in
             vm.dropEvent = true

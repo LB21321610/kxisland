@@ -116,6 +116,7 @@ struct BehaviourSettings: View {
 /// Plays any act at the top of the window, without waiting for rain.
 private struct BuddyActPicker: View {
     @ObservedObject private var preview = NotchBuddyPreview.shared
+    @ObservedObject private var skins = BuddySkinStore.shared // each has its own acts
 
     var body: some View {
         HStack(spacing: 8) {
@@ -123,12 +124,12 @@ private struct BuddyActPicker: View {
                 ForEach(NotchBuddyPreview.kinds, id: \.titleKey) { kind in
                     Menu(LocalizedStringKey(kind.titleKey)) {
                         ForEach(kind.acts, id: \.self) { act in
-                            Button(LocalizedStringKey("buddy.act.\(act.rawValue)")) { preview.play(act) }
+                            Button(LocalizedStringKey(skins.worn.title(of: act))) { preview.play(act) }
                         }
                     }
                 }
             } label: {
-                Text(LocalizedStringKey(preview.shown.map { "buddy.act.\($0.rawValue)" } ?? "Choose an act"))
+                Text(LocalizedStringKey(preview.shown.map(skins.worn.title) ?? "Choose an act"))
             }
             .fixedSize()
             Button("buddy.next") { preview.playNext() }
@@ -148,10 +149,12 @@ struct LookSettings: View {
     @AppStorage(NotchBuddySettings.reactsKey) private var buddyReacts = true
     @AppStorage(NotchBuddySettings.staysKey) private var buddyStays = true
     @ObservedObject private var medals = BuddyMedalStore.shared
+    @ObservedObject private var skins = BuddySkinStore.shared
+    @ObservedObject private var outfit = BuddyOutfitStore.shared
     @State private var hasCamera = true
 
     var body: some View {
-        SettingsSection("Notch buddy", badge: medals.hasUnseen ? "New" : nil) {
+        SettingsSection("Notch buddy", badge: medals.hasUnseen || (hasBuddy && (skins.hasUnseen || (outfit.hasUnseen && !skins.worn.pieces.isEmpty))) ? "New" : nil) {
             SettingsDefaultsToggle("Show the notch buddy", .showNotHumanFace, detail: "Stands beside the camera. Now and then it does something: blows a bubble, goes fishing, hangs its tongue out of the notch.") { on in
                 if on { NotchBuddyPreview.shared.play(.dangle) }
             }
@@ -162,6 +165,10 @@ struct LookSettings: View {
             }
             SettingsRow("Buddy preview", title: Text("Preview"), detail: Text("When Claude finishes and its line slides out under the camera, the buddy celebrates, also while music plays.")) {
                 BuddyActPicker()
+            }
+            if hasBuddy {
+                BuddySkinShop()
+                BuddyDressing()
             }
             if hasBuddy || medals.showsBoard {
                 BuddyMedalBoard()

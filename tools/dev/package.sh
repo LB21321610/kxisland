@@ -14,9 +14,11 @@
 # usage: package.sh            -> build/dist/kxisland-<version>-<commit>.dmg
 #        SKIP_BUILD=1 package.sh  reuse the last Release build
 #        KX_N=5 package.sh        release build: version 2.7.3-kx.5, build 271.5 (used by release.sh)
+#        KX_N=5.1 package.sh      small release after kx.5: version 2.7.3-kx.5.1, build 271.5.1
 # Versions: Sparkle compares CFBundleVersion. A release is <build>.<N>; a local build sits
 # between the last release tag L and the next one: <build>.<L>.<commit count>, so the
-# updater offers it the next release but never the one it was built after.
+# updater offers it the next release but never the one it was built after. A small release
+# <build>.<L>.1 is older than any local build made after L, so those wait for L + 1.
 set -euo pipefail
 # stdout carries only the DMG's path: install.sh and release.sh capture it, and would swallow
 # an error message. Everything else (messages, codesign's output) goes to stderr.
@@ -30,7 +32,7 @@ PBX="$ROOT/upstream/boring.notch/boringNotch.xcodeproj/project.pbxproj"
 BASE_VERSION=$(grep -m1 'MARKETING_VERSION = ' "$PBX" | sed 's/.*= *//; s/;.*//')
 BASE_BUILD=$(grep -m1 'CURRENT_PROJECT_VERSION = ' "$PBX" | sed 's/.*= *//; s/;.*//')
 if [ -n "${KX_N:-}" ]; then
-  [[ "$KX_N" =~ ^[0-9]+$ ]] || { echo "KX_N must be a number"; exit 1; }
+  [[ "$KX_N" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "KX_N must be a number, or one like 5.1"; exit 1; }
   APP_VERSION="$BASE_VERSION-kx.$KX_N"; APP_BUILD="$BASE_BUILD.$KX_N"
 else
   LAST_N=$(git -C "$ROOT" tag -l "v$BASE_VERSION-kx.*" | sed "s/^v$BASE_VERSION-kx\.//" | { grep -E '^[0-9]+$' || true; } | sort -n | tail -1)
@@ -60,6 +62,15 @@ if [ "$SIGN_ID" != "-" ]; then
   SIGN_NAME="$(awk -v id="$SIGN_ID" 'index($0, id) { s = $0; sub(/^[^"]*"/, "", s); sub(/".*$/, "", s); print s; exit }' <<<"$ids")"
   [ -n "$SIGN_NAME" ] \
     || { echo "signing identity $SIGN_ID not in the keychain (restore the backup, or KX_SIGN_ID=- for ad-hoc)"; exit 1; }
+  # Smaller, before signing: the app is arm64 only, so the frameworks' x86_64 halves never run,
+  # and local symbols are only for reading crash logs (the dSYM has them).
+  while IFS= read -r f; do
+    [[ "$(file -b "$f")" == *Mach-O* ]] || continue
+    if [ "$(lipo -archs "$f")" != arm64 ]; then
+      lipo "$f" -thin arm64 -output "$f.thin"; chmod "$(stat -f %Lp "$f")" "$f.thin"; mv "$f.thin" "$f"
+    fi
+    strip -x "$f" 2>&1 | { grep -v 'will invalidate the code signature' || true; }
+  done < <(find "$APP" -type f -perm +111)
   # Nested code first, deepest path first; keep each piece's identifier, entitlements and
   # flags (Sparkle's helpers keep their hardened runtime, the app keeps it off).
   find "$APP/Contents" \( -type d \( -name '*.framework' -o -name '*.xpc' -o -name '*.app' \) \) -o \
@@ -106,6 +117,8 @@ ln -s /Applications "$STAGE/Applications"
 
 mkdir -p "$DIST"
 rm -f "$DIST/$NAME.dmg"
-hdiutil create -volname "kxisland" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DIST/$NAME.dmg" >/dev/null
+hdiutil create -volname "kxisland" -srcfolder "$STAGE" -fs HFS+ -format ULMO -ov "$DIST/$NAME.dmg" >/dev/null
 hdiutil verify "$DIST/$NAME.dmg" >/dev/null
+# The next build overwrites the dSYM, so a release keeps its own.
+[ -z "${KX_N:-}" ] || ditto -c -k --keepParent "$APP.dSYM" "$DIST/$NAME.dSYM.zip"
 echo "$DIST/$NAME.dmg" >&3

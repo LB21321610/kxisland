@@ -55,6 +55,11 @@ equal("NFL final", nfl[0].state, .final)
 equal("NFL score", nfl[0].sides.map(\.score), ["31", "21"])
 equal("NFL quarters", nfl[0].sides[0].periods.map(\.text), ["14", "7", "7", "3"])
 equal("NFL leader", nfl[0].leader, 0)
+equal("a finished game has a winner", nfl[0].winner, 0)
+var unfinished = nfl[0]
+unfinished.state = .live
+equal("a live game has a leader", unfinished.leader, 0)
+equal("but no winner yet", unfinished.winner, nil)
 
 let soccer = games("soccer-final.json", "soccer/eng.1")[0]
 equal("soccer hosts first", soccer.sides.map(\.abbreviation), ["CHE", "AVL"])

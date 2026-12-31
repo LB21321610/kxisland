@@ -109,6 +109,8 @@ struct QuotaSourceSnapshot: Equatable, Sendable {
     var backend: QuotaRelayBackend?
     /// The key was accepted, but the service has no way to ask for a balance.
     var isKeyOnly = false
+    /// Tells one key from another, for a key that can be replaced outside kxisland.
+    var keyMark: String?
     var fetchedAt: Date
 
     var isEmpty: Bool { windows.isEmpty && balances.isEmpty && !isKeyOnly }
@@ -149,6 +151,13 @@ struct QuotaSourceSnapshot: Equatable, Sendable {
         return all.count < 2 ? [] : all.filter { $0.remaining != 0 }.compactMap(\.unit.currencyCode)
     }
 
+    /// The currencies that have held money: the `known` ones and those that do
+    /// now. Another key can be another account, whose money `known` is not about.
+    func fundedCurrencies(known: [String], keyMark: String?) -> [String] {
+        let known = keyMark == self.keyMark ? known : []
+        return known + fundedCurrencies.filter { !known.contains($0) }
+    }
+
     /// The balances that can run out. A currency that never held money
     /// (`funded`: those that did) is always at 0 and must not alert.
     func watchedBalances(funded: [String]) -> [QuotaBalance] {
@@ -177,6 +186,8 @@ enum QuotaSourceError: Error, Equatable, Sendable {
     case needsTool(String)
     /// Its login is missing or has run out (the command that renews it).
     case needsLogin(String)
+    /// DeepSeek Harness has no API key saved, or DeepSeek refused it.
+    case needsHarnessKey(refused: Bool)
     /// Google does not serve personal accounts through Gemini CLI any more.
     case geminiRetired
     /// The address sent the request on to another host; the key was not sent there.

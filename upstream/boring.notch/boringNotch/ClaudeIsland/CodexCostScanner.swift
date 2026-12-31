@@ -72,27 +72,21 @@ final class CodexCostScanner: @unchecked Sendable {
     /// Rows older than this are dropped from the cache.
     static let keepDays = 31
 
-    let roots: [URL]
+    /// Found by the first scan, which is off the main thread: that may block.
+    private lazy var roots = findRoots()
+    private let findRoots: () -> [URL]
     let cacheURL: URL
     private var cache: CacheFile?
     /// De-duplicated rows of every file, from the last scan.
     private(set) var rows: [CodexCostRow] = []
 
-    init(roots: [URL], cacheURL: URL) {
-        self.roots = roots
+    init(roots: @autoclosure @escaping () -> [URL], cacheURL: URL) {
+        findRoots = roots
         self.cacheURL = cacheURL
     }
 
-    static var defaultHome: URL {
-        if let custom = ProcessInfo.processInfo.environment["CODEX_HOME"], !custom.isEmpty {
-            return URL(fileURLWithPath: custom, isDirectory: true)
-        }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex", isDirectory: true)
-    }
-
-    static var defaultRoots: [URL] {
-        let home = defaultHome
-        return [
+    static func roots(home: URL) -> [URL] {
+        [
             home.appendingPathComponent("sessions", isDirectory: true),
             home.appendingPathComponent("archived_sessions", isDirectory: true),
         ]

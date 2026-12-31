@@ -13,7 +13,8 @@
 //      Resets Dec 9 at 7am (America/Toronto)
 //
 //  The panel first shows cached numbers with "Refreshing usage…"; nothing is
-//  returned while that line is on screen. Same approach as CodexBar's
+//  returned while that line is on screen, or when it says it could not refresh
+//  them. A week's reset always has its date. Same approach as CodexBar's
 //  ClaudeStatusProbe. No OpenIslandCore types, so it compiles on its own for
 //  tests.
 //
@@ -36,11 +37,21 @@ enum ClaudeUsageScreenParser {
     /// A session lasts 5 hours, so its reset is never further away than this.
     private static let maxSessionLead: TimeInterval = 6 * 60 * 60
 
+    /// The panel says its numbers are old: Claude Code could not refresh them
+    /// (Claude Code 2.1.303 to 2.1.356). "Partial usage data" and "Per-model
+    /// breakdown unavailable" are not that: both windows are new then.
+    static func couldNotRefresh(lines: [String]) -> Bool {
+        lines.contains { line in
+            let text = line.trimmingCharacters(in: .whitespaces).lowercased()
+            return ["showing last-known usage", "couldn't refresh usage data", "could not refresh usage data"].contains(where: text.hasPrefix)
+        }
+    }
+
     /// The usage on screen, or nil while the panel is missing, still
-    /// refreshing, or shows neither window.
+    /// refreshing, could not be refreshed, or shows neither window.
     static func parse(lines: [String], now: Date) -> ClaudeUsageScreenReading? {
         let trimmed = lines.map { $0.trimmingCharacters(in: .whitespaces) }
-        if trimmed.contains(where: { $0.lowercased().hasPrefix("refreshing usage") }) { return nil }
+        if trimmed.contains(where: { $0.lowercased().hasPrefix("refreshing usage") }) || couldNotRefresh(lines: lines) { return nil }
 
         let sessionHeader = trimmed.firstIndex { $0.lowercased().hasPrefix("current session") }
         let weekHeaders = trimmed.indices.filter { trimmed[$0].lowercased().hasPrefix("current week") }
@@ -89,7 +100,8 @@ enum ClaudeUsageScreenParser {
         return line[kindRange].lowercased() == "left" ? 100 - value : value
     }
 
-    /// "Resets 1:50am (America/Toronto)", "Resets Dec 9 at 7am (America/Toronto)".
+    /// "Resets 1:50am (America/Toronto)", "Resets Dec 9 at 7am (America/Toronto)",
+    /// and in another year "Resets Jan 6, 2027 at 7am (America/Toronto)".
     /// A time alone is its next occurrence; a date without a year is this
     /// year, or next year when more than a day has passed since it. Nil when
     /// the text is not recognised (the gauge then shows no countdown).
@@ -121,6 +133,11 @@ enum ClaudeUsageScreenParser {
             return today > now ? today : calendar.date(byAdding: .day, value: 1, to: today)
         }
 
+        for format in ["MMM d, yyyy 'AT' h:mma", "MMM d, yyyy 'AT' ha", "MMM d, yyyy, h:mma", "MMM d, yyyy, ha"] {
+            formatter.dateFormat = format
+            if let date = formatter.date(from: text) { return date }
+        }
+
         for format in ["MMM d 'AT' h:mma", "MMM d 'AT' ha", "MMM d, h:mma", "MMM d, ha", "MMM d"] {
             formatter.dateFormat = format
             guard let parsed = formatter.date(from: text) else { continue }
@@ -135,5 +152,81 @@ enum ClaudeUsageScreenParser {
             return date
         }
         return nil
+    }
+}
+
+/// What Claude Code's screen shows, judged from the screen's text with all
+/// whitespace removed, lowercased (ClaudeTerminalScreen.compactText).
+/// Phrases checked against Claude Code 2.1.337.
+enum ScreenText {
+    enum Kind: Equatable {
+        case unknown
+        /// "Select login method", "Not logged in · run /login", the first-run
+        /// theme picker: only the user can deal with these.
+        case needsLogin
+        /// The "Do you trust the files in this folder?" prompt.
+        case trust
+        /// Some other list of choices.
+        case otherChoice
+        /// The input box with its footer.
+        case ready
+    }
+
+    static let loginMarkers = [
+        "selectloginmethod", "notloggedin", "pleaserun/login", "run/login",
+        "invalidapikey", "oauthtokenhasbeenrevoked", "oauthtokenrevoked",
+        "choosethetextstyle",
+    ]
+    static let trustMarkers = [
+        "doyoutrustthefilesinthisfolder", "yes,itrustthisfolder", "quicksafetycheck",
+    ]
+    static let choiceMarkers = ["entertoconfirm", "entertoselect", "esctocancel"]
+    static let readyMarkers = ["forshortcuts", "shift+tabtocycle"]
+
+    /// "Your login expires in 2 days · run /login to renew", shown from a few days
+    /// before the login ends (Claude Code 2.1.356): the login still works.
+    private static let expiryNotice = #"expires[a-z0-9]*[^a-z0-9/]{0,3}run/login"#
+
+    static func classify(_ screenText: String) -> Kind {
+        let text = screenText.replacingOccurrences(of: expiryNotice, with: "", options: .regularExpression)
+        if loginMarkers.contains(where: text.contains) { return .needsLogin }
+        if trustMarkers.contains(where: text.contains) { return .trust }
+        if choiceMarkers.contains(where: text.contains) { return .otherChoice }
+        if readyMarkers.contains(where: text.contains) { return .ready }
+        return .unknown
+    }
+
+    /// What the notice above says about the login's end.
+    enum LoginNotice: Equatable, Sendable {
+        /// No notice: the login does not end soon.
+        case none
+        /// To the day or hour it names.
+        case ends(Date)
+        /// There is a notice, but its time was not understood.
+        case unreadable
+    }
+
+    static func loginNotice(_ text: String, now: Date) -> LoginNotice {
+        let pattern = #"(?:login|sign-in)expires(?:(today|tomorrow)|in(?:lessthan)?(an?|\d{1,3})(day|hour|minute))?"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return .none }
+        func group(_ index: Int) -> String? { Range(match.range(at: index), in: text).map { String(text[$0]) } }
+        if let day = group(1) {
+            let calendar = Calendar.current
+            let end = calendar.date(byAdding: .day, value: day == "today" ? 1 : 2, to: calendar.startOfDay(for: now))
+            return end.map(LoginNotice.ends) ?? .unreadable
+        }
+        guard let number = group(2), let unit = group(3) else { return .unreadable }
+        let seconds: TimeInterval = ["day": 86_400, "hour": 3600][unit] ?? 60
+        return .ends(now.addingTimeInterval((Double(number) ?? 1) * seconds))
+    }
+
+    static func containsCursorQuery(_ bytes: [UInt8]) -> Bool {
+        let query: [UInt8] = [0x1B, 0x5B, 0x36, 0x6E] // ESC [ 6 n
+        guard bytes.count >= query.count else { return false }
+        for start in 0...(bytes.count - query.count) where Array(bytes[start..<start + query.count]) == query {
+            return true
+        }
+        return false
     }
 }

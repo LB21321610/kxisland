@@ -2,7 +2,7 @@
 //  QuotaSourceServices.swift
 //  boringNotch
 //
-//  kxisland: reads what each AI service answers (Foundation only, tested by
+//  kxisland: reads what each AI service answers (no app code, tested by
 //  tools/dev/quota-tests). A parser returns nil when the answer is not the one
 //  it knows; it never turns a missing number into 0.
 //
@@ -11,6 +11,7 @@
 //  CREDITS.md); no code is copied.
 //
 
+import CryptoKit
 import Foundation
 
 extension QuotaSourceParser {
@@ -206,6 +207,32 @@ extension QuotaSourceParser {
         guard let login = object(data), let token = login["access_token"] as? String, !token.isEmpty,
               let expiry = moment(login["expiry_date"]), expiry > now else { return .failure(.needsLogin("gemini")) }
         return .success(token)
+    }
+
+    /// The DeepSeek API key in DeepSeek Harness's ~/.dsh/.credentials.yaml: one
+    /// line of its flat `refs` section. The file also holds other services' keys
+    /// and the account sign-in, which are left alone.
+    static func harnessKey(_ data: Data) -> String? {
+        var isInRefs = false
+        for line in String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline) {
+            guard let first = line.first, first != "#" else { continue }
+            // A comment starts after a space.
+            let words = line.split(whereSeparator: \.isWhitespace).prefix { !$0.hasPrefix("#") }
+            if !first.isWhitespace {
+                isInRefs = words == ["refs:"]
+            } else if isInRefs, words.count == 2, words[0] == "DEEPSEEK_API_KEY:" {
+                var key = words[1]
+                if let quote = key.first, quote == "\"" || quote == "'", key.count > 1, key.last == quote { key = key.dropFirst().dropLast() }
+                let isKey = !key.isEmpty && key.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "-_.".contains($0)) }
+                return isKey ? String(key) : nil
+            }
+        }
+        return nil
+    }
+
+    /// Enough to notice another key, and nothing the key can be read from.
+    static func keyMark(_ key: String) -> String {
+        SHA256.hash(data: Data(key.utf8)).prefix(4).map { String(format: "%02x", $0) }.joined()
     }
 
     /// Code Assist v1internal:loadCodeAssist: the project the quota belongs to.

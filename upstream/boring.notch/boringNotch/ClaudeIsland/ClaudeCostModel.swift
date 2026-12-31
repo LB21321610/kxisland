@@ -10,6 +10,7 @@
 
 import Combine
 import Foundation
+import OpenIslandCore
 
 /// Which logs the Usage tab's cost page is showing.
 enum CostShownAI: String, CaseIterable {
@@ -46,10 +47,10 @@ final class ClaudeCostModel: ObservableObject {
     private let queue = DispatchQueue(label: "kxisland.cost-scan", qos: .utility)
     /// Only touched on `queue`.
     private nonisolated(unsafe) var scanner = ClaudeCostScanner(
-        roots: ClaudeCostScanner.defaultRoots, cacheURL: ClaudeCostScanner.defaultCacheURL
+        roots: ClaudeCostModel.claudeRoots(), cacheURL: ClaudeCostScanner.defaultCacheURL
     )
     private nonisolated(unsafe) var codexScanner = CodexCostScanner(
-        roots: CodexCostScanner.defaultRoots, cacheURL: CodexCostScanner.defaultCacheURL
+        roots: ClaudeCodeLookup.unique(ClaudeCodeLookup.codexHomes().flatMap(CodexCostScanner.roots(home:))), cacheURL: CodexCostScanner.defaultCacheURL
     )
     private var hasScanned = false
     private var rescanRequested = false
@@ -61,6 +62,11 @@ final class ClaudeCostModel: ObservableObject {
     private var codexWeekResetsAt: Date?
 
     private init() {}
+
+    private nonisolated static func claudeRoots() -> [URL] {
+        ClaudeCodeLookup.projectFolders()
+            + [FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/claude/projects", isDirectory: true)]
+    }
 
     func start() {
         guard !isStarted else { return }
@@ -217,9 +223,8 @@ final class ClaudeCostModel: ObservableObject {
             ? ClaudeCostScanner.defaultCacheURL
             : ClaudeCostScanner.defaultCacheURL.deletingLastPathComponent().appendingPathComponent("debug-claude-v1.json")
         if root != nil { try? FileManager.default.removeItem(at: cacheURL) }
-        let roots = root.map { [$0] } ?? ClaudeCostScanner.defaultRoots
         queue.async { [self] in
-            scanner = ClaudeCostScanner(roots: roots, cacheURL: cacheURL)
+            scanner = ClaudeCostScanner(roots: root.map { [$0] } ?? Self.claudeRoots(), cacheURL: cacheURL)
         }
         ClaudeIslandModel.logger.notice("cost: root \(root?.path ?? "default", privacy: .public)")
         scan(reason: "debug root")

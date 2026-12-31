@@ -43,6 +43,8 @@ final class NotchBuddyDirector {
     private var life: Task<Void, Never>?
     /// The clips on show end about then.
     private var busyUntil = Date.distantPast
+    /// Until then a long act is on show, which may be broken off.
+    private var longUntil = Date.distantPast
     private var world = BuddyWorld()
 
     private var pointerMonitors: [Any] = []
@@ -73,6 +75,16 @@ final class NotchBuddyDirector {
     var pulse: BuddyBeat.Pulse? { beat.pulse(at: CACurrentMediaTime()) }
     var isNight: Bool { world.isNight }
     var isFalling: Bool { world.sky?.isFalling == true }
+    /// Somebody is at the Mac, and there is power to spare: breathing costs a little, and goes on all day.
+    /// Not from `world`, which knows of no idle time when the buddy is not to react to it.
+    var isWatched: Bool { idle < 60 && !ProcessInfo.processInfo.isLowPowerModeEnabled }
+    /// Seconds since any input.
+    private var idle: TimeInterval {
+        #if DEBUG
+        if let debugWorld { return debugWorld.idle }
+        #endif
+        return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+    }
 
     private init() {}
 
@@ -81,6 +93,7 @@ final class NotchBuddyDirector {
     func enter(_ stage: NotchBuddyStage) {
         if cancellables.isEmpty { listen() }
         stages.add(stage)
+        BuddySkinStore.shared.begin()
         if life == nil {
             world = look(at: Date())
             planner.rest(world, now: Date())
@@ -104,9 +117,10 @@ final class NotchBuddyDirector {
         hearMusic(false)
     }
 
-    /// Nothing else until these clips are over.
+    /// Nothing else until these clips are over; only a long one is broken off for what cannot wait.
     func wait(for acts: [BuddyAct]) {
-        busyUntil = Date().addingTimeInterval(acts.reduce(0.5) { $0 + $1.length / rate(of: $1) + 0.2 })
+        busyUntil = Date().addingTimeInterval(acts.reduce(0.5) { $0 + planner.repertoire.length(of: $1) / rate(of: $1) + 0.2 })
+        longUntil = acts.contains { planner.repertoire.length(of: $0) > BuddyPlanner.patience } ? busyUntil : .distantPast
     }
 
     /// Claude has finished. Every display asks for it; `turn` is the same for all of them.
@@ -146,7 +160,9 @@ final class NotchBuddyDirector {
         let now = Date()
         world = look(at: now)
         watchPointer()
+        giveSkins(now)
         let seen = stages.allObjects.filter(\.isSeen)
+        if !seen.isEmpty, idle < 60 { countDay(now) }
         // Those that cannot be seen change without a show.
         defer {
             stages.allObjects.forEach { $0.rest() }
@@ -158,7 +174,7 @@ final class NotchBuddyDirector {
         guard !seen.isEmpty, !MascotMotion.isReduced else { return planner.rest(world, now: now) }
         readCalendar(now)
         let isWoken = pose == .asleep && world.pose != .asleep, isBusy = now < busyUntil || seen.contains(where: \.isPerforming)
-        guard !isBusy || isWoken, let acts = planner.next(world, now: now, using: &dice) else { return }
+        guard !isBusy || isWoken || (now < longUntil && planner.isCalled(world, now: now)), let acts = planner.next(world, now: now, using: &dice) else { return }
         play(acts, on: seen)
     }
 
@@ -167,6 +183,29 @@ final class NotchBuddyDirector {
         wait(for: acts)
         flashedAct = nil
         stages.forEach { $0.perform(acts) }
+    }
+
+    /// A new skin only flashes, like a medal; the shop in Settings has it.
+    private func giveSkins(_ now: Date) {
+        let given = BuddySkinStore.shared.collect(now: now)
+        guard !given.isEmpty else { return }
+        ClaudeIslandModel.logger.info("buddy skin: \(given.map(\.rawValue).joined(separator: ", "), privacy: .public)")
+        stages.allObjects.forEach { $0.flashSkin() }
+    }
+
+    /// The first time today that somebody is here to see it. What the day brings only flashes, too.
+    private func countDay(_ now: Date) {
+        let given = BuddyOutfitStore.shared.checkIn(now: now)
+        guard !given.isEmpty else { return }
+        ClaudeIslandModel.logger.info("buddy day \(BuddyOutfitStore.shared.days.count): \(given.map(\.rawValue).joined(separator: ", "), privacy: .public)")
+        stages.allObjects.forEach { $0.flashSkin() }
+    }
+
+    /// Another skin was put on in Settings, or a piece.
+    private func dress() {
+        planner.repertoire = BuddySkinStore.shared.repertoire
+        busyUntil = .distantPast
+        stages.allObjects.forEach { $0.dress() }
     }
 
     private func look(at now: Date) -> BuddyWorld {
@@ -189,7 +228,7 @@ final class NotchBuddyDirector {
         world.isNewYear = BuddyWorld.isNewYear(now, calendar: calendar)
         world.isChristmas = BuddyWorld.isChristmas(now, calendar: calendar)
         world.isBatteryLow = battery.levelBattery > 0 && Int(battery.levelBattery) <= BuddyWorld.lowBattery && !battery.isPluggedIn
-        world.idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) // any input
+        world.idle = idle
         return world
     }
 
@@ -209,6 +248,16 @@ final class NotchBuddyDirector {
     }
 
     private func listen() {
+        planner.repertoire = BuddySkinStore.shared.repertoire
+        BuddySkinStore.shared.$worn
+            .removeDuplicates().dropFirst().receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.dress() }
+            .store(in: &cancellables)
+        // Any other skin wears none of it, and goes on with what it is doing.
+        BuddyOutfitStore.shared.$outfit
+            .removeDuplicates().dropFirst().receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in if BuddySkinStore.shared.worn == .monster { self?.dress() } }
+            .store(in: &cancellables)
         BatteryStatusViewModel.shared.$isPluggedIn
             .removeDuplicates().dropFirst().filter { $0 }
             .sink { [weak self] _ in self?.report(.plug) }
@@ -333,6 +382,15 @@ final class NotchBuddyDirector {
             if place.count == 2 { stages.allObjects.forEach { $0.look(at: CGPoint(x: place[0], y: place[1])) } }
         case "pet": NotchBuddyPreview.shared.play(BuddyAct(rawValue: argument) ?? .pant)
         case "step": stepped()
+        case "skins":
+            let store = BuddySkinStore.shared
+            if argument == "reset" { store.reset(since: nil); store.begin() }
+            // "since=<hours>": the buddy came that long ago.
+            if argument.hasPrefix("since="), let hours = Double(argument.dropFirst(6)) { store.reset(since: Date().addingTimeInterval(-hours * 3600)) }
+            if let skin = BuddySkin(rawValue: argument) { store.wear(skin) }
+            ClaudeIslandModel.logger.notice("buddy skins: owned=\(store.wardrobe.ids, privacy: .public) worn=\(store.worn.rawValue, privacy: .public) ready=\(BuddySkin.allCases.filter(store.isReady).map(\.rawValue), privacy: .public) wait=\(store.wardrobe.wait(for: .gem, now: Date()) ?? -1) unseen=\(store.hasUnseen)")
+        case "days": BuddyOutfitStore.shared.reset(days: Int(argument) ?? 0)
+        case "wear": argument.split(separator: ",").compactMap { BuddyPiece(rawValue: String($0)) }.forEach(BuddyOutfitStore.shared.toggle)
         case "medals":
             if argument == "reset" { BuddyMedalStore.shared.reset() }
             let earned = BuddyMedalStore.shared.book.ids.joined(separator: ",")

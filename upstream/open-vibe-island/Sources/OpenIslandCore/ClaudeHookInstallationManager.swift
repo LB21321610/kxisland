@@ -52,12 +52,12 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
         let manifestURL = resolvedManifestURL()
         let resolvedHooksBinaryURL = resolvedHooksBinaryURL(explicitURL: hooksBinaryURL)
 
-        let settingsData = try? Data(contentsOf: settingsURL)
+        let settingsData = try HookConfigFile.data(at: settingsURL)
         let manifest = try loadManifest(at: manifestURL)
-        let managedCommand = manifest?.hookCommand ?? resolvedHooksBinaryURL.map { ClaudeHookInstaller.hookCommand(for: $0.path, source: hookSource) }
         let uninstallMutation = try ClaudeHookInstaller.uninstallSettingsJSON(
             existingData: settingsData,
-            managedCommand: managedCommand
+            managedCommand: managedCommand(manifest: manifest, hooksBinaryURL: resolvedHooksBinaryURL),
+            source: hookSource
         )
 
         return ClaudeHookInstallationStatus(
@@ -78,7 +78,7 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
         let settingsURL = claudeDirectory.appendingPathComponent("settings.json")
         let manifestURL = claudeDirectory.appendingPathComponent(ClaudeHookInstallerManifest.fileName)
         let legacyManifestURL = claudeDirectory.appendingPathComponent(ClaudeHookInstallerManifest.legacyFileName)
-        let existingSettings = try? Data(contentsOf: settingsURL)
+        let existingSettings = try HookConfigFile.data(at: settingsURL)
         let installedHooksBinaryURL = try ManagedHooksBinary.install(
             from: hooksBinaryURL,
             to: managedHooksBinaryURL,
@@ -87,15 +87,16 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
         let command = ClaudeHookInstaller.hookCommand(for: installedHooksBinaryURL.path, source: hookSource)
         let mutation = try ClaudeHookInstaller.installSettingsJSON(
             existingData: existingSettings,
-            hookCommand: command
+            hookCommand: command,
+            source: hookSource
         )
 
         if mutation.changed, fileManager.fileExists(atPath: settingsURL.path) {
-            try backupFile(at: settingsURL)
+            try HookConfigFile.backUp(settingsURL)
         }
 
         if let contents = mutation.contents {
-            try contents.write(to: settingsURL, options: .atomic)
+            try HookConfigFile.write(contents, to: settingsURL)
         }
 
         let manifest = ClaudeHookInstallerManifest(hookCommand: command)
@@ -117,20 +118,21 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
         let primaryManifestURL = claudeDirectory.appendingPathComponent(ClaudeHookInstallerManifest.fileName)
         let legacyManifestURL = claudeDirectory.appendingPathComponent(ClaudeHookInstallerManifest.legacyFileName)
         let manifest = try loadManifest(at: manifestURL)
-        let existingSettings = try? Data(contentsOf: settingsURL)
+        let existingSettings = try HookConfigFile.data(at: settingsURL)
         let mutation = try ClaudeHookInstaller.uninstallSettingsJSON(
             existingData: existingSettings,
-            managedCommand: manifest?.hookCommand
+            managedCommand: managedCommand(manifest: manifest, hooksBinaryURL: resolvedHooksBinaryURL(explicitURL: nil)),
+            source: hookSource
         )
 
         if mutation.changed, fileManager.fileExists(atPath: settingsURL.path) {
-            try backupFile(at: settingsURL)
+            try HookConfigFile.backUp(settingsURL)
         }
 
         if let contents = mutation.contents {
-            try contents.write(to: settingsURL, options: .atomic)
+            try HookConfigFile.write(contents, to: settingsURL)
         } else if fileManager.fileExists(atPath: settingsURL.path) {
-            try fileManager.removeItem(at: settingsURL)
+            try HookConfigFile.removeEmptied(settingsURL)
         }
 
         for candidate in [primaryManifestURL, legacyManifestURL] where fileManager.fileExists(atPath: candidate.path) {
@@ -138,6 +140,11 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
         }
 
         return try status()
+    }
+
+    /// Without a manifest: the command an installation would write now.
+    private func managedCommand(manifest: ClaudeHookInstallerManifest?, hooksBinaryURL: URL?) -> String? {
+        manifest?.hookCommand ?? hooksBinaryURL.map { ClaudeHookInstaller.hookCommand(for: $0.path, source: hookSource) }
     }
 
     private func loadManifest(at url: URL) throws -> ClaudeHookInstallerManifest? {
@@ -171,20 +178,5 @@ public final class ClaudeHookInstallationManager: @unchecked Sendable {
         }
 
         return managedHooksBinaryURL
-    }
-
-    private func backupFile(at url: URL) throws {
-        guard fileManager.fileExists(atPath: url.path) else {
-            return
-        }
-
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        let timestamp = formatter.string(from: .now).replacingOccurrences(of: ":", with: "-")
-        let backupURL = url.appendingPathExtension("backup.\(timestamp)")
-        if fileManager.fileExists(atPath: backupURL.path) {
-            try fileManager.removeItem(at: backupURL)
-        }
-        try fileManager.copyItem(at: url, to: backupURL)
     }
 }

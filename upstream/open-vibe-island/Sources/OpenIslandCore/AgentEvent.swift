@@ -116,34 +116,42 @@ public struct SessionCompleted: Equatable, Codable, Sendable {
     /// turn-level completion (`Stop`/`StopFailure`) where the CLI is still
     /// running and waiting for the next user prompt.
     public var isSessionEnd: Bool?
+    /// kxisland: a subagent's request still waits, and stays shown.
+    public var requestStillWaits: Bool?
 
     public init(
         sessionID: String,
         summary: String,
         timestamp: Date,
         isInterrupt: Bool? = nil,
-        isSessionEnd: Bool? = nil
+        isSessionEnd: Bool? = nil,
+        requestStillWaits: Bool? = nil
     ) {
         self.sessionID = sessionID
         self.summary = summary
         self.timestamp = timestamp
         self.isInterrupt = isInterrupt
         self.isSessionEnd = isSessionEnd
+        self.requestStillWaits = requestStillWaits
     }
 }
 
 public struct JumpTargetUpdated: Equatable, Codable, Sendable {
     public var sessionID: String
     public var jumpTarget: JumpTarget
+    /// kxisland: the session's new title, when its folder was not known before.
+    public var title: String?
     public var timestamp: Date
 
     public init(
         sessionID: String,
         jumpTarget: JumpTarget,
+        title: String? = nil,
         timestamp: Date
     ) {
         self.sessionID = sessionID
         self.jumpTarget = jumpTarget
+        self.title = title
         self.timestamp = timestamp
     }
 }
@@ -282,15 +290,19 @@ public struct SessionHeartbeat: Equatable, Codable, Sendable {
 public struct ActionableStateResolved: Equatable, Codable, Sendable {
     public var sessionID: String
     public var summary: String
+    /// kxisland: the phase the session returns to; nil: running.
+    public var phase: SessionPhase?
     public var timestamp: Date
 
     public init(
         sessionID: String,
         summary: String,
+        phase: SessionPhase? = nil,
         timestamp: Date
     ) {
         self.sessionID = sessionID
         self.summary = summary
+        self.phase = phase
         self.timestamp = timestamp
     }
 }

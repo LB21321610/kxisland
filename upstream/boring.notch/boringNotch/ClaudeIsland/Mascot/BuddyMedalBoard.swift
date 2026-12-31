@@ -121,7 +121,7 @@ struct BuddyMedalBoard: View {
 }
 
 /// Appearance uses a non-lazy stack, so appearing is not the same as being on screen.
-private struct BuddyMedalBoardVisibility: NSViewRepresentable {
+struct BuddyMedalBoardVisibility: NSViewRepresentable {
     var onVisible: () -> Void
 
     func makeNSView(context: Context) -> NSView { Probe(onVisible: onVisible) }

@@ -59,8 +59,7 @@ private struct StageHeader<Trailing: View>: View {
         HStack(spacing: 0) {
             HStack(spacing: 9) {
                 ForEach(model.layout.visible) { tab in
-                    Image(systemName: tab.symbol)
-                        .font(.system(size: 10))
+                    tab.icon(size: 10)
                         .foregroundStyle(.white.opacity(tab == .home ? 0.95 : 0.4))
                         .transition(.scale.combined(with: .opacity))
                 }
@@ -85,8 +84,7 @@ struct StageTabs: View {
         HStack(spacing: 0) {
             ForEach(model.layout.visible) { tab in
                 VStack(spacing: 7) {
-                    Image(systemName: tab.symbol)
-                        .font(.system(size: 18))
+                    tab.icon(size: 18)
                         .frame(height: 22)
                     Text(LocalizedStringKey(tab.title))
                         .font(.system(size: 10, weight: .medium))

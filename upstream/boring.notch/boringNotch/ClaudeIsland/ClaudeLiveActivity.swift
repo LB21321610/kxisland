@@ -45,7 +45,7 @@ enum ClaudeIslandStyle {
 struct ClaudeLiveActivity: View {
     @EnvironmentObject var vm: BoringViewModel
     let mode: ClaudeLiveActivityMode
-    /// The notch buddy stands where the dots are; how many run is then on the spark.
+    /// The notch buddy stands where the dots are; how many run is then on Claude's mark.
     var lendsLastPlace = false
 
     private var side: CGFloat { max(0, vm.effectiveClosedNotchHeight - 12) }
@@ -116,8 +116,8 @@ struct ClaudeLiveActivity: View {
 }
 
 /// kxisland: Claude's state on the corner of the album art while music plays
-/// (the music row keeps its width and its audio bars): an orange spark while
-/// Claude runs, a yellow raised hand while it waits for you.
+/// (the music row keeps its width and its audio bars): Claude's orange mark
+/// while it runs, a yellow raised hand while it waits for you.
 struct ClaudeAlbumBadge: View {
     @ObservedObject private var model = ClaudeIslandModel.shared
     /// Album art side; the badge scales with it.

@@ -82,8 +82,10 @@ public enum BridgeClientRole: String, Codable, Sendable {
 public enum BridgeCommand: Equatable, Codable, Sendable {
     case registerClient(role: BridgeClientRole)
     case requestQuestion(sessionID: String, prompt: QuestionPrompt)
-    case resolvePermission(sessionID: String, resolution: PermissionResolution)
-    case answerQuestion(sessionID: String, response: QuestionPromptResponse)
+    /// kxisland: `requestID` is the request the answer was given to. When the
+    /// session waits on another one by now, nothing is answered. nil: whatever waits.
+    case resolvePermission(sessionID: String, requestID: UUID? = nil, resolution: PermissionResolution)
+    case answerQuestion(sessionID: String, requestID: UUID? = nil, response: QuestionPromptResponse)
     case processCodexHook(CodexHookPayload)
     case processClaudeHook(ClaudeHookPayload)
     case processOpenCodeHook(OpenCodeHookPayload)
@@ -97,6 +99,7 @@ public enum BridgeCommand: Equatable, Codable, Sendable {
         case type
         case role
         case sessionID
+        case requestID
         case prompt
         case resolution
         case response
@@ -140,11 +143,13 @@ public enum BridgeCommand: Equatable, Codable, Sendable {
         case .resolvePermission:
             self = .resolvePermission(
                 sessionID: try container.decode(String.self, forKey: .sessionID),
+                requestID: try container.decodeIfPresent(UUID.self, forKey: .requestID),
                 resolution: try container.decode(PermissionResolution.self, forKey: .resolution)
             )
         case .answerQuestion:
             self = .answerQuestion(
                 sessionID: try container.decode(String.self, forKey: .sessionID),
+                requestID: try container.decodeIfPresent(UUID.self, forKey: .requestID),
                 response: try container.decode(QuestionPromptResponse.self, forKey: .response)
             )
         case .processCodexHook:
@@ -177,13 +182,15 @@ public enum BridgeCommand: Equatable, Codable, Sendable {
             try container.encode(CommandType.requestQuestion, forKey: .type)
             try container.encode(sessionID, forKey: .sessionID)
             try container.encode(prompt, forKey: .prompt)
-        case let .resolvePermission(sessionID, resolution):
+        case let .resolvePermission(sessionID, requestID, resolution):
             try container.encode(CommandType.resolvePermission, forKey: .type)
             try container.encode(sessionID, forKey: .sessionID)
+            try container.encodeIfPresent(requestID, forKey: .requestID)
             try container.encode(resolution, forKey: .resolution)
-        case let .answerQuestion(sessionID, response):
+        case let .answerQuestion(sessionID, requestID, response):
             try container.encode(CommandType.answerQuestion, forKey: .type)
             try container.encode(sessionID, forKey: .sessionID)
+            try container.encodeIfPresent(requestID, forKey: .requestID)
             try container.encode(response, forKey: .response)
         case let .processCodexHook(payload):
             try container.encode(CommandType.processCodexHook, forKey: .type)

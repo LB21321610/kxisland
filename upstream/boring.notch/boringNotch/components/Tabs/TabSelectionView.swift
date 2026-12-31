@@ -16,7 +16,7 @@ struct TabSelectionView: View {
             // kxisland: tabs turned off in Settings are left out, not hidden, so the
             // ones after them move up and no gap is left.
             ForEach(model.layout.visible) { tab in
-                    TabButton(label: tab.title, icon: tab.symbol, selected: coordinator.currentView == tab.view) {
+                    TabButton(label: tab.title, tab: tab, selected: coordinator.currentView == tab.view) {
                         withAnimation(.smooth) {
                             coordinator.currentView = tab.view
                         }

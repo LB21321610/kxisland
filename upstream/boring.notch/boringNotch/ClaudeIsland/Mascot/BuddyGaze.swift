@@ -17,7 +17,7 @@ struct BuddyGaze {
         var y: Double
     }
 
-    /// One down left, one up right: how the model is drawn, so every clip starts and ends like this.
+    /// One down left, one up right: how the little monster is drawn, so every clip of it starts and ends like this. Other skins say how they look (NotchBuddyReels).
     static let rest = [Way(x: -0.288, y: -0.233), Way(x: 0.080, y: 0.154)]
     /// The furthest an eye turns (41 degrees).
     static let most = 0.66
@@ -65,7 +65,7 @@ struct BuddyGaze {
     private(set) var front = rest
     private(set) var hang = 0.0
     /// It has something in front of it: glances stay close to that.
-    private var isFocused: Bool { front != Self.rest }
+    private(set) var isFocused = false
     /// When there is something to do again; `advance` has said it is still until then.
     private(set) var wakes: TimeInterval = 0
 
@@ -110,10 +110,11 @@ struct BuddyGaze {
     }
 
     /// Another pose: the eyes go there by themselves.
-    mutating func face(_ front: [Way], hang: Double) {
-        guard front != self.front || hang != self.hang else { return }
+    mutating func face(_ front: [Way], hang: Double, isFocused: Bool = true) {
+        guard front != self.front || hang != self.hang || isFocused != self.isFocused else { return }
         self.front = front
         self.hang = hang
+        self.isFocused = isFocused
         glance = nil
         wakes = 0
     }
@@ -129,10 +130,11 @@ struct BuddyGaze {
 
     /// Exactly as the clips start and end, and free to look about again.
     mutating func reset(now: TimeInterval) {
-        let front = front, hang = hang
+        let front = front, hang = hang, isFocused = isFocused
         self = BuddyGaze(sleepy: isSleepy, random: random)
         self.front = front
         self.hang = hang
+        self.isFocused = isFocused
         eyes = front
         goals = front
         droop = hang

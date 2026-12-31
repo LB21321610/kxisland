@@ -79,6 +79,8 @@ public final class BridgeServer: @unchecked Sendable {
 
         let clientID: UUID
         let kind: Kind
+        /// kxisland: the id of the PermissionRequest / QuestionPrompt shown for it.
+        let requestID: UUID
     }
 
     private struct Listener {
@@ -118,6 +120,9 @@ public final class BridgeServer: @unchecked Sendable {
     /// kxisland: per session, in the order they started. Tools run in parallel,
     /// so the end of one says nothing about the others.
     private var runningTools: [String: [RunningTool]] = [:]
+    /// kxisland: sessions whose main agent has finished its turn. A subagent can
+    /// still ask; once that is settled the session is finished, not at work.
+    private var endedTurns: Set<String> = []
     private var stateSnapshot = SessionState()
     /// Local working state: tracks sessions emitted by this server between
     /// snapshot pushes from AppModel. This is NOT a duplicate of AppModel's
@@ -229,6 +234,21 @@ public final class BridgeServer: @unchecked Sendable {
         }
     }
 
+    /// kxisland: same as `releaseCodexApproval` for an agent with Claude's
+    /// hooks: the hook ends without a decision, so the agent asks by itself.
+    public func releaseClaudeRequest(sessionID: String, requestID: UUID) {
+        queue.async { [self] in
+            let agent = localState.session(id: sessionID)?.tool.displayName ?? "the agent"
+            if removeClaudeInteractions(
+                sessionID: sessionID,
+                summary: "Handed back to \(agent) to approve there.",
+                where: { $0.requestID == requestID }
+            ) {
+                presentPendingClaudeInteraction(sessionID: sessionID)
+            }
+        }
+    }
+
     /// kxisland: releases what still waits of an interrupted Codex turn, for
     /// which no Stop hook runs. Requests known to be of another turn stay.
     public func endCodexTurn(sessionID: String, turnID: String?) {
@@ -248,24 +268,15 @@ public final class BridgeServer: @unchecked Sendable {
     /// another request by now, nothing is answered.
     public func resolvePermission(sessionID: String, requestID: UUID?, resolution: PermissionResolution) {
         queue.async { [self] in
-            if let shown = pendingClaudeInteractions[sessionID]?.first, let requestID, shown.requestID != requestID {
-                return
-            }
-            if let shown = pendingApprovals[sessionID]?.first, let requestID, shown.request.id != requestID {
-                return
-            }
             // A client id that is not connected: the acknowledgement goes nowhere.
-            handle(.resolvePermission(sessionID: sessionID, resolution: resolution), from: UUID())
+            handle(.resolvePermission(sessionID: sessionID, requestID: requestID, resolution: resolution), from: UUID())
         }
     }
 
     /// kxisland: same for a question (`requestID` = the QuestionPrompt's id).
     public func answerQuestion(sessionID: String, requestID: UUID?, response: QuestionPromptResponse) {
         queue.async { [self] in
-            if let shown = pendingClaudeInteractions[sessionID]?.first, let requestID, shown.requestID != requestID {
-                return
-            }
-            handle(.answerQuestion(sessionID: sessionID, response: response), from: UUID())
+            handle(.answerQuestion(sessionID: sessionID, requestID: requestID, response: response), from: UUID())
         }
     }
 
@@ -273,6 +284,26 @@ public final class BridgeServer: @unchecked Sendable {
     //
     // A session can wait on several requests at once (parallel tool calls,
     // subagents). Each hook stays connected until its own request is settled.
+
+    /// Whether an answer was given to another request than the one that waits now.
+    private func isForAnotherRequest(_ requestID: UUID?, sessionID: String) -> Bool {
+        guard let requestID else { return false }
+        let shown = pendingClaudeInteractions[sessionID]?.first?.requestID
+            ?? pendingOpenCodeInteractions[sessionID]?.requestID
+            ?? pendingApprovals[sessionID]?.first?.request.id
+        return shown != nil && shown != requestID
+    }
+
+    private func phaseWithoutRequest(sessionID: String) -> SessionPhase {
+        endedTurns.contains(sessionID) ? .completed : .running
+    }
+
+    /// The shown request ended without an answer from here.
+    private func emitRequestGone(sessionID: String, summary: String) {
+        emit(.actionableStateResolved(ActionableStateResolved(
+            sessionID: sessionID, summary: summary, phase: endedTurns.contains(sessionID) ? .completed : nil, timestamp: .now
+        )))
+    }
 
     /// Queues a Claude request and shows it when nothing older waits.
     private func enqueueClaudeInteraction(_ interaction: PendingClaudeInteraction) {
@@ -312,7 +343,7 @@ public final class BridgeServer: @unchecked Sendable {
         let remaining = waiting.filter { interaction in !settled.contains { $0.requestID == interaction.requestID } }
         pendingClaudeInteractions[sessionID] = remaining.isEmpty ? nil : remaining
         if remaining.first?.requestID != shown.requestID {
-            emit(.actionableStateResolved(ActionableStateResolved(sessionID: sessionID, summary: summary, timestamp: .now)))
+            emitRequestGone(sessionID: sessionID, summary: summary)
         }
         for interaction in settled {
             send(.response(.acknowledged), to: interaction.clientID)
@@ -363,7 +394,7 @@ public final class BridgeServer: @unchecked Sendable {
         let remaining = waiting.filter { approval in !settled.contains { $0.request.id == approval.request.id } }
         pendingApprovals[sessionID] = remaining.isEmpty ? nil : remaining
         if remaining.first?.request.id != shown.request.id {
-            emit(.actionableStateResolved(ActionableStateResolved(sessionID: sessionID, summary: summary, timestamp: .now)))
+            emitRequestGone(sessionID: sessionID, summary: summary)
         }
         for approval in settled {
             let response: BridgeResponse = approval.hookEventName == .permissionRequest
@@ -405,6 +436,7 @@ public final class BridgeServer: @unchecked Sendable {
         pendingTaskCreations.removeAll()
         phaseAfterCompaction.removeAll()
         runningTools.removeAll()
+        endedTurns.removeAll()
         pendingOpenCodeInteractions.removeAll()
         pendingCursorInteractions.removeAll()
 
@@ -556,7 +588,12 @@ public final class BridgeServer: @unchecked Sendable {
             )
             send(.response(.acknowledged), to: clientID)
 
-        case let .resolvePermission(sessionID, resolution):
+        case let .resolvePermission(sessionID, requestID, resolution):
+            guard !isForAnotherRequest(requestID, sessionID: sessionID) else {
+                send(.response(.acknowledged), to: clientID)
+                return
+            }
+
             if pendingClaudeInteractions[sessionID] != nil {
                 resolvePendingClaudeInteraction(sessionID: sessionID, resolution: resolution)
                 send(.response(.acknowledged), to: clientID)
@@ -609,15 +646,7 @@ public final class BridgeServer: @unchecked Sendable {
             }
 
             guard let pendingApproval = pendingApprovals[sessionID]?.first else {
-                emit(
-                    .actionableStateResolved(
-                        ActionableStateResolved(
-                            sessionID: sessionID,
-                            summary: "Permission request is no longer active.",
-                            timestamp: .now
-                        )
-                    )
-                )
+                emitRequestGone(sessionID: sessionID, summary: "Permission request is no longer active.")
                 send(.response(.acknowledged), to: clientID)
                 return
             }
@@ -641,13 +670,13 @@ public final class BridgeServer: @unchecked Sendable {
             }()
 
             localState.resolvePermission(sessionID: sessionID, resolution: resolution)
-            broadcast([.event(
+            emit(
                 turnGoesOn
                     ? .activityUpdated(
                         SessionActivityUpdated(
                             sessionID: sessionID,
                             summary: resolution.isApproved ? approvedSummary : deniedSummary,
-                            phase: .running,
+                            phase: phaseWithoutRequest(sessionID: sessionID),
                             timestamp: .now
                         )
                     )
@@ -658,12 +687,17 @@ public final class BridgeServer: @unchecked Sendable {
                             timestamp: .now
                         )
                     )
-            )])
+            )
             resolvePendingApproval(sessionID: sessionID, resolution: resolution)
             presentPendingCodexApproval(sessionID: sessionID)
             send(.response(.acknowledged), to: clientID)
 
-        case let .answerQuestion(sessionID, response):
+        case let .answerQuestion(sessionID, requestID, response):
+            guard !isForAnotherRequest(requestID, sessionID: sessionID) else {
+                send(.response(.acknowledged), to: clientID)
+                return
+            }
+
             if pendingClaudeInteractions[sessionID] != nil {
                 resolvePendingClaudeQuestion(sessionID: sessionID, response: response)
                 send(.response(.acknowledged), to: clientID)
@@ -730,8 +764,16 @@ public final class BridgeServer: @unchecked Sendable {
             return
         }
 
+        if payload.agentID == nil {
+            switch payload.hookEventName {
+            case .userPromptSubmit, .preToolUse, .permissionRequest, .postToolUse: endedTurns.remove(payload.sessionID)
+            case .sessionStart, .stop: break
+            }
+        }
+
         switch payload.hookEventName {
         case .sessionStart:
+            // A new process: no subagent of the old one is left.
             removeCodexApprovals(sessionID: payload.sessionID) { _ in true }
             emit(codexSessionStarted(for: payload))
             send(.response(.acknowledged), to: clientID)
@@ -814,8 +856,9 @@ public final class BridgeServer: @unchecked Sendable {
             send(.response(.acknowledged), to: clientID)
 
         case .stop:
-            // The turn is over: nothing of it can still wait.
-            removeCodexApprovals(sessionID: payload.sessionID) { _ in true }
+            // Subagents outlive the turn, and so do their requests.
+            removeCodexApprovals(sessionID: payload.sessionID) { $0.payload.agentID == payload.agentID }
+            if payload.agentID == nil { endedTurns.insert(payload.sessionID) }
             ensureSessionExists(for: payload)
             synchronizeJumpTarget(for: payload)
             synchronizeCodexMetadata(for: payload)
@@ -826,10 +869,12 @@ public final class BridgeServer: @unchecked Sendable {
                     SessionCompleted(
                         sessionID: payload.sessionID,
                         summary: summary,
-                        timestamp: .now
+                        timestamp: .now,
+                        requestStillWaits: pendingApprovals[payload.sessionID] != nil ? true : nil
                     )
                 )
             )
+            presentPendingCodexApproval(sessionID: payload.sessionID)
             send(.response(.acknowledged), to: clientID)
         }
     }
@@ -867,6 +912,13 @@ public final class BridgeServer: @unchecked Sendable {
         cleanUpStaleSubagents(forSession: payload.sessionID)
 
         switch payload.hookEventName {
+        case .userPromptSubmit, .preToolUse, .permissionRequest, .postToolUse, .postToolUseFailure, .permissionDenied, .sessionEnd:
+            endedTurns.remove(payload.sessionID)
+        case .sessionStart, .notification, .stop, .stopFailure, .subagentStart, .subagentStop, .preCompact:
+            break
+        }
+
+        switch payload.hookEventName {
         case .sessionStart:
             // Only a compaction leaves subagents running.
             let keepsSubagents = payload.source == .compact
@@ -876,7 +928,9 @@ public final class BridgeServer: @unchecked Sendable {
             // on with the turn it interrupted, if there was one.
             if payload.source == .compact,
                let session = localState.session(id: payload.sessionID), !session.isSessionEnded {
-                let phase = phaseAfterCompaction.removeValue(forKey: payload.sessionID) ?? session.phase
+                let known = phaseAfterCompaction.removeValue(forKey: payload.sessionID) ?? session.phase
+                // "Running" leaves the card of a subagent that still waits in place.
+                let phase = pendingClaudeInteractions[payload.sessionID] != nil ? .running : known
                 synchronizeClaudeJumpTarget(for: payload)
                 synchronizeClaudeMetadata(for: payload)
                 emit(
@@ -894,17 +948,19 @@ public final class BridgeServer: @unchecked Sendable {
                 return
             }
 
+            // kxisland: resumed without its folder (WorkBuddy): what is known stays.
+            let known = payload.cwd.isEmpty ? localState.session(id: payload.sessionID) : nil
             emit(
                 .sessionStarted(
                     SessionStarted(
                         sessionID: payload.sessionID,
-                        title: payload.sessionTitle,
+                        title: known?.title ?? payload.sessionTitle,
                         tool: payload.resolvedAgentTool,
                         origin: .live,
                         initialPhase: .completed,
                         summary: payload.implicitStartSummary,
                         timestamp: .now,
-                        jumpTarget: payload.defaultJumpTarget,
+                        jumpTarget: Self.mergeJumpTargetPreservingExistingResolvedFields(incoming: payload.defaultJumpTarget, existing: known?.jumpTarget),
                         claudeMetadata: payload.defaultClaudeMetadata.isEmpty ? nil : payload.defaultClaudeMetadata,
                         isRemote: payload.remote == true
                     )
@@ -1033,6 +1089,9 @@ public final class BridgeServer: @unchecked Sendable {
             let settled = payload.isInterrupt == true
                 ? removeClaudeInteractions(sessionID: payload.sessionID) { $0.payload.agentID == nil }
                 : settleClaudeInteraction(for: payload)
+            if payload.isInterrupt == true { endedTurns.insert(payload.sessionID) }
+            // "Running" leaves the card of a subagent that still waits in place.
+            let isOver = payload.isInterrupt == true && pendingClaudeInteractions[payload.sessionID] == nil
             ensureClaudeSessionExists(for: payload)
             synchronizeClaudeJumpTarget(for: payload)
             synchronizeClaudeMetadata(for: payload)
@@ -1043,7 +1102,7 @@ public final class BridgeServer: @unchecked Sendable {
                     SessionActivityUpdated(
                         sessionID: payload.sessionID,
                         summary: payload.error ?? "\(payload.resolvedAgentTool.displayName) tool failed.",
-                        phase: payload.isInterrupt == true ? .completed : .running,
+                        phase: isOver ? .completed : .running,
                         timestamp: .now
                     )
                 )
@@ -1102,6 +1161,7 @@ public final class BridgeServer: @unchecked Sendable {
         case .stop:
             // Background subagents outlive the turn, and so do their requests.
             removeClaudeInteractions(sessionID: payload.sessionID) { $0.payload.agentID == nil }
+            endedTurns.insert(payload.sessionID)
             ensureClaudeSessionExists(for: payload)
             synchronizeClaudeJumpTarget(for: payload)
             synchronizeClaudeMetadata(for: payload)
@@ -1116,7 +1176,8 @@ public final class BridgeServer: @unchecked Sendable {
                         sessionID: payload.sessionID,
                         summary: payload.lastAssistantMessage ?? payload.assistantMessagePreview ?? "\(payload.resolvedAgentTool.displayName) completed the turn.",
                         timestamp: .now,
-                        isInterrupt: payload.isInterrupt
+                        isInterrupt: payload.isInterrupt,
+                        requestStillWaits: pendingClaudeInteractions[payload.sessionID] != nil ? true : nil
                     )
                 )
             )
@@ -1126,6 +1187,7 @@ public final class BridgeServer: @unchecked Sendable {
         case .stopFailure:
             // Background subagents outlive the turn, and so do their requests.
             removeClaudeInteractions(sessionID: payload.sessionID) { $0.payload.agentID == nil }
+            endedTurns.insert(payload.sessionID)
             ensureClaudeSessionExists(for: payload)
             synchronizeClaudeJumpTarget(for: payload)
             synchronizeClaudeMetadata(for: payload)
@@ -1140,7 +1202,8 @@ public final class BridgeServer: @unchecked Sendable {
                         sessionID: payload.sessionID,
                         summary: payload.error ?? payload.lastAssistantMessage ?? payload.assistantMessagePreview ?? "\(payload.resolvedAgentTool.displayName) failed to finish the turn.",
                         timestamp: .now,
-                        isInterrupt: payload.isInterrupt
+                        isInterrupt: payload.isInterrupt,
+                        requestStillWaits: pendingClaudeInteractions[payload.sessionID] != nil ? true : nil
                     )
                 )
             )
@@ -1181,7 +1244,8 @@ public final class BridgeServer: @unchecked Sendable {
         case .subagentStop:
             ensureClaudeSessionExists(for: payload)
             synchronizeClaudeJumpTarget(for: payload)
-            let sessionWasAlreadyCompleted = localState.session(id: payload.sessionID)?.phase == .completed
+            let sessionWasAlreadyCompleted = endedTurns.contains(payload.sessionID)
+                || localState.session(id: payload.sessionID)?.phase == .completed
             if !sessionWasAlreadyCompleted {
                 synchronizeClaudeMetadata(for: payload)
             }
@@ -1355,18 +1419,19 @@ public final class BridgeServer: @unchecked Sendable {
             synchronizeOpenCodeJumpTarget(for: payload)
             synchronizeOpenCodeMetadata(for: payload)
 
+            let request = PermissionRequest(
+                title: payload.permissionTitle ?? payload.toolName.map { "Allow \($0)" } ?? "Allow OpenCode tool",
+                summary: payload.permissionDescription ?? "OpenCode needs permission to continue.",
+                affectedPath: payload.toolInputPreview ?? payload.cwd,
+                primaryActionTitle: "Allow",
+                secondaryActionTitle: "Deny",
+                toolName: payload.toolName
+            )
             emit(
                 .permissionRequested(
                     PermissionRequested(
                         sessionID: payload.sessionID,
-                        request: PermissionRequest(
-                            title: payload.permissionTitle ?? payload.toolName.map { "Allow \($0)" } ?? "Allow OpenCode tool",
-                            summary: payload.permissionDescription ?? "OpenCode needs permission to continue.",
-                            affectedPath: payload.toolInputPreview ?? payload.cwd,
-                            primaryActionTitle: "Allow",
-                            secondaryActionTitle: "Deny",
-                            toolName: payload.toolName
-                        ),
+                        request: request,
                         timestamp: .now
                     )
                 )
@@ -1374,7 +1439,8 @@ public final class BridgeServer: @unchecked Sendable {
 
             pendingOpenCodeInteractions[payload.sessionID] = PendingOpenCodeInteraction(
                 clientID: clientID,
-                kind: .permission(payload)
+                kind: .permission(payload),
+                requestID: request.id
             )
 
         case .questionAsked:
@@ -1382,11 +1448,12 @@ public final class BridgeServer: @unchecked Sendable {
             synchronizeOpenCodeJumpTarget(for: payload)
             synchronizeOpenCodeMetadata(for: payload)
 
+            let prompt = payload.questionPrompt
             emit(
                 .questionAsked(
                     QuestionAsked(
                         sessionID: payload.sessionID,
-                        prompt: payload.questionPrompt,
+                        prompt: prompt,
                         timestamp: .now
                     )
                 )
@@ -1394,7 +1461,8 @@ public final class BridgeServer: @unchecked Sendable {
 
             pendingOpenCodeInteractions[payload.sessionID] = PendingOpenCodeInteraction(
                 clientID: clientID,
-                kind: .question(payload)
+                kind: .question(payload),
+                requestID: prompt.id
             )
 
         case .stop:
@@ -2706,6 +2774,12 @@ public final class BridgeServer: @unchecked Sendable {
     /// kxisland: a PermissionRequest hook: a question for AskUserQuestion, else
     /// an approval. The hook waits until it is settled.
     private func enqueueClaudeRequest(for payload: ClaudeHookPayload, from clientID: UUID) {
+        // kxisland: WorkBuddy documents no way to answer its questions from a
+        // hook, and shows them only once the hook is over.
+        if payload.resolvedAgentTool == .workbuddy, payload.toolName == "AskUserQuestion" {
+            send(.response(.acknowledged), to: clientID)
+            return
+        }
         let toolUseID = claudeToolUseID(for: payload)
         let kind: PendingClaudeInteraction.Kind
         if let prompt = payload.questionPrompt {
@@ -2917,6 +2991,11 @@ public final class BridgeServer: @unchecked Sendable {
            !existingUUID.isEmpty {
             merged.warpPaneUUID = existingUUID
         }
+        // kxisland: a WorkBuddy event that does not say its folder.
+        if merged.workingDirectory == nil, let existing, let directory = existing.workingDirectory {
+            merged.workingDirectory = directory
+            merged.workspaceName = existing.workspaceName
+        }
         return merged
     }
 
@@ -2934,11 +3013,16 @@ public final class BridgeServer: @unchecked Sendable {
             return
         }
 
+        // kxisland: started by an event that does not say the folder (WorkBuddy's
+        // SessionStart), a session is named by the first one that does.
+        let isFolderNew = existingSession.jumpTarget?.workingDirectory == nil && !payload.cwd.isEmpty
+
         emit(
             .jumpTargetUpdated(
                 JumpTargetUpdated(
                     sessionID: payload.sessionID,
                     jumpTarget: jumpTarget,
+                    title: isFolderNew ? payload.sessionTitle : nil,
                     timestamp: .now
                 )
             )
@@ -3477,7 +3561,8 @@ public final class BridgeServer: @unchecked Sendable {
 
         switch (pendingInteraction.kind, resolution) {
         case let (.permission(payload, _), .allowOnce(updatedInput, updatedPermissions)):
-            let finalInput = updatedInput ?? payload.toolInput
+            // kxisland: WorkBuddy takes any input sent back as a rewritten one.
+            let finalInput = updatedInput ?? (payload.resolvedAgentTool == .workbuddy ? nil : payload.toolInput)
             directive = .permissionRequest(
                 .allow(updatedInput: finalInput, updatedPermissions: updatedPermissions)
             )
@@ -3522,7 +3607,7 @@ public final class BridgeServer: @unchecked Sendable {
                     SessionActivityUpdated(
                         sessionID: sessionID,
                         summary: summary,
-                        phase: phase,
+                        phase: phaseWithoutRequest(sessionID: sessionID),
                         timestamp: .now
                     )
                 )
@@ -3563,7 +3648,7 @@ public final class BridgeServer: @unchecked Sendable {
                 SessionActivityUpdated(
                     sessionID: sessionID,
                     summary: summary,
-                    phase: .running,
+                    phase: phaseWithoutRequest(sessionID: sessionID),
                     timestamp: .now
                 )
             )

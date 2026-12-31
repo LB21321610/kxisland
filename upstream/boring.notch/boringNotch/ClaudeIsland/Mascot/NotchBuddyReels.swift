@@ -6,12 +6,14 @@
 //  music plays or Claude works: a groove two beats long, a hit on the keys,
 //  fingers drumming; those of the laptop once more in headphones. The character has no pupils in them: NotchBuddyFigure draws
 //  the eyes on top, so they stay alive. Rendered and packed by reels.py and
-//  reels_pack.py (build/notch-buddy/acts).
+//  reels_pack.py (build/notch-buddy/acts). Every skin has its own (BuddySkins.swift).
 //
 
 import AppKit
 
 enum BuddyReel: String, CaseIterable {
+    /// Stands, breathes and sways a little. The little monster has none: it is a single picture then.
+    case stand = "stand_idle"
     /// Two beats, over and over; the first frame is on the beat and how it stands in headphones.
     case groove = "tune_groove"
     /// Four beats with its arms up.
@@ -38,18 +40,27 @@ enum BuddyReel: String, CaseIterable {
     }
 
     /// Goes round: after its last frame comes the first.
-    var isRound: Bool { [.groove, .nodLeft, .nodRight, .waitNod, .thinkNod].contains(self) }
+    var isRound: Bool { [.stand, .groove, .nodLeft, .nodRight, .waitNod, .thinkNod].contains(self) }
+    /// Seconds of one round of `stand`.
+    static let breath = 6.4
 }
 
 @MainActor
 final class NotchBuddyReels {
-    static let shared = NotchBuddyReels()
+    /// Those of the skin that is worn.
+    static var shared: NotchBuddyReels {
+        if known.skin != BuddySkinStore.shared.worn { known = NotchBuddyReels(BuddySkinStore.shared.worn) }
+        return known
+    }
+    private static var known = NotchBuddyReels(BuddySkinStore.shared.worn)
 
     /// The part of the canvas a frame covers.
     static let place = CGRect(x: 24, y: 0, width: 54, height: 34)
     private static let cell = CGSize(width: 162, height: 102)
 
     struct Frame {
+        let reel: BuddyReel
+        let number: Int
         let picture: CGImage
         /// The middles of the eyes, on the canvas.
         let eyes: [CGPoint]
@@ -64,20 +75,36 @@ final class NotchBuddyReels {
         var ways: [BuddyGaze.Way] { look.map { .init(x: $0[0], y: $0[1]) } }
     }
 
+    /// Eyes of another make than the little monster's: painted on the face, so the lids cover part of the iris.
+    struct Eyes: Decodable {
+        /// How far an iris moves to the side and up for a whole `BuddyGaze.Way`, in points of the canvas.
+        let reach: [Double]
+        /// Of the poses that are single pictures: left eye x, y, right eye x, y, tip.
+        let places: [String: [Double]]
+
+        func sockets(_ pose: BuddyPose) -> [CGPoint]? {
+            places[pose.rawValue].map { [CGPoint(x: $0[0], y: $0[1]), CGPoint(x: $0[2], y: $0[3])] }
+        }
+    }
+
     private struct Index: Decodable {
         let reels: [String: [[Double]]]
         let poses: [String: Look]
+        let eyes: Eyes?
     }
 
+    private let skin: BuddySkin
     private let index: Index?
     private var frames: [BuddyReel: [Frame]] = [:]
 
-    private init() {
-        let url = Bundle.main.url(forResource: "buddy_reels", withExtension: "json")
-        index = url.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Index.self, from: $0) }
+    private init(_ skin: BuddySkin) {
+        self.skin = skin
+        index = skin.url("reels", "json").flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Index.self, from: $0) }
     }
 
     func look(_ pose: String) -> Look? { index?.poses[pose] }
+    /// nil: the little monster's (NotchBuddyFigure).
+    var eyes: Eyes? { index?.eyes }
 
     /// Cut from its sheet when first needed.
     func frames(of reel: BuddyReel) -> [Frame] {
@@ -87,13 +114,13 @@ final class NotchBuddyReels {
         return made
     }
 
-    /// Neither music nor work: they take a few megabytes.
-    func forget() { frames = [:] }
+    /// Neither music nor work: they take a few megabytes. Standing goes on all day.
+    func forget() { frames = frames.filter { $0.key == .stand } }
 
     private func load(_ reel: BuddyReel) -> [Frame] {
         let options = [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
         guard let places = index?.reels[reel.rawValue],
-              let url = Bundle.main.url(forResource: "buddy_reel_" + reel.rawValue, withExtension: "png"),
+              let url = skin.url("reel_" + reel.rawValue, "png"),
               let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let sheet = CGImageSourceCreateImageAtIndex(source, 0, options),
               let space = CGColorSpace(name: CGColorSpace.sRGB) else { return [] }
@@ -107,7 +134,7 @@ final class NotchBuddyReels {
             else { return nil }
             context.draw(cut, in: CGRect(origin: .zero, size: Self.cell))
             guard let picture = context.makeImage() else { return nil }
-            return Frame(picture: picture, eyes: [CGPoint(x: place[0], y: place[1]), CGPoint(x: place[2], y: place[3])], tip: place[4])
+            return Frame(reel: reel, number: number, picture: picture, eyes: [CGPoint(x: place[0], y: place[1]), CGPoint(x: place[2], y: place[3])], tip: place[4])
         }
     }
 }

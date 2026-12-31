@@ -32,8 +32,9 @@ So now the notch asks me for Claude's permissions, tells me when a task is done,
 - When a task finishes, a one-line summary slides out under the camera.
 - The Claude tab lists your sessions. Click one to read the last few messages as they come in.
 - Codex (the command line and the desktop app) works the same way.
+- 🆕 **WorkBuddy** tasks show up in the Claude tab too, with permission and finished cards. Questions it asks are answered in WorkBuddy.
 
-### 👾 The notch buddy 🆕
+### 👾 The notch buddy
 
 <div align="center">
 <img src="assets/readme/buddy.webp" alt="The notch buddy puts on headphones and plays a DJ deck, types on its laptop, then goes fishing out of the notch" width="420">
@@ -45,13 +46,26 @@ So now the notch asks me for Claude's permissions, tells me when a task is done,
 - It knows what is going on: an umbrella when rain is coming, coffee in the morning, a nap while you are away, a white flag when your quota runs out.
 - **29 medals to collect**. The first time it finishes certain acts, you earn one. Click a medal to see it large, moving and catching the light. 🏅
 
-Settings > Appearance has the medals, a preview of every act, and the switch to turn the buddy off.
+- 🆕 **Dress it up**: a cap, round glasses, a straw hat... seven hats and glasses, given one by one over 100 days together. Skip a day and you lose nothing. Experimental. 🧢
+
+Settings > Appearance has the medals, the skins, a preview of every act, and the switch to turn the buddy off.
+
+#### 🐟 New: Little fish
+
+<div align="center">
+<img src="assets/readme/fish.webp" alt="Little fish makes a goldfish mouth with soap bubbles, puts on headphones and sings, then types on her laptop in the notch" width="420">
+</div>
+
+- The second character for your notch: a little singer with a high ponytail, pink trousers and a golden microphone.
+- She has nearly 70 animations of her own: a goldfish mouth with soap bubbles, a long high note, a blown kiss, a guitar, a whole dance.
+- She does the buddy's job too: she sings along to your music, types while Claude and Codex work, and hides from the lightning.
+- She is free. She moves into the **skin shop** (Settings > Appearance) a day after the buddy first stands in your notch, and you can switch back whenever you like. Experimental for now, and outfits of her own are still being designed.
 
 ### 📊 Usage
 
 - The 5-hour and weekly quotas in the closed notch, as numbers you can read at a glance, with reset times.
 - A Usage tab with both quotas, extra usage, an estimated API cost and a run-out forecast.
-- 🆕 The cost estimate covers **Codex** too: see Claude, Codex or the two together.
+- The cost estimate covers **Codex** too: see Claude, Codex or the two together.
 - Alerts at 80% and 95%, a sound when you run out, and a little line when the 5-hour window resets. 🔔
 - **Quota record**: it keeps a history of your Claude quota, and after a week or two it tells you whether your plan fits how you actually use it. Advice only, it never changes your plan.
 
@@ -61,7 +75,7 @@ Settings > Appearance has the medals, a preview of every act, and the switch to 
 - Not on the list? Add **any address that answers with JSON** and name the field with the balance.
 - Show **up to four AIs at once**, Claude and Codex included. The closed notch and the Usage tab each have their own list, and every service has its own icon.
 - A balance can warn you when it falls below an amount you choose.
-- Your keys stay in the Mac's Keychain and only go to the address you see in Settings. Gemini and Grok can use the login of their own command-line tools instead of a key.
+- Your keys stay in the Mac's Keychain and only go to the address you see in Settings. Gemini and Grok can use the login of their own command-line tools instead of a key, and DeepSeek can use the key saved in DeepSeek Harness.
 
 Add them in Settings > AI > Usage. I don't have an account at all of these services, so most were only tested with sample answers. Some of the addresses are undocumented and could stop working any day.
 
@@ -127,23 +141,24 @@ That's it. From then on it checks for updates once a day and asks before install
 ## Before you install ⚠️
 
 - I've only tested it on **my own MacBook** and its built-in screen. It may not work on yours, and it comes **as is, with no warranty** (GPL-3.0, sections 15 and 16).
-- Installing the hooks edits `~/.claude/settings.json` and `~/.codex/hooks.json`. A backup is saved first.
+- Installing the hooks edits `~/.claude/settings.json`, `~/.codex/hooks.json` and `~/.codex/config.toml`, and for WorkBuddy `~/.workbuddy/settings.json`. A backup is saved first.
 - Usage comes from an undocumented Anthropic endpoint that could stop working any day. When the Keychain can't be read, the app briefly runs Claude Code in the background to read `/usage` (you can turn this off in Settings > AI).
 - This isn't made or supported by the Boring Notch team, the Open Island authors or Anthropic, so please don't send them bugs from this build.
 
 ## What's new 🗞️
 
-**kx.23** (this release)
+**kx.23.1** (this release)
 
-- 👾 The notch buddy: it dances to your music, works along with Claude and Codex, and has 29 medals to collect
-- 💰 The cost estimate covers Codex too
-- 🔢 The closed notch shows your quota as large, easy to read numbers
-- 🏠 The calendar, to-dos, Scores and the buddy are on from the start
-- 🐛 The quota shows as full right after it resets, a stopped Codex task no longer looks busy, and Grok Build 2 usage can be read again
+- 🐟 Little fish, the second character for your notch, in the new skin shop
+- 🧢 Hats and glasses for the little monster
+- 🤝 WorkBuddy tasks in the notch
+- 🐛 More than 30 bugs fixed: Claude usage that was old or wrong, installing and removing the hooks, permission cards that went away too early, and dragging files past the notch
+- ✨ A smoother experience: the notch stays on your tab for 10 seconds after it closes, and the download is smaller
 
 <details>
 <summary>Older versions</summary>
 
+- **kx.23**: the notch buddy with 29 medals, the cost estimate covers Codex too, the quota as large numbers in the closed notch, the calendar, to-dos and Scores on from the start.
 - **kx.22**: the new name, kxisland (it used to install as Boring Notch), to-dos, ESPN fantasy basketball, up to four AIs at once, whole commands in Claude and Codex requests, volume and brightness bars you can drag.
 - **kx.21**: more than 30 other AI services (plans, balances and relay sites), scores from Tencent Sports, fixes for scores and the Keychain.
 - **kx.20**: a new opening and app icon, scores, a new Settings window, choosing and reordering the tabs, two more rounds of code review fixes. It came straight after kx.17.

@@ -134,6 +134,20 @@ struct ClaudeUsageTests {
         #expect(snapshot?.fiveHour?.roundedUsedPercentage == 77)
     }
 
+    /// kxisland: /tmp is shared by all users of the Mac.
+    @Test
+    func claudeUsageLoaderIgnoresAnotherUsersCache() throws {
+        let cacheURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("open-island-claude-usage-owner-\(UUID().uuidString).json")
+        defer {
+            try? FileManager.default.removeItem(at: cacheURL)
+        }
+        try #"{"five_hour":{"used_percentage":42}}"#.write(to: cacheURL, atomically: true, encoding: .utf8)
+
+        #expect(try ClaudeUsageLoader.load(from: cacheURL)?.fiveHour?.roundedUsedPercentage == 42)
+        #expect(try ClaudeUsageLoader.load(from: cacheURL, ownedBy: getuid() + 1) == nil)
+    }
+
     @Test
     func claudeStatusLineInstallationManagerInstallsManagedScriptWithoutOverwritingCustomCommand() throws {
         let rootURL = FileManager.default.temporaryDirectory

@@ -69,7 +69,8 @@ public enum ClaudeHookInstaller {
 
     public static func installSettingsJSON(
         existingData: Data?,
-        hookCommand: String
+        hookCommand: String,
+        source: String = "claude"
     ) throws -> ClaudeHookFileMutation {
         var rootObject = try loadRootObject(from: existingData)
         let existingHooksObject = rootObject["hooks"] as? [String: Any] ?? [:]
@@ -77,7 +78,7 @@ public enum ClaudeHookInstaller {
 
         for (eventName, value) in existingHooksObject {
             let existingGroups = value as? [Any] ?? []
-            let cleanedGroups = sanitizeForInstall(groups: existingGroups, replacingCommand: hookCommand)
+            let cleanedGroups = sanitizeForInstall(groups: existingGroups, replacingCommand: hookCommand, source: source)
 
             if !cleanedGroups.isEmpty {
                 hooksObject[eventName] = cleanedGroups
@@ -86,7 +87,7 @@ public enum ClaudeHookInstaller {
 
         for spec in eventSpecs {
             let existingGroups = hooksObject[spec.name] as? [Any] ?? []
-            let cleanedGroups = sanitizeForInstall(groups: existingGroups, replacingCommand: hookCommand)
+            let cleanedGroups = sanitizeForInstall(groups: existingGroups, replacingCommand: hookCommand, source: source)
             hooksObject[spec.name] = cleanedGroups + [managedGroup(matcher: spec.matcher, timeout: spec.timeout, hookCommand: hookCommand)]
         }
 
@@ -103,7 +104,8 @@ public enum ClaudeHookInstaller {
 
     public static func uninstallSettingsJSON(
         existingData: Data?,
-        managedCommand: String?
+        managedCommand: String?,
+        source: String = "claude"
     ) throws -> ClaudeHookFileMutation {
         guard let existingData else {
             return ClaudeHookFileMutation(
@@ -117,12 +119,17 @@ public enum ClaudeHookInstaller {
         var rootObject = try loadRootObject(from: existingData)
         var hooksObject = rootObject["hooks"] as? [String: Any] ?? [:]
         var mutated = false
+        var managedHooksPresent = false
 
         for spec in eventSpecs {
             let existingGroups = hooksObject[spec.name] as? [Any] ?? []
-            let cleanedGroups = sanitize(groups: existingGroups, managedCommand: managedCommand)
+            let cleanedGroups = sanitize(groups: existingGroups, managedCommand: managedCommand, source: source)
 
-            if cleanedGroups.count != existingGroups.count || containsManagedHook(in: existingGroups, managedCommand: managedCommand) {
+            // A group of the user's that is empty is cleaned up, too, but says nothing about ours.
+            if containsManagedHook(in: existingGroups, managedCommand: managedCommand, source: source) {
+                managedHooksPresent = true
+            }
+            if managedHooksPresent || cleanedGroups.count != existingGroups.count {
                 mutated = true
             }
 
@@ -143,7 +150,7 @@ public enum ClaudeHookInstaller {
         return ClaudeHookFileMutation(
             contents: contents,
             changed: mutated || contents != existingData,
-            managedHooksPresent: mutated,
+            managedHooksPresent: managedHooksPresent,
             hasClaudeIslandHooks: containsClaudeIslandHook(in: hooksObject)
         )
     }
@@ -165,7 +172,7 @@ public enum ClaudeHookInstaller {
         try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
     }
 
-    private static func sanitize(groups: [Any], managedCommand: String?) -> [[String: Any]] {
+    private static func sanitize(groups: [Any], managedCommand: String?, source: String) -> [[String: Any]] {
         groups.compactMap { item in
             guard var group = item as? [String: Any] else {
                 return nil
@@ -177,7 +184,7 @@ public enum ClaudeHookInstaller {
                     return nil
                 }
 
-                return isManagedHook(hook, managedCommand: managedCommand) ? nil : hook
+                return isManagedHook(hook, managedCommand: managedCommand, source: source) ? nil : hook
             }
 
             guard !filteredHooks.isEmpty else {
@@ -189,7 +196,7 @@ public enum ClaudeHookInstaller {
         }
     }
 
-    private static func sanitizeForInstall(groups: [Any], replacingCommand: String) -> [[String: Any]] {
+    private static func sanitizeForInstall(groups: [Any], replacingCommand: String, source: String) -> [[String: Any]] {
         groups.compactMap { item in
             guard var group = item as? [String: Any] else {
                 return nil
@@ -201,7 +208,7 @@ public enum ClaudeHookInstaller {
                     return nil
                 }
 
-                return isManagedHookForInstall(hook, replacingCommand: replacingCommand) ? nil : hook
+                return isManagedHookForInstall(hook, replacingCommand: replacingCommand, source: source) ? nil : hook
             }
 
             guard !filteredHooks.isEmpty else {
@@ -213,7 +220,7 @@ public enum ClaudeHookInstaller {
         }
     }
 
-    private static func containsManagedHook(in groups: [Any], managedCommand: String?) -> Bool {
+    private static func containsManagedHook(in groups: [Any], managedCommand: String?, source: String) -> Bool {
         groups.contains { item in
             guard let group = item as? [String: Any],
                   let hooks = group["hooks"] as? [Any] else {
@@ -225,7 +232,7 @@ public enum ClaudeHookInstaller {
                     return false
                 }
 
-                return isManagedHook(hook, managedCommand: managedCommand)
+                return isManagedHook(hook, managedCommand: managedCommand, source: source)
             }
         }
     }
@@ -275,7 +282,7 @@ public enum ClaudeHookInstaller {
         return group
     }
 
-    private static func isManagedHook(_ hook: [String: Any], managedCommand: String?) -> Bool {
+    private static func isManagedHook(_ hook: [String: Any], managedCommand: String?, source: String) -> Bool {
         guard let command = hook["command"] as? String else {
             return false
         }
@@ -284,11 +291,11 @@ public enum ClaudeHookInstaller {
             return true
         }
 
-        return isLegacyOpenIslandHookCommand(command)
+        return isLegacyOpenIslandHookCommand(command, source: source)
     }
 
-    private static func isManagedHookForInstall(_ hook: [String: Any], replacingCommand: String) -> Bool {
-        if isManagedHook(hook, managedCommand: replacingCommand) {
+    private static func isManagedHookForInstall(_ hook: [String: Any], replacingCommand: String, source: String) -> Bool {
+        if isManagedHook(hook, managedCommand: replacingCommand, source: source) {
             return true
         }
 
@@ -296,17 +303,20 @@ public enum ClaudeHookInstaller {
             return false
         }
 
-        return isLegacyOpenIslandHookCommand(command)
+        return isLegacyOpenIslandHookCommand(command, source: source)
     }
 
-    private static func isLegacyOpenIslandHookCommand(_ command: String) -> Bool {
+    /// A helper of ours at another path, installed for the same agent: one for
+    /// another agent (`--source`) is not this installation's.
+    private static func isLegacyOpenIslandHookCommand(_ command: String, source: String) -> Bool {
         let normalized = command.lowercased()
-        if (normalized.contains("openislandhooks") || normalized.contains("vibeislandhooks")) && normalized.contains("--source claude") {
-            return true
+        if normalized.contains("openislandhooks") || normalized.contains("vibeislandhooks"),
+           let option = normalized.range(of: "--source ") {
+            return normalized[option.upperBound...].prefix { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" } == source
         }
 
         return (normalized.contains("open-island-bridge") || normalized.contains("vibe-island-bridge"))
-            && normalized.contains("claude")
+            && normalized.contains(source)
     }
 
     private static func shellQuote(_ string: String) -> String {

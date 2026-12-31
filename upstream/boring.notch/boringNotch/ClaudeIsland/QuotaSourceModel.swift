@@ -35,6 +35,8 @@ struct QuotaSource: Codable, Identifiable, Equatable, Sendable {
     var backend: QuotaRelayBackend?
     /// The currencies that have held money, for a service with several.
     var fundedCurrencies: [String]?
+    /// The key those were read with, when it is not kept here (QuotaSourceSnapshot.keyMark).
+    var keyMark: String?
     /// Nil when the service needs nothing else.
     var options: QuotaSourceOptions?
 
@@ -279,9 +281,10 @@ final class QuotaSourceModel: ObservableObject {
             if errors[id] != nil { errors[id] = nil }
             var found = sources[index]
             found.backend = snapshot.backend
-            let funded = found.fundedCurrencies ?? []
-            let new = snapshot.fundedCurrencies.filter { !funded.contains($0) }
-            if !new.isEmpty { found.fundedCurrencies = funded + new }
+            let known = found.fundedCurrencies ?? []
+            let funded = snapshot.fundedCurrencies(known: known, keyMark: found.keyMark)
+            if funded != known { found.fundedCurrencies = funded }
+            found.keyMark = snapshot.keyMark
             if found != sources[index] {
                 sources[index] = found
                 persist()
@@ -296,7 +299,7 @@ final class QuotaSourceModel: ObservableObject {
             case .unauthorized, .unsupported, .noPlan, .redirected, .missingKey, .noField, .geminiRetired:
                 nextRead[id] = now.addingTimeInterval(Self.refusedInterval)
             // A login or a tool can come back at any time, and looking costs little.
-            case .http, .network, .needsKeychainAccess, .needsTool, .needsLogin:
+            case .http, .network, .needsKeychainAccess, .needsTool, .needsLogin, .needsHarnessKey:
                 nextRead[id] = now.addingTimeInterval(source.kind.interval)
             }
             if errors[id] != error { errors[id] = error }
@@ -345,6 +348,7 @@ final class QuotaSourceModel: ObservableObject {
         // Another key can be another account.
         var source = source
         source.fundedCurrencies = key == nil && old?.kind == source.kind ? old?.fundedCurrencies : nil
+        source.keyMark = old?.kind == source.kind ? old?.keyMark : nil
         if let index = sources.firstIndex(where: { $0.id == source.id }) {
             sources[index] = source
         } else {
@@ -500,6 +504,7 @@ enum QuotaSourceText {
         case .synthetic: return "Synthetic"
         case .elevenLabs: return "ElevenLabs"
         case .deepSeek: return "DeepSeek"
+        case .deepSeekHarness: return String(localized: "DeepSeek (key from DeepSeek Harness)")
         case .moonshotCN: return String(localized: "Kimi Open Platform (China)")
         case .moonshotGlobal: return String(localized: "Kimi Open Platform (international)")
         case .miMoAPI: return String(localized: "Xiaomi MiMo API")
@@ -528,6 +533,7 @@ enum QuotaSourceText {
         case .antigravity, .geminiCLI: return "Gemini"
         case .geminiAPI: return "Gemini API"
         case .grokCLI: return "Grok"
+        case .deepSeekHarness: return "DeepSeek"
         case .xAI: return "Grok API"
         case .miMoPlanCN, .miMoPlanSGP: return "MiMo"
         case .miMoAPI: return "MiMo API"
@@ -554,6 +560,7 @@ enum QuotaSourceText {
         case .antigravity: return String(localized: "Uses Antigravity CLI 1.5.22 or later on this Mac, every 15 minutes. Install it and run “agy login” once.")
         case .geminiCLI: return String(localized: "Uses the login of Gemini CLI on this Mac. Google only serves work and school accounts here; for a personal account choose Antigravity CLI. The login lasts an hour after Gemini CLI was last used.")
         case .grokCLI: return String(localized: "Uses the login of Grok CLI on this Mac: run “grok login” once. Grok Build 2’s login is read with “grok usage”. If it runs out, open Grok CLI to renew it.")
+        case .deepSeekHarness: return String(localized: "Uses the API key saved in DeepSeek Harness on this Mac, so there is nothing to paste. The key is never copied and only sent to DeepSeek. Being signed in to the Harness with an account is not enough: it needs an API key too.")
         case .miMoPlanCN, .miMoPlanSGP: return String(localized: "The key of your Token Plan starts with tp-. China or Singapore is in the address shown with it.")
         case .miMoAPI: return String(localized: "The normal API key, which starts with sk-.")
         case .xAI: return String(localized: "Needs a management key (xAI Console > Settings > Management Keys) and the team ID. A normal API key cannot read the balance.")
@@ -584,6 +591,8 @@ enum QuotaSourceText {
         case .noField: return String(localized: "The answer has no number in that field")
         case let .needsTool(name): return String(localized: "\(name) is missing or too old")
         case let .needsLogin(command): return String(localized: "Not logged in: run “\(command)” in Terminal")
+        case .needsHarnessKey(refused: false): return String(localized: "No API key in DeepSeek Harness: add one in its Settings > Models")
+        case .needsHarnessKey(refused: true): return String(localized: "DeepSeek refused the API key saved in DeepSeek Harness: replace it in its Settings > Models")
         case .geminiRetired: return String(localized: "Google no longer serves this account through Gemini CLI: use Antigravity CLI")
         case let .http(code): return String(localized: "The service answered with error \(code)")
         case let .network(reason): return String(localized: "Failed: \(reason)")

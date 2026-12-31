@@ -38,6 +38,10 @@ check("default port is the same origin", QuotaSourceAddress.sameOrigin(site, URL
 check("http is another origin", !QuotaSourceAddress.sameOrigin(site, URL(string: "http://a.com/x")!))
 check("a subdomain is another origin", !QuotaSourceAddress.sameOrigin(site, URL(string: "https://b.a.com/x")!))
 
+// MARK: Which of Claude's sources is shown
+
+mergeTests()
+
 // MARK: Claude Code's /usage panel
 
 /// The reset times read from the panel at `time` (UTC, 2027-01-15).
@@ -51,6 +55,50 @@ equal("session resets after midnight", panel("1:50am", at: "22:00:00")?.session?
 equal("old session just after its reset", panel("1:50am", at: "01:50:03")?.session?.resetsAt, utc("2027-01-15T01:50:00Z"))
 equal("old session, reset before midnight", panel("11:59pm", at: "00:00:02")?.session?.resetsAt, utc("2027-01-14T23:59:00Z"))
 equal("week keeps its date", panel("1:50am", at: "01:50:03")?.week?.resetsAt, utc("2027-01-20T07:00:00Z"))
+// A reset in another year names it (seen in Claude Code 2.1.356 on 2026-12-31).
+func reset(_ text: String, at time: String = "2026-12-31T17:27:00Z") -> Date? { ClaudeUsageScreenParser.resetDate(text, now: utc(time)) }
+equal("reset next year", reset("Resets Jan 6, 2027 at 7am (America/Toronto) · day 2 of 7"), utc("2027-01-06T12:00:00Z"))
+equal("reset next year, with minutes", reset("Resets Jan 6, 2027 at 7:30am (UTC)"), utc("2027-01-06T07:30:00Z"))
+equal("reset next year, with a comma", reset("Resets Jan 6, 2027, 7am (UTC)"), utc("2027-01-06T07:00:00Z"))
+equal("reset next year, comma and minutes", reset("Resets Jan 6, 2027, 7:30am (UTC)"), utc("2027-01-06T07:30:00Z"))
+equal("last year's reset, just passed", reset("Resets Dec 31, 2026 at 11pm (UTC)", at: "2027-01-01T00:00:05Z"), utc("2026-12-31T23:00:00Z"))
+equal("no year named", reset("Resets Dec 31 at 11pm (UTC)"), utc("2026-12-31T23:00:00Z"))
+/// The panel with a line below its windows, where Claude Code 2.1.303 to 2.1.356 says how the refresh went.
+func panelLines(_ note: String) -> [String] {
+    ["Current session", "92% used", "Resets 1:50am (UTC)", "Current week (all models)", "35% used", "Resets Jan 20 at 7am (UTC)", "", "  " + note]
+}
+for note in ["Showing last-known usage as of 3:14pm (rate limited until 3:20pm)", "Showing last-known usage (couldn't refresh)",
+             "Couldn't refresh usage data", "Could not refresh usage data"] {
+    check("old numbers: \(note)", ClaudeUsageScreenParser.couldNotRefresh(lines: panelLines(note)))
+    check("not read: \(note)", ClaudeUsageScreenParser.parse(lines: panelLines(note), now: now) == nil)
+}
+// Only the split by model is missing; both windows come from the answer just received.
+for note in ["Partial usage data (rate limited until 3:20pm)", "Per-model breakdown unavailable (rate limited until 3:20pm)"] {
+    equal("read: \(note)", ClaudeUsageScreenParser.parse(lines: panelLines(note), now: now)?.week?.usedPercentage, 35)
+}
+
+// MARK: Claude Code's screen
+
+/// As ClaudeTerminalScreen.compactText gives it.
+func compact(_ text: String) -> String { text.lowercased().filter { !$0.isWhitespace } }
+let inputBox = " ❯ Try \"how does <filepath> work?\" ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents"
+let expiring = compact("⚠ Your login expires in 2 days · run /login to renew" + inputBox + " • login expires in 2 days · /login")
+equal("login ends soon: still logged in", ScreenText.classify(expiring), .ready)
+equal("login ends today: still logged in", ScreenText.classify(compact("⚠ Your login expires today · run /login to renew" + inputBox)), .ready)
+equal("not logged in", ScreenText.classify(compact("Not logged in · Run /login" + inputBox)), .needsLogin)
+equal("login has expired", ScreenText.classify(compact("Your login has expired. Run /login." + inputBox)), .needsLogin)
+equal("login expired", ScreenText.classify(compact("Login expired · run /login to renew" + inputBox)), .needsLogin)
+equal("ends soon, but logged out", ScreenText.classify(expiring + compact("Not logged in · Run /login")), .needsLogin)
+func loginNotice(_ text: String) -> ScreenText.LoginNotice { ScreenText.loginNotice(compact(text + inputBox), now: now) }
+let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))!
+equal("login ends in 2 days", ScreenText.loginNotice(expiring, now: now), .ends(now.addingTimeInterval(2 * 86_400)))
+equal("login ends in 5 hours", loginNotice("Your login expires in 5 hours · run /login to renew"), .ends(now.addingTimeInterval(5 * 3600)))
+equal("login ends in less than an hour", loginNotice("Your login expires in less than an hour · run /login to renew"), .ends(now.addingTimeInterval(3600)))
+equal("login ends today", loginNotice("Your login expires today · run /login to renew"), .ends(midnight))
+equal("login ends tomorrow", loginNotice("Your login expires tomorrow · run /login to renew"), .ends(Calendar.current.date(byAdding: .day, value: 1, to: midnight)!))
+equal("login ends, time not understood", loginNotice("Your login expires soon · run /login to renew"), .unreadable)
+equal("no word of the login's end", loginNotice(""), .none)
+equal("expired is not expires", loginNotice("Login expired · run /login to renew"), .none)
 
 // MARK: Relay units
 
@@ -152,7 +200,13 @@ equal("both alert", twoCurrencies.watchedBalances(funded: []).count, 2)
 let noMoney = P.deepSeek(json(#"{"balance_infos":[{"currency":"USD","total_balance":"0.00"},{"currency":"CNY","total_balance":"0.00"}]}"#), now: now)!
 equal("nothing in either: one alert", noMoney.watchedBalances(funded: []).map(\.unit), [usd])
 equal("nothing left: the one that held money", noMoney.watchedBalances(funded: ["CNY"]).map(\.unit), [cny])
-equal("services with several currencies", QuotaSourceKind.allCases.filter { !$0.currencies.isEmpty }, [.deepSeek, .venice])
+equal("money seen earlier still counts", deepSeek.fundedCurrencies(known: ["USD"], keyMark: nil), ["USD", "CNY"])
+var otherKey = deepSeek
+otherKey.keyMark = "b"
+equal("not with another key", otherKey.fundedCurrencies(known: ["USD"], keyMark: "a"), ["CNY"])
+equal("so the empty currency of another account does not alert", otherKey.watchedBalances(funded: otherKey.fundedCurrencies(known: ["USD"], keyMark: "a")).map(\.unit), [cny])
+equal("with the same key it does", otherKey.watchedBalances(funded: otherKey.fundedCurrencies(known: ["USD"], keyMark: "b")).map(\.unit), [cny, usd])
+equal("services with several currencies", QuotaSourceKind.allCases.filter { !$0.currencies.isEmpty }, [.deepSeek, .deepSeekHarness, .venice])
 check("empty list", P.deepSeek(json(#"{"balance_infos":[]}"#), now: now) == nil)
 equal("Kimi", P.moonshot(json(#"{"code":0,"data":{"available_balance":49.58,"voucher_balance":46.5,"cash_balance":3}}"#), currency: "CNY", now: now)?.mainBalance?.remaining, 49.58)
 check("Kimi error", P.moonshot(json(#"{"error":{}}"#), currency: "CNY", now: now) == nil)
@@ -265,6 +319,31 @@ check("1970 is not a reset time", agy.windows[2].resetsAt == nil)
 check("Antigravity failed", P.antigravity(json(#"{"status":"ERROR","command":{"name":"usage","data":{"groups":[]}}}"#), now: now) == nil)
 let geminiDay = P.geminiQuota(json(#"{"buckets":[{"modelId":"gemini-3-pro","remainingFraction":0.6},{"modelId":"gemini-3-pro-x","remainingFraction":0.2},{"modelId":"gemini-3-flash","remainingFraction":1},{"modelId":"other","remainingFraction":0}]}"#), plan: nil, now: now)!
 equal("Gemini CLI: a family is as full as its fullest model", geminiDay.windows.map { "\($0.pool!) \(Int($0.usedPercentage))" }, ["Pro 80", "Flash 0"])
+// DeepSeek Harness's ~/.dsh/.credentials.yaml.
+func harnessKey(_ text: String) -> String? { P.harnessKey(json(text)) }
+let harnessFile = """
+version: 1
+refs:
+  XIAOMI_API_KEY: tp-other
+  DEEPSEEK_API_KEY: sk-mine
+records:
+  deepseek-account-platform/default:
+    kind: grant
+    payload:
+      token: account-token
+
+"""
+equal("Harness key", harnessKey(harnessFile), "sk-mine")
+equal("Harness key, Windows line ends", harnessKey(harnessFile.replacingOccurrences(of: "\n", with: "\r\n")), "sk-mine")
+equal("Harness key in double quotes", harnessKey("refs:\n  DEEPSEEK_API_KEY: \"sk-mine\" # mine\n"), "sk-mine")
+equal("Harness key in single quotes", harnessKey("refs:\n    DEEPSEEK_API_KEY: 'sk-mine'\n"), "sk-mine")
+equal("Harness key before a comment", harnessKey("refs: # keys\n# note\n\n  DEEPSEEK_API_KEY: sk-mine # mine\n"), "sk-mine")
+equal("signed in to the Harness with an account only", harnessKey("version: 1\nrecords:\n  deepseek-account-platform/default:\n    payload:\n      token: account-token\n"), nil)
+equal("a key of that name elsewhere is not it", harnessKey("version: 1\nrecords:\n  a/b:\n    env:\n      DEEPSEEK_API_KEY: sk-other\n"), nil)
+equal("nor one after the section", harnessKey("refs:\n  A: b\nrecords:\n  DEEPSEEK_API_KEY: sk-other\n"), nil)
+equal("nor a longer name", harnessKey("refs:\n  DEEPSEEK_API_KEY_2: sk-other\n"), nil)
+check("nothing that cannot be a key", ["", "''", "# none", "|", "two words", "sk-é", "\"sk-open", "*alias"].allSatisfy { harnessKey("refs:\n  DEEPSEEK_API_KEY: \($0)\n") == nil })
+
 equal("Gemini CLI login", P.geminiLogin(json(#"{"access_token":"t","expiry_date":1800000060000}"#), now: now), .success("t"))
 equal("Gemini CLI login ran out", P.geminiLogin(json(#"{"access_token":"t","expiry_date":1799999940000}"#), now: now), .failure(.needsLogin("gemini")))
 let geminiKey = P.geminiKey(json(#"{"models":[]}"#), now: now)!
@@ -481,6 +560,23 @@ equal("Gemini CLI's login refused", failure(await ask("geminiout", .geminiCLI, k
 equal("Gemini CLI's login", try? await ask("geminicli", .geminiCLI, key: "").get().windows.map(\.usedPercentage), [75])
 equal("an account Google no longer serves", failure(await ask("geminiold", .geminiCLI, key: "")), .geminiRetired)
 equal("Gemini CLI's file is untouched", try! Data(contentsOf: home.appendingPathComponent(".gemini/oauth_creds.json")), geminiFile)
+
+// DeepSeek with the key DeepSeek Harness keeps.
+func askHarness() async -> Result<QuotaSourceSnapshot, QuotaSourceError> { await ask("deepseek", .deepSeekHarness, key: "") }
+check("no Harness on this Mac", !QuotaSourceLocal(home: home).hasHarness)
+equal("no Harness, no key", failure(await askHarness()), .needsHarnessKey(refused: false))
+write(".dsh/.credentials.yaml", harnessFile.replacingOccurrences(of: "sk-mine", with: "sk-test"))
+let harnessBefore = try! Data(contentsOf: home.appendingPathComponent(".dsh/.credentials.yaml"))
+check("the Harness is found", QuotaSourceLocal(home: home).hasHarness)
+equal("DeepSeek with the Harness's key", try? await askHarness().get().mainBalance?.remaining, 110)
+equal("which key that was", try? await askHarness().get().keyMark, P.keyMark("sk-test"))
+check("told from another, without saying the key", P.keyMark("sk-test") != P.keyMark("sk-mine") && !P.keyMark("sk-test").contains("test"))
+equal("a key kxisland keeps needs no mark", try? await ask("deepseek", .deepSeek).get().keyMark, nil)
+equal("the Harness's file is untouched", try! Data(contentsOf: home.appendingPathComponent(".dsh/.credentials.yaml")), harnessBefore)
+write(".dsh/.credentials.yaml", harnessFile)
+equal("the Harness's key refused", failure(await askHarness()), .needsHarnessKey(refused: true))
+write(".dsh/.credentials.yaml", "version: 1\nrefs: {}\n")
+equal("a Harness without a key", failure(await askHarness()), .needsHarnessKey(refused: false))
 
 // Pretend Antigravity CLIs.
 func askAgy(_ name: String?) async -> Result<QuotaSourceSnapshot, QuotaSourceError> {

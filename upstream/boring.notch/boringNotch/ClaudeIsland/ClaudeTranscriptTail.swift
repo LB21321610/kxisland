@@ -19,15 +19,16 @@ struct ClaudeChatMessage: Identifiable, Equatable, Sendable {
 
 enum ClaudeTranscriptTail {
     /// The transcript file for a session: the hooks' path, else
-    /// ~/.claude/projects/*/<session id>.jsonl.
+    /// ~/.claude/projects/*/<session id>.jsonl (or where else Claude Code
+    /// keeps them). Not on the main thread: see `ClaudeCodeLookup.projectFolders`.
     static func transcriptURL(sessionID: String, knownPath: String?) -> URL? {
         let fm = FileManager.default
         if let knownPath, !knownPath.isEmpty, fm.fileExists(atPath: knownPath) {
             return URL(fileURLWithPath: knownPath)
         }
         guard sessionID.range(of: "^[A-Za-z0-9-]{8,64}$", options: .regularExpression) != nil else { return nil }
-        let projects = fm.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects", isDirectory: true)
-        let folders = (try? fm.contentsOfDirectory(at: projects, includingPropertiesForKeys: nil)) ?? []
+        let folders = ClaudeCodeLookup.projectFolders()
+            .flatMap { (try? fm.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) ?? [] }
         return folders
             .map { $0.appendingPathComponent("\(sessionID).jsonl") }
             .first { fm.fileExists(atPath: $0.path) }
@@ -43,7 +44,8 @@ enum ClaudeTranscriptTail {
 
     /// A Codex rollout file: the hooks' path, else
     /// ~/.codex/sessions/YYYY/MM/DD/rollout-*-<session id>.jsonl, searched
-    /// from the newest day.
+    /// from the newest day (or where else Codex keeps them). Not on the main
+    /// thread: see `ClaudeCodeLookup.codexHomes`.
     static func codexTranscriptURL(sessionID: String, knownPath: String?) -> URL? {
         let fm = FileManager.default
         if let knownPath, !knownPath.isEmpty, fm.fileExists(atPath: knownPath) {
@@ -53,9 +55,11 @@ enum ClaudeTranscriptTail {
         // Day folders newest first: a session being looked at is usually
         // recent, so this stops long before the whole tree is listed.
         let suffix = "-\(sessionID).jsonl"
-        for day in CodexQuotaLogReader.dayDirectories(root: CodexQuotaLogReader.sessionsRoot) {
-            if let url = CodexQuotaLogReader.rolloutFiles(in: day).first(where: { $0.lastPathComponent.hasSuffix(suffix) }) {
-                return url
+        for home in ClaudeCodeLookup.codexHomes() {
+            for day in CodexQuotaLogReader.dayDirectories(root: home.appendingPathComponent("sessions", isDirectory: true)) {
+                if let url = CodexQuotaLogReader.rolloutFiles(in: day).first(where: { $0.lastPathComponent.hasSuffix(suffix) }) {
+                    return url
+                }
             }
         }
         return nil

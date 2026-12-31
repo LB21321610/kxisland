@@ -68,8 +68,7 @@ extension CAAnimation {
     }
 }
 
-/// Pulsing four-point spark used as the Claude glyph (a raised hand while
-/// Claude needs you).
+/// Claude's mark, pulsing (a raised hand while Claude needs you).
 struct ClaudeSparkIcon: NSViewRepresentable {
     var isAttention: Bool = false
 
@@ -90,7 +89,7 @@ struct ClaudeSparkIcon: NSViewRepresentable {
 
         override func build(in layer: CALayer, scale: CGFloat) {
             let renderer = ImageRenderer(content:
-                Image(systemName: isAttention ? "hand.raised.fill" : "sparkle")
+                (isAttention ? Image(systemName: "hand.raised.fill") : Image("AIIcons/claude"))
                     .resizable()
                     .scaledToFit()
                     .foregroundStyle(isAttention ? ClaudeIslandStyle.attention : ClaudeIslandStyle.accent)

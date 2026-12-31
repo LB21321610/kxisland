@@ -114,23 +114,17 @@ final class ClaudeCostScanner: @unchecked Sendable {
     /// Rows older than this are dropped from the cache.
     static let keepDays = 31
 
-    let roots: [URL]
+    /// Found by the first scan, which is off the main thread: that may block.
+    private lazy var roots = findRoots()
+    private let findRoots: () -> [URL]
     let cacheURL: URL
     private var cache: CacheFile?
     /// De-duplicated rows of every file, from the last scan.
     private(set) var rows: [ClaudeCostRow] = []
 
-    init(roots: [URL], cacheURL: URL) {
-        self.roots = roots
+    init(roots: @autoclosure @escaping () -> [URL], cacheURL: URL) {
+        findRoots = roots
         self.cacheURL = cacheURL
-    }
-
-    static var defaultRoots: [URL] {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        return [
-            home.appendingPathComponent(".claude/projects", isDirectory: true),
-            home.appendingPathComponent(".config/claude/projects", isDirectory: true),
-        ]
     }
 
     static var defaultCacheURL: URL {

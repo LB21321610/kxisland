@@ -10,7 +10,7 @@
 
 import Foundation
 
-/// How the buddy is between two acts; each has its own picture, `buddy_<raw value>.png`.
+/// How the buddy is between two acts; each has its own picture, `<prefix of the skin><raw value>.png`.
 enum BuddyPose: String, CaseIterable {
     case standing
     /// Under its umbrella: rain now or soon.
@@ -70,10 +70,12 @@ enum BuddyPose: String, CaseIterable {
     }
 }
 
-/// One clip, `buddy_<raw value>.mov`. It starts and ends on the picture of a pose.
+/// One clip, `<prefix of the skin><raw value>.mov`. It starts and ends on the picture of a pose.
 enum BuddyAct: String, CaseIterable {
     // Whenever it feels like it.
     case pant, lick, dangle, gum, fly, yoyo, yawn, sneeze, peek, dance, lift, bungee, fish
+    // The same, but only the little fish does them (BuddyRepertoire): her goldfish mouth, the long high note, her microphone in the air, …
+    case goldfish, highNote = "highnote", toss = "mictoss", oops = "tongue", drink, teapot, beam
     // The weather.
     case rainIn = "rain_in", rainDrink = "rain_drink", rainBolt = "rain_bolt", rainOut = "rain_out"
     case snowIn = "snow_in", snowCatch = "snow_catch", snowHeap = "snow_heap", snowOut = "snow_out"
@@ -109,8 +111,7 @@ enum BuddyAct: String, CaseIterable {
         }
     }
 
-    var url: URL? { Bundle.main.url(forResource: "buddy_" + rawValue, withExtension: "mov") }
-
+    /// Of the little monster's clip, or the little fish's where it has none; other skins have their own (BuddyRepertoire).
     var length: TimeInterval {
         switch self {
         case .jamOff: 1.4
@@ -121,9 +122,9 @@ enum BuddyAct: String, CaseIterable {
         case .pant, .tuneOut: 2
         case .tuneIn, .workIn: 2.4
         case .lick, .wave: 2.5
-        case .sleepOut: 2.7
+        case .sleepOut, .oops: 2.7
         case .snowOut: 2.8
-        case .cheer, .rainIn, .workSpark, .workScratch: 3
+        case .cheer, .rainIn, .workSpark, .workScratch, .toss: 3
         case .rainOut: 3.1
         case .snowIn: 3.2
         case .workSweat: 3.4
@@ -131,19 +132,20 @@ enum BuddyAct: String, CaseIterable {
         case .peek, .rainDrink: 3.6
         case .rainBolt, .snowCatch, .snowHeap, .plug: 3.7
         case .yawn: 3.8
-        case .dizzy, .alarm: 3.9
+        case .dizzy, .alarm, .teapot, .beam: 3.9
         case .sneeze, .sleepIn: 4
         case .sleepDream: 4.1
         case .cold, .shades: 4.3
         case .flag, .workSmoke: 4.4
         case .coffee, .workCoffee: 4.5
-        case .yoyo, .wind, .tuneGuitar, .tuneDJ, .tuneSing: 4.6
+        case .yoyo, .wind, .tuneGuitar, .tuneDJ, .tuneSing, .highNote, .drink: 4.6
         case .dangle, .lowBattery: 4.7
         case .dance: 4.75
         case .santa: 4.8
         case .lift, .heat, .burger, .music: 4.9
         case .gum, .fly, .fireworks, .workDoze: 5
         case .bungee: 5.8
+        case .goldfish: 6.5
         case .fish: 7.1
         case .jamSpark, .jamCoffee, .jamDoze, .jamScratch, .jamIdea, .jamSweat, .jamSmoke: plain.length
         }
@@ -176,7 +178,7 @@ enum BuddyAct: String, CaseIterable {
     /// Much of it happens outside the notch, over whatever is there; so not too often.
     var isRoomy: Bool {
         switch self {
-        case .dangle, .fly, .yoyo, .sneeze, .lift, .bungee, .fish, .wind, .coffee, .fireworks: true
+        case .dangle, .fly, .yoyo, .sneeze, .lift, .bungee, .fish, .wind, .coffee, .fireworks, .beam: true
         default: false
         }
     }
@@ -353,9 +355,15 @@ struct BuddyPlanner {
     static let roomyGap: TimeInterval = 150
     /// Gone for longer than this: it waves when it wakes up.
     static let missedAfter: TimeInterval = 15 * 60
+    /// What happens waits this long for the act on show. A longer one (the little fish's whole dance) is broken off for it (`isCalled`).
+    static let patience: TimeInterval = 10
     /// None of the last few acts comes again.
     private static let memory = 5
 
+    /// What the skin it wears can do. Another skin forgets what only the last one could.
+    var repertoire = BuddyRepertoire.monster {
+        didSet { events.removeAll { !repertoire.has($0.act) } }
+    }
     private(set) var pose: BuddyPose = .standing
     private var due = Date.distantPast
     private var roomyAfter = Date.distantPast
@@ -368,8 +376,15 @@ struct BuddyPlanner {
 
     /// Something happened: `act` comes as soon as it can, or not at all.
     mutating func report(_ act: BuddyAct, now: Date, within: TimeInterval = 12) {
-        guard !events.contains(where: { $0.act == act }) else { return }
+        guard repertoire.has(act), !events.contains(where: { $0.act == act }) else { return }
         events.append((act, now.addingTimeInterval(within)))
+    }
+
+    /// Something cannot wait for the end of a long act: Claude works, music plays, or an event that would be too late.
+    /// Weather and sleep can wait, and so does whoever comes closer to watch.
+    func isCalled(_ world: BuddyWorld, now: Date) -> Bool {
+        (world.pose != pose && (world.pose.isAtLaptop || world.pose.hasHeadphones))
+            || events.contains { $0.until >= now && ![.wave, .dizzy].contains($0.act) }
     }
 
     /// Nobody can see it: the right pose, without a show.
@@ -389,7 +404,7 @@ struct BuddyPlanner {
         if world.pose != pose {
             // Work is over, and there is something to celebrate: in one go.
             var acts = events.contains { $0.act == .cheer } ? pose.leave + [.cheer] + world.pose.enter : pose.way(to: world.pose)
-            if let asleepSince, world.pose == .standing, now.timeIntervalSince(asleepSince) >= Self.missedAfter { acts.append(.wave) }
+            if let asleepSince, world.pose == .standing, repertoire.has(.wave), now.timeIntervalSince(asleepSince) >= Self.missedAfter { acts.append(.wave) }
             move(to: world.pose, now: now)
             return start(acts, now: now, pause: 7...12, using: &random)
         }
@@ -405,9 +420,9 @@ struct BuddyPlanner {
     /// How much it feels like doing this now; 0: not at all.
     static func weight(_ act: BuddyAct, in world: BuddyWorld) -> Double {
         switch act {
-        case .pant: 3
-        case .lick: 2
-        case .dangle, .gum, .fly, .yoyo, .sneeze, .peek, .dance, .lift, .bungee, .fish: 1
+        case .pant, .goldfish: 3
+        case .lick, .highNote: 2
+        case .dangle, .gum, .fly, .yoyo, .sneeze, .peek, .dance, .lift, .bungee, .fish, .toss, .oops, .drink, .teapot, .beam: 1
         case .yawn: world.isNight ? 4 : 1
         case .rainDrink, .snowCatch, .snowHeap, .sleepDream: 1
         case .rainBolt: world.sky?.thunder == true ? 3 : 0.5
@@ -429,7 +444,7 @@ struct BuddyPlanner {
 
     private mutating func start(_ acts: [BuddyAct], now: Date, pause: ClosedRange<Double> = Self.pause,
                                 using random: inout some RandomNumberGenerator) -> [BuddyAct] {
-        let end = now.addingTimeInterval(acts.reduce(0) { $0 + $1.length })
+        let end = now.addingTimeInterval(acts.reduce(0) { $0 + repertoire.length(of: $1) })
         due = end.addingTimeInterval(.random(in: pause, using: &random))
         if acts.contains(where: \.isRoomy) { roomyAfter = end.addingTimeInterval(Self.roomyGap) }
         news.subtract(acts)
@@ -445,7 +460,7 @@ struct BuddyPlanner {
 
     private func pick(_ world: BuddyWorld, now: Date, using random: inout some RandomNumberGenerator) -> BuddyAct? {
         var acts = BuddyAct.allCases.filter { act in
-            Self.weight(act, in: world) > 0 && act.start == act.end && (act.start == pose || (act.start == .standing && !pose.isOccupied))
+            repertoire.has(act) && Self.weight(act, in: world) > 0 && act.start == act.end && (act.start == pose || (act.start == .standing && !pose.isOccupied))
                 && (now >= roomyAfter || !act.isRoomy)
         }
         if acts.contains(where: news.contains) {

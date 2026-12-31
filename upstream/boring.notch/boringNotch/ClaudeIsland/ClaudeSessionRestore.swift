@@ -23,12 +23,12 @@ enum ClaudeSessionRestore {
 
     static let maxAge: TimeInterval = 86_400
 
-    /// Reads the Open Island Claude registry and recent transcripts under
-    /// `~/.claude/projects`. Blocking; call from a background task.
+    /// Reads the Open Island Claude registry and recent transcripts (see
+    /// `ClaudeCodeLookup.projectFolders`). Blocking; call from a background task.
     static func load(
         now: Date = .now,
         registry: ClaudeSessionRegistry = ClaudeSessionRegistry(),
-        discovery: ClaudeTranscriptDiscovery = ClaudeTranscriptDiscovery()
+        discovery: ClaudeTranscriptDiscovery = ClaudeTranscriptDiscovery(rootURLs: ClaudeCodeLookup.projectFolders())
     ) -> Payload {
         let cutoff = now.addingTimeInterval(-maxAge)
         let records = ((try? registry.load()) ?? [])

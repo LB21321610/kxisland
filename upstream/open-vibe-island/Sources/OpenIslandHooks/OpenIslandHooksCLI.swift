@@ -15,6 +15,7 @@ struct OpenIslandHooksCLI {
         case factory
         case droid
         case codebuddy
+        case workbuddy
         case cursor
         case gemini
         case kimi
@@ -24,7 +25,7 @@ struct OpenIslandHooksCLI {
 
         var isClaudeFormat: Bool {
             switch self {
-            case .claude, .qoder, .qwen, .factory, .droid, .codebuddy, .kimi, .zcode:
+            case .claude, .qoder, .qwen, .factory, .droid, .codebuddy, .workbuddy, .kimi, .zcode:
                 return true
             case .codex, .cursor, .gemini, .grok, .hermes:
                 return false
@@ -70,9 +71,12 @@ struct OpenIslandHooksCLI {
                 if let output = try CodexHookOutputEncoder.standardOutput(for: response) {
                     writeStdout(output)
                 }
-            case .claude, .qoder, .qwen, .factory, .droid, .codebuddy, .kimi, .zcode:
+            case .claude, .qoder, .qwen, .factory, .droid, .codebuddy, .workbuddy, .kimi, .zcode:
+                let claudeInput = source == .workbuddy
+                    ? WorkBuddyHookInput.completed(input, environment: ProcessInfo.processInfo.environment)
+                    : input
                 var payload = try decoder
-                    .decode(ClaudeHookPayload.self, from: input)
+                    .decode(ClaudeHookPayload.self, from: claudeInput)
                     .withRuntimeContext(environment: ProcessInfo.processInfo.environment)
                 payload.terminalApp = payload.terminalApp ?? HostAppResolver.hostAppName()
                 payload.hookSource = sourceString

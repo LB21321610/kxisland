@@ -21,6 +21,26 @@ struct ClaudeTranscriptDiscoveryTests {
         return (ClaudeTranscriptDiscovery(rootURL: root), root)
     }
 
+    /// kxisland: the limit counts the newest transcripts of all folders together.
+    @Test
+    func severalRootsShareOneLimit() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("open-island-roots-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: base) }
+        let now = Date()
+        for (root, id, age) in [("a", "session-old", 300.0), ("a", "session-new", 10), ("b", "session-mid", 100)] {
+            let folder = base.appendingPathComponent(root)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let file = folder.appendingPathComponent("\(id).jsonl")
+            try #"{"type":"attachment","sessionId":"\#(id)","cwd":"/Users/test/project"}"#.write(to: file, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.modificationDate: now.addingTimeInterval(-age)], ofItemAtPath: file.path)
+        }
+
+        let discovery = ClaudeTranscriptDiscovery(
+            rootURLs: ["a", "missing", "b"].map { base.appendingPathComponent($0) }, maxFiles: 2
+        )
+        #expect(Set(discovery.discoverRecentSessions(now: now).map(\.id)) == ["session-new", "session-mid"])
+    }
+
     @Test
     func desktopEntrypointTagsSessionAsClaudeApp() throws {
         let line = #"{"type":"attachment","sessionId":"abc12345","cwd":"/Users/test/project","entrypoint":"claude-desktop","timestamp":"2026-07-22T18:00:00Z"}"#

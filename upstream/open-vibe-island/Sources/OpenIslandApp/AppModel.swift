@@ -525,16 +525,17 @@ final class AppModel {
 
     /// Wire up resolution callbacks so Watch/iPhone actions flow back to the bridge.
     private func setupWatchRelayCallbacks(_ relay: WatchNotificationRelay) {
-        relay.onResolvePermission = { [weak self] sessionID, approved in
+        relay.onResolvePermission = { [weak self] sessionID, requestID, approved in
             Task { @MainActor [weak self] in
-                self?.approvePermission(for: sessionID, approved: approved)
+                self?.approvePermission(for: sessionID, requestID: UUID(uuidString: requestID), approved: approved)
             }
         }
 
-        relay.onAnswerQuestion = { [weak self] sessionID, answer in
+        relay.onAnswerQuestion = { [weak self] sessionID, requestID, answer in
             Task { @MainActor [weak self] in
                 self?.answerQuestion(
                     for: sessionID,
+                    requestID: UUID(uuidString: requestID),
                     answer: QuestionPromptResponse(answer: answer)
                 )
             }
@@ -1367,7 +1368,11 @@ final class AppModel {
         }
 
         send(
-            .resolvePermission(sessionID: session.id, resolution: permissionResolution(for: approved)),
+            .resolvePermission(
+                sessionID: session.id,
+                requestID: session.permissionRequest?.id,
+                resolution: permissionResolution(for: approved)
+            ),
             userMessage: approved
                 ? "Approving permission for \(session.title)."
                 : "Denying permission for \(session.title)."
@@ -1380,7 +1385,11 @@ final class AppModel {
         }
 
         send(
-            .answerQuestion(sessionID: session.id, response: QuestionPromptResponse(answer: answer)),
+            .answerQuestion(
+                sessionID: session.id,
+                requestID: session.questionPrompt?.id,
+                response: QuestionPromptResponse(answer: answer)
+            ),
             userMessage: "Sending answer \"\(answer)\" for \(session.title)."
         )
     }
@@ -1436,8 +1445,11 @@ final class AppModel {
         }
     }
 
-    func approvePermission(for sessionID: String, approved: Bool) {
-        guard let session = state.session(id: sessionID) else {
+    /// `requestID` is the request the answer was given to: when the session
+    /// waits on another one by now, nothing is answered.
+    func approvePermission(for sessionID: String, requestID: UUID?, approved: Bool) {
+        guard let session = state.session(id: sessionID),
+              session.permissionRequest?.id == requestID else {
             return
         }
 
@@ -1448,15 +1460,16 @@ final class AppModel {
         refreshOverlayPlacementIfVisible()
 
         send(
-            .resolvePermission(sessionID: session.id, resolution: resolution),
+            .resolvePermission(sessionID: session.id, requestID: requestID, resolution: resolution),
             userMessage: approved
                 ? "Approving permission for \(session.title)."
                 : "Denying permission for \(session.title)."
         )
     }
 
-    func approvePermission(for sessionID: String, action: ApprovalAction) {
-        guard let session = state.session(id: sessionID) else {
+    func approvePermission(for sessionID: String, requestID: UUID?, action: ApprovalAction) {
+        guard let session = state.session(id: sessionID),
+              session.permissionRequest?.id == requestID else {
             return
         }
 
@@ -1481,7 +1494,7 @@ final class AppModel {
         refreshOverlayPlacementIfVisible()
 
         send(
-            .resolvePermission(sessionID: session.id, resolution: resolution),
+            .resolvePermission(sessionID: session.id, requestID: requestID, resolution: resolution),
             userMessage: message
         )
     }
@@ -1492,8 +1505,9 @@ final class AppModel {
         synchronizeSelection()
     }
 
-    func answerQuestion(for sessionID: String, answer: QuestionPromptResponse) {
-        guard let session = state.session(id: sessionID) else {
+    func answerQuestion(for sessionID: String, requestID: UUID?, answer: QuestionPromptResponse) {
+        guard let session = state.session(id: sessionID),
+              session.questionPrompt?.id == requestID else {
             return
         }
 
@@ -1503,7 +1517,7 @@ final class AppModel {
         refreshOverlayPlacementIfVisible()
 
         send(
-            .answerQuestion(sessionID: session.id, response: answer),
+            .answerQuestion(sessionID: session.id, requestID: requestID, response: answer),
             userMessage: "Sending answer for \(session.title)."
         )
     }

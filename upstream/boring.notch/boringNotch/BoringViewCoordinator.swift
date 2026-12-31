@@ -50,7 +50,9 @@ struct ExpandedItem {
 class BoringViewCoordinator: ObservableObject {
     static let shared = BoringViewCoordinator()
 
-    @Published var currentView: NotchViews = .home
+    @Published var currentView: NotchViews = .home {
+        didSet { if currentView != .shelf { tabBeforeDrag = nil } } // kxisland: left the shelf a drag had opened
+    }
     @Published var helloAnimationRunning: Bool = false
     private var sneakPeekDispatch: DispatchWorkItem?
     private var expandingViewDispatch: DispatchWorkItem?
@@ -304,5 +306,72 @@ class BoringViewCoordinator: ObservableObject {
     
     func showEmpty() {
         currentView = .home
+    }
+
+    // MARK: - kxisland: the tab after the notch closes
+
+    /// Opened again within this time, the notch is still on the tab it closed on.
+    private static let keepsTabFor: Duration = .seconds(10)
+    private var tabResetTask: Task<Void, Never>?
+    private var lastClosedAt: ContinuousClock.Instant?
+
+    /// The tab a card or a drag takes the place of for a while.
+    struct ReplacedTab {
+        fileprivate let view: NotchViews
+        /// When the notch had closed on it; nil when the notch was open.
+        fileprivate let closedAt: ContinuousClock.Instant?
+    }
+
+    /// Set while the shelf shows only because something was dragged to the notch.
+    private var tabBeforeDrag: ReplacedTab?
+
+    /// Where the notch opens when no tab is kept: the shelf if it contains
+    /// files and the user enables openShelfByDefault, otherwise Home.
+    private var firstView: NotchViews {
+        Defaults[.boringShelf] && !ShelfStateViewModel.shared.isEmpty && Defaults[.openShelfByDefault] ? .shelf : .home
+    }
+
+    /// "Remember last tab" is on, and no files on the shelf come first.
+    private var remembersTab: Bool { openLastTabByDefault && firstView == .home }
+
+    func replacedTab(notchIsOpen: Bool) -> ReplacedTab {
+        ReplacedTab(view: currentView, closedAt: notchIsOpen ? nil : lastClosedAt)
+    }
+
+    /// The tab to go back to: the replaced one, unless its time ran out meanwhile.
+    func view(for tab: ReplacedTab) -> NotchViews {
+        guard let closedAt = tab.closedAt, !remembersTab else { return tab.view }
+        return closedAt.duration(to: .now) < Self.keepsTabFor ? tab.view : firstView
+    }
+
+    /// Something is dragged to the notch. Call before opening it.
+    func showShelfForDrag(notchIsOpen: Bool) {
+        guard currentView != .shelf else { return }
+        let tab = replacedTab(notchIsOpen: notchIsOpen)
+        currentView = .shelf
+        tabBeforeDrag = tab
+    }
+
+    /// Something was dropped: the shelf is now the tab in use.
+    func dropped() { tabBeforeDrag = nil }
+
+    /// Nothing was dropped: back to the tab the shelf took the place of.
+    func dragLeft() {
+        if let tab = tabBeforeDrag { currentView = view(for: tab) }
+        tabBeforeDrag = nil
+    }
+
+    func notchClosed() {
+        tabResetTask?.cancel()
+        dragLeft()
+        lastClosedAt = .now
+        currentView = NotchTabsModel.shared.remembered(currentView) // not a tab that is off
+        tabResetTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.keepsTabFor)
+            // Open again, here or on another display: its next close starts over.
+            guard let self, !Task.isCancelled, !self.remembersTab,
+                  !ClaudeNotchRegistry.shared.viewModels.contains(where: { $0.notchState == .open }) else { return }
+            self.currentView = self.firstView
+        }
     }
 }

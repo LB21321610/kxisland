@@ -55,8 +55,14 @@ public enum ClaudeUsageLoader {
         try load(from: [defaultCacheURL, legacyCacheURL])
     }
 
-    public static func load(from url: URL) throws -> ClaudeUsageSnapshot? {
+    /// kxisland: a file of another user is ignored. /tmp is shared, so it can
+    /// hold the usage of whoever's status line script made the file first.
+    public static func load(from url: URL, ownedBy user: uid_t = getuid()) throws -> ClaudeUsageSnapshot? {
         guard FileManager.default.fileExists(atPath: url.path) else {
+            return nil
+        }
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        guard (attributes?[.ownerAccountID] as? NSNumber)?.uint32Value == user else {
             return nil
         }
 
@@ -66,7 +72,6 @@ public enum ClaudeUsageLoader {
             return nil
         }
 
-        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
         let cachedAt = attributes?[.modificationDate] as? Date
         let snapshot = ClaudeUsageSnapshot(
             fiveHour: usageWindow(for: "five_hour", in: payload),

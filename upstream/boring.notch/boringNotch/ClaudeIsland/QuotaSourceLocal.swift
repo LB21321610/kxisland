@@ -5,7 +5,8 @@
 //  kxisland: the AI services whose own command-line tool is logged in on this
 //  Mac: Grok CLI and Gemini CLI (their login files are read, never written or
 //  renewed), Grok Build 2, whose `cursor::session` is asked with the documented
-//  `grok usage --json`, and Antigravity CLI, which is asked with its documented
+//  `grok usage --json`, DeepSeek Harness, whose saved API key is read the same
+//  way, and Antigravity CLI, which is asked with its documented
 //  `agy usage --json`. Google's terms do not allow other apps to use
 //  Antigravity's login, so that one is never read. Nothing here is logged.
 //
@@ -30,6 +31,18 @@ struct QuotaSourceLocal: Sendable {
     func geminiToken(now: Date = Date()) -> Result<String, QuotaSourceError> {
         guard let data = read(".gemini/oauth_creds.json") else { return .failure(.needsLogin("gemini")) }
         return QuotaSourceParser.geminiLogin(data, now: now)
+    }
+
+    private static let harnessFile = ".dsh/.credentials.yaml"
+
+    /// Whether DeepSeek Harness was set up on this Mac; its file is not opened.
+    var hasHarness: Bool {
+        FileManager.default.fileExists(atPath: home.appendingPathComponent(Self.harnessFile).path)
+    }
+
+    func harnessKey() -> Result<String, QuotaSourceError> {
+        guard let key = read(Self.harnessFile).flatMap(QuotaSourceParser.harnessKey) else { return .failure(.needsHarnessKey(refused: false)) }
+        return .success(key)
     }
 
     private func read(_ path: String) -> Data? {

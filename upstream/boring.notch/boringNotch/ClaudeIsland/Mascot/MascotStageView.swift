@@ -61,6 +61,8 @@ final class MascotPlayback {
     private var looper: AVPlayerLooper?
     private var readyObservation: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
+    private var clock: CALayer?
+    private var rateObserver: NSObjectProtocol?
     private var giveUp: Task<Void, Never>?
     private var onReady: (() -> Void)?
     private var onEnd: (() -> Void)?
@@ -114,6 +116,32 @@ final class MascotPlayback {
         }
     }
 
+    /// A layer whose animations run on the time of a clip that does not loop. (An AVSynchronizedLayer stays on the time of the screen here.)
+    func makeClock() -> CALayer {
+        let clock = CALayer()
+        clock.speed = 0
+        self.clock = clock
+        return clock
+    }
+
+    /// From now on the clock follows the clip: when it starts, at its rate, and when it stops.
+    private func startClock() {
+        guard let clock, rateObserver == nil, let timebase = player.currentItem?.timebase else { return }
+        func set() {
+            let now = CACurrentMediaTime()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            clock.speed = Float(CMTimebaseGetRate(timebase))
+            clock.beginTime = now
+            clock.timeOffset = CMSyncConvertTime(CMTime(seconds: now, preferredTimescale: 1_000_000_000), from: CMClockGetHostTimeClock(), to: timebase).seconds
+            CATransaction.commit()
+        }
+        rateObserver = NotificationCenter.default.addObserver(
+            forName: Notification.Name(kCMTimebaseNotification_EffectiveRateChanged as String), object: timebase, queue: .main
+        ) { _ in MainActor.assumeIsolated(set) }
+        set()
+    }
+
     /// `rate`: 2 is twice as fast.
     func play(rate: Float = 1) { rate == 1 ? player.play() : player.playImmediately(atRate: rate) }
     func pause() { player.pause() }
@@ -123,6 +151,8 @@ final class MascotPlayback {
         readyObservation = nil
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         endObserver = nil
+        if let rateObserver { NotificationCenter.default.removeObserver(rateObserver) }
+        rateObserver = nil
         onReady = nil
         onEnd = nil
         looper?.disableLooping()
@@ -132,6 +162,7 @@ final class MascotPlayback {
     }
 
     private func ready() {
+        startClock()
         let action = onReady
         onReady = nil
         action?()

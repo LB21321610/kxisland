@@ -235,6 +235,9 @@ struct SportsGame: Codable, Equatable, Identifiable, Sendable {
         return nil
     }
 
+    /// Index of the side that won, nil until the game is over.
+    var winner: Int? { state == .final ? leader : nil }
+
     /// The closed notch needs two sides, or a leader with a lap or round.
     var canShowClosed: Bool {
         guard state != .cancelled, state != .postponed else { return false }

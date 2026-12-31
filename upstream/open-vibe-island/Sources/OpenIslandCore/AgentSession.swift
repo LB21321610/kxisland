@@ -9,6 +9,7 @@ public enum AgentTool: String, CaseIterable, Codable, Sendable {
     case qwenCode
     case factory
     case codebuddy
+    case workbuddy
     case cursor
     case kimiCLI
     case grokBuild
@@ -35,6 +36,8 @@ public enum AgentTool: String, CaseIterable, Codable, Sendable {
             "Factory"
         case .codebuddy:
             "CodeBuddy"
+        case .workbuddy:
+            "WorkBuddy"
         case .cursor:
             "Cursor"
         case .kimiCLI:
@@ -70,6 +73,8 @@ public enum AgentTool: String, CaseIterable, Codable, Sendable {
             "FACTORY"
         case .codebuddy:
             "CODEBUDDY"
+        case .workbuddy:
+            "WORKBUDDY"
         case .cursor:
             "CURSOR"
         case .kimiCLI:
@@ -89,7 +94,7 @@ public enum AgentTool: String, CaseIterable, Codable, Sendable {
 
     public var isClaudeCodeFork: Bool {
         switch self {
-        case .claudeCode, .qoder, .qwenCode, .factory, .codebuddy, .kimiCLI:
+        case .claudeCode, .qoder, .qwenCode, .factory, .codebuddy, .workbuddy, .kimiCLI:
             true
         default:
             false
@@ -111,6 +116,7 @@ public enum AgentTool: String, CaseIterable, Codable, Sendable {
         case .qwenCode:   "#c084fc"
         case .factory:    "#6e9fff"
         case .codebuddy:  "#fca5a5"
+        case .workbuddy:  "#01c886"
         case .kimiCLI:    "#fde047"
         case .grokBuild:  "#22d3ee"
         case .pi:         "#a3e635"

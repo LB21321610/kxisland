@@ -58,6 +58,7 @@
 //  makes up the weather, time and battery, "buddy:look:<x>,<y>" moves the pointer for it
 //  (points of its canvas), "buddy:pet:<name>" plays the preview in Settings.
 //  "buddy:medals" logs earned medals; "buddy:medals:reset" clears them.
+//  "buddy:days:30" makes it the 30th day together (0 forgets all), "buddy:wear:cap,heart" puts pieces on or takes them off.
 //  "settingstap:<x>,<y>" clicks in the Settings window, "settingsmove:<x>,<y>" moves the pointer
 //  there (points from its top left), "settingsscroll:<x>,<y>,<points>" turns the wheel there, "settingslook:dark|light", "settingsesc" presses Escape in it,
 //  "settingsgrab:<file>" saves what it looks like now, "settingsfilm:<seconds>:<dir>" as fast as it can, named by milliseconds.
@@ -202,7 +203,7 @@ enum ClaudeIslandDebugControl {
             // The "Answer in Codex" button of the Codex request being shown.
             let model = ClaudeIslandModel.shared
             if let session = ClaudePopoutController.shared.displayedRequest(in: model.state), let request = session.permissionRequest {
-                model.handBackToCodex(sessionID: session.id, requestID: request.id)
+                model.handBack(sessionID: session.id, requestID: request.id)
             }
             return
         }
@@ -246,11 +247,13 @@ enum ClaudeIslandDebugControl {
         }
         if command == "codexhooks:install" || command == "codexhooks:uninstall" || command == "codexhooks:status" {
             // Same as the Codex section's buttons in Settings.
-            let setup = CodexHookSetup.shared
-            if command == "codexhooks:install" { setup.install() }
-            if command == "codexhooks:uninstall" { setup.uninstall() }
-            setup.refresh()
-            ClaudeIslandModel.logger.notice("debug \(command, privacy: .public) installed=\(setup.isInstalled, privacy: .public) feature=\(setup.status?.featureFlagEnabled ?? false, privacy: .public) message=\(setup.lastMessage ?? "-", privacy: .public) error=\(setup.lastError ?? "-", privacy: .public)")
+            Task {
+                let setup = CodexHookSetup.shared
+                if command == "codexhooks:install" { await setup.install() }
+                if command == "codexhooks:uninstall" { setup.uninstall() }
+                setup.refresh()
+                ClaudeIslandModel.logger.notice("debug \(command, privacy: .public) installed=\(setup.isInstalled, privacy: .public) folders=\(setup.installed.count, privacy: .public)/\(setup.directories.count, privacy: .public) message=\(setup.lastMessage ?? "-", privacy: .public) error=\(setup.lastError ?? "-", privacy: .public)")
+            }
             return
         }
         if command.hasPrefix("quota:sources:") {

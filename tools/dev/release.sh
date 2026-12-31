@@ -10,6 +10,7 @@
 #   notes.md: release notes shown in the update window and on GitHub (Markdown).
 #   -y: publish without asking.
 #        KX_N=20 release.sh <notes.md>  skip ahead to kx.20; must be higher than the last kx tag.
+#        KX_N=23.1 release.sh <notes.md>  a small release after kx.23; the next one is kx.24 again.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SPARKLE_BIN="$ROOT/build/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin"
@@ -34,11 +35,13 @@ REPO=$(git remote get-url origin | sed -E 's#(git@github.com:|https://github.com
 BASE_VERSION=$(grep -m1 'MARKETING_VERSION = ' "$PBX" | sed 's/.*= *//; s/;.*//')
 BASE_BUILD=$(grep -m1 'CURRENT_PROJECT_VERSION = ' "$PBX" | sed 's/.*= *//; s/;.*//')
 LAST_N=$(git ls-remote --tags origin "v$BASE_VERSION-kx.*" | sed -E "s#.*refs/tags/v$BASE_VERSION-kx\.##; s#\^\{\}##" \
-  | { grep -E '^[0-9]+$' || true; } | sort -n | tail -1)
-N="${KX_N:-$(( ${LAST_N:-0} + 1 ))}"
+  | { grep -E '^[0-9]+(\.[0-9]+)?$' || true; } | sort -V | tail -1)
+LAST_N="${LAST_N:-0}"
+N="${KX_N:-$(( ${LAST_N%%.*} + 1 ))}"
 # Sparkle only offers a higher build number, so an older or used N would reach nobody.
-[[ "$N" =~ ^[1-9][0-9]*$ ]] || { echo "KX_N must be a number without leading zeros"; exit 1; }
-[ "$N" -gt "${LAST_N:-0}" ] || { echo "KX_N=$N is not higher than the last release, kx.${LAST_N:-0}"; exit 1; }
+[[ "$N" =~ ^[1-9][0-9]*(\.[1-9][0-9]*)?$ ]] || { echo "KX_N must be a number without leading zeros, or one like 23.1"; exit 1; }
+[ "$N" != "$LAST_N" ] && [ "$(printf '%s\n' "$LAST_N" "$N" | sort -V | tail -1)" = "$N" ] \
+  || { echo "KX_N=$N is not higher than the last release, kx.$LAST_N"; exit 1; }
 TAG="v$BASE_VERSION-kx.$N"; SHORT="$BASE_VERSION-kx.$N"; BUILD="$BASE_BUILD.$N"
 echo "release: $TAG (CFBundleVersion $BUILD) from ${HEAD_SHA:0:8} to $REPO"
 
@@ -68,7 +71,7 @@ gh release create "$TAG" "$DMG" "$WORK/appcast.xml" -R "$REPO" --target "$HEAD_S
 # would publish the next version, so nothing below may fail without saying that.
 not_verified() {
   echo "$TAG IS published, but the check failed: $1"
-  echo "Do not run release.sh again (it would publish kx.$((N + 1))). Look at https://github.com/$REPO/releases/tag/$TAG"
+  echo "Do not run release.sh again (without KX_N it would publish kx.$(( ${N%%.*} + 1 ))). Look at https://github.com/$REPO/releases/tag/$TAG"
   exit 1
 }
 # "latest" and the CDN can lag behind a new release: up to 10 tries, 15 s apart.

@@ -11,24 +11,47 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
             .appendingPathComponent(".claude/projects", isDirectory: true)
     }
 
-    private let rootURL: URL
+    private let rootURLs: [URL]
     private let fileManager: FileManager
     private let maxAge: TimeInterval
     private let maxFiles: Int
 
-    public init(
+    public convenience init(
         rootURL: URL = ClaudeTranscriptDiscovery.defaultRootURL,
         fileManager: FileManager = .default,
         maxAge: TimeInterval = 86_400,
         maxFiles: Int = 40
     ) {
-        self.rootURL = rootURL
+        self.init(rootURLs: [rootURL], fileManager: fileManager, maxAge: maxAge, maxFiles: maxFiles)
+    }
+
+    /// kxisland: the newest `maxFiles` transcripts of all folders together.
+    public init(
+        rootURLs: [URL],
+        fileManager: FileManager = .default,
+        maxAge: TimeInterval = 86_400,
+        maxFiles: Int = 40
+    ) {
+        self.rootURLs = rootURLs
         self.fileManager = fileManager
         self.maxAge = maxAge
         self.maxFiles = maxFiles
     }
 
     public func discoverRecentSessions(now: Date = .now) -> [AgentSession] {
+        let cutoff = now.addingTimeInterval(-maxAge)
+        let candidates = rootURLs.flatMap { recentTranscripts(in: $0, since: cutoff) }
+
+        let sortedCandidates = candidates
+            .sorted { $0.modifiedAt > $1.modifiedAt }
+            .prefix(maxFiles)
+
+        return sortedCandidates.compactMap { candidate in
+            parseSession(at: candidate.fileURL, fallbackUpdatedAt: candidate.modifiedAt)
+        }
+    }
+
+    private func recentTranscripts(in rootURL: URL, since cutoff: Date) -> [Candidate] {
         guard fileManager.fileExists(atPath: rootURL.path),
               let enumerator = fileManager.enumerator(
                 at: rootURL,
@@ -38,7 +61,6 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
             return []
         }
 
-        let cutoff = now.addingTimeInterval(-maxAge)
         var candidates: [Candidate] = []
 
         for case let fileURL as URL in enumerator {
@@ -57,13 +79,7 @@ public final class ClaudeTranscriptDiscovery: @unchecked Sendable {
             candidates.append(Candidate(fileURL: fileURL, modifiedAt: modifiedAt))
         }
 
-        let sortedCandidates = candidates
-            .sorted { $0.modifiedAt > $1.modifiedAt }
-            .prefix(maxFiles)
-
-        return sortedCandidates.compactMap { candidate in
-            parseSession(at: candidate.fileURL, fallbackUpdatedAt: candidate.modifiedAt)
-        }
+        return candidates
     }
 
     private func parseSession(at fileURL: URL, fallbackUpdatedAt: Date) -> AgentSession? {

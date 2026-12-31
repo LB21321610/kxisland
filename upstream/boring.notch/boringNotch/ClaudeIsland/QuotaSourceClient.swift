@@ -108,6 +108,15 @@ final class QuotaSourceClient: NSObject, URLSessionTaskDelegate, @unchecked Send
 
         case .deepSeek:
             return try parsed(Parser.deepSeek(try await ask("/user/balance"), now: Date()))
+        case .deepSeekHarness:
+            let key = try local.harnessKey().get()
+            do {
+                var snapshot = Parser.deepSeek(try await get(base, "/user/balance", key: key), now: Date())
+                snapshot?.keyMark = Parser.keyMark(key)
+                return try parsed(snapshot)
+            } catch QuotaSourceError.unauthorized {
+                throw QuotaSourceError.needsHarnessKey(refused: true)
+            }
         case .moonshotCN, .moonshotGlobal:
             return try parsed(Parser.moonshot(try await ask("/v1/users/me/balance"), currency: kind == .moonshotCN ? "CNY" : "USD", now: Date()))
         case .miMoAPI:

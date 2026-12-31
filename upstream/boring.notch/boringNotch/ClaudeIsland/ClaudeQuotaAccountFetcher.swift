@@ -59,8 +59,22 @@ enum ClaudeQuotaAccountStatus: Equatable {
     }
 }
 
-/// Paid usage beyond the plan ("extra usage"). Amounts are in dollars (the
-/// endpoint sends cents). kxisland's own type: `ClaudeUsageSnapshot` belongs to
+/// Claude Code's login ends soon: from 3 days before, like Claude Code's own notice.
+enum ClaudeLoginExpiryNotice {
+    static let lead: TimeInterval = 3 * 86_400
+
+    static func text(expiresAt: Date?, now: Date) -> String? {
+        guard let left = expiresAt?.timeIntervalSince(now), left > 0, left <= lead else { return nil }
+        guard left > 86_400 else {
+            return String(localized: "Claude Code login expires within 24 hours: run /login in Claude Code to renew")
+        }
+        return String(localized: "Claude Code login expires in \(Int((left / 86_400).rounded(.up))) days: run /login in Claude Code to renew")
+    }
+}
+
+/// Paid usage beyond the plan ("extra usage"). Amounts are in dollars, or in
+/// `currency` when it is another one (the endpoint sends its smallest unit:
+/// cents). kxisland's own type: `ClaudeUsageSnapshot` belongs to
 /// open-vibe-island and is left alone.
 struct ClaudeExtraUsage: Equatable, Sendable {
     let isEnabled: Bool
@@ -75,6 +89,18 @@ struct ClaudeExtraUsage: Equatable, Sendable {
             return usedDollars / limitDollars * 100
         }
         return utilization
+    }
+
+    /// How many of the smallest unit make one of the currency (ISO 4217).
+    /// NumberFormatter's decimals are for showing: none for forints, which do
+    /// have a smaller unit.
+    static func smallestUnits(in currency: String?) -> Double {
+        switch currency?.uppercased() {
+        case "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG",
+             "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF": return 1
+        case "BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND": return 1000
+        default: return 100
+        }
     }
 }
 
@@ -91,6 +117,9 @@ struct ClaudeQuotaAccountToken: Sendable {
     /// plan advisor. Not secret; the token itself is never logged or stored.
     var subscriptionType: String? = nil
     var rateLimitTier: String? = nil
+    /// When the login itself ends and only /login helps (`expiresAt` is the
+    /// token's, which Claude Code renews by itself).
+    var loginExpiresAt: Date? = nil
     /// When Claude Code had last written the Keychain item as this was read.
     /// Another date now: a renewed login, or another account.
     var keychainModifiedAt: Date? = nil
@@ -134,8 +163,14 @@ enum ClaudeQuotaAccountFetcher {
     /// way), so it keeps working without a dialog after Claude Code renews the
     /// login; if that fails, through the Keychain API as before. With
     /// `allowPrompt == false` macOS is not allowed to show its "allow access"
-    /// dialog for the Keychain API read; that read fails instead.
+    /// dialog for the Keychain API read; that read fails instead. The tool is
+    /// a program of its own, which that does not hold back: with the Keychain
+    /// locked it would ask to unlock it, so it is then left out.
     static func readToken(allowPrompt: Bool) -> Result<ClaudeQuotaAccountToken, Failure> {
+        guard (allowPrompt && KeychainPrompts.areAllowed) || isKeychainUnlocked() else {
+            ClaudeIslandModel.logger.info("quota: keychain locked, security not used")
+            return readTokenViaKeychainAPI(allowPrompt: allowPrompt)
+        }
         switch readTokenViaSecurityTool() {
         case let .success(token):
             ClaudeIslandModel.logger.info("quota: token via security ok prompt=\(allowPrompt, privacy: .public)")
@@ -149,6 +184,13 @@ enum ClaudeQuotaAccountFetcher {
         }
     }
 
+    /// Whether the default (login) Keychain, where Claude Code keeps its login,
+    /// is unlocked. Never shows a dialog.
+    static func isKeychainUnlocked() -> Bool {
+        var status: SecKeychainStatus = 0
+        return SecKeychainGetStatus(nil, &status) == errSecSuccess && status & kSecUnlockStateStatus != 0
+    }
+
     private enum SecurityToolResult {
         case success(ClaudeQuotaAccountToken)
         case notFound
@@ -159,9 +201,17 @@ enum ClaudeQuotaAccountFetcher {
     static let securityToolPath = "/usr/bin/security"
     private static let securityToolTimeout: TimeInterval = 5
 
+    /// This user's login item, or any account's when there is none (an item
+    /// left from an earlier user name must not be taken for the login).
+    private static func readTokenViaSecurityTool() -> SecurityToolResult {
+        let own = readTokenViaSecurityTool(matching: ["-a", ClaudeCodeLookup.keychainAccount()])
+        guard case .notFound = own else { return own }
+        return readTokenViaSecurityTool(matching: [])
+    }
+
     /// `security find-generic-password -s <service> -w`, run directly (no
     /// shell). stdout is kept in memory only; stderr is discarded.
-    private static func readTokenViaSecurityTool() -> SecurityToolResult {
+    private static func readTokenViaSecurityTool(matching account: [String]) -> SecurityToolResult {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: securityToolPath)
         #if DEBUG
@@ -170,7 +220,7 @@ enum ClaudeQuotaAccountFetcher {
             process.executableURL = URL(fileURLWithPath: "/usr/bin/false")
         }
         #endif
-        process.arguments = ["find-generic-password", "-s", keychainService, "-w"]
+        process.arguments = ["find-generic-password"] + account + ["-s", keychainService, "-w"]
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
@@ -218,7 +268,7 @@ enum ClaudeQuotaAccountFetcher {
     static func isKeychainSlow() -> Bool {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: securityToolPath)
-        process.arguments = ["find-generic-password", "-s", keychainService]
+        process.arguments = ["find-generic-password", "-a", ClaudeCodeLookup.keychainAccount(), "-s", keychainService]
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice
@@ -232,17 +282,28 @@ enum ClaudeQuotaAccountFetcher {
         return seconds >= slowKeychainThreshold
     }
 
-    private static func readTokenViaKeychainAPI(allowPrompt: Bool) -> Result<ClaudeQuotaAccountToken, Failure> {
-        let query: [String: Any] = [
+    /// The login item through the Keychain API, chosen like
+    /// `readTokenViaSecurityTool` does.
+    private static func copyLoginItem(returning key: CFString, allowPrompt: Bool) -> (status: OSStatus, item: CFTypeRef?) {
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: keychainService,
-            kSecReturnData as String: true,
+            kSecAttrAccount as String: ClaudeCodeLookup.keychainAccount(),
+            key as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
         var item: CFTypeRef?
         let status: OSStatus = withKeychainInteraction(allowed: allowPrompt) {
-            SecItemCopyMatching(query as CFDictionary, &item)
+            let own = SecItemCopyMatching(query as CFDictionary, &item)
+            guard own == errSecItemNotFound else { return own }
+            query[kSecAttrAccount as String] = nil
+            return SecItemCopyMatching(query as CFDictionary, &item)
         }
+        return (status, item)
+    }
+
+    private static func readTokenViaKeychainAPI(allowPrompt: Bool) -> Result<ClaudeQuotaAccountToken, Failure> {
+        let (status, item) = copyLoginItem(returning: kSecReturnData, allowPrompt: allowPrompt)
         switch status {
         case errSecSuccess:
             break
@@ -261,21 +322,22 @@ enum ClaudeQuotaAccountFetcher {
     }
 
     /// The item's secret is JSON: `claudeAiOauth.accessToken`,
-    /// `claudeAiOauth.expiresAt` (milliseconds) and the plan fields
-    /// `subscriptionType` / `rateLimitTier`. Nil when it is not.
+    /// `claudeAiOauth.expiresAt` and `refreshTokenExpiresAt` (milliseconds) and
+    /// the plan fields `subscriptionType` / `rateLimitTier`. Nil when it is not.
     private static func parseToken(_ data: Data) -> ClaudeQuotaAccountToken? {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let oauth = object["claudeAiOauth"] as? [String: Any],
               let token = oauth["accessToken"] as? String, !token.isEmpty else {
             return nil
         }
-        let expiresAt = (oauth["expiresAt"] as? NSNumber).map {
-            Date(timeIntervalSince1970: $0.doubleValue / 1000)
+        func date(_ key: String) -> Date? {
+            (oauth[key] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
         }
         return ClaudeQuotaAccountToken(
-            accessToken: token, expiresAt: expiresAt,
+            accessToken: token, expiresAt: date("expiresAt"),
             subscriptionType: oauth["subscriptionType"] as? String,
-            rateLimitTier: oauth["rateLimitTier"] as? String
+            rateLimitTier: oauth["rateLimitTier"] as? String,
+            loginExpiresAt: date("refreshTokenExpiresAt")
         )
     }
 
@@ -286,16 +348,7 @@ enum ClaudeQuotaAccountFetcher {
     /// When Claude Code last wrote its login to the Keychain. Reads attributes
     /// only (no secret), never shows a dialog. Nil when there is no item.
     static func credentialsModificationDate() -> Date? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: keychainService,
-            kSecReturnAttributes as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var item: CFTypeRef?
-        let status: OSStatus = withKeychainInteraction(allowed: false) {
-            SecItemCopyMatching(query as CFDictionary, &item)
-        }
+        let (status, item) = copyLoginItem(returning: kSecReturnAttributes, allowPrompt: false)
         guard status == errSecSuccess, let attributes = item as? [String: Any] else { return nil }
         return attributes[kSecAttrModificationDate as String] as? Date
     }
@@ -316,6 +369,24 @@ enum ClaudeQuotaAccountFetcher {
 
     // MARK: Request
 
+    /// No cache: `URLSession.shared` writes each request to Cache.db on disk,
+    /// with its Authorization header, even when told not to read the cache.
+    private static let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.urlCache = nil
+        return URLSession(configuration: configuration)
+    }()
+
+    /// Takes the token that earlier versions left in Cache.db off the disk.
+    /// All of the shared cache goes: removing only that entry leaves its bytes
+    /// in the file. Runs at every launch, because the system does it in the
+    /// background and nothing is removed if the app quits before that.
+    static func removeCachedTokens() {
+        URLCache.shared.removeAllCachedResponses()
+    }
+
     static func fetchUsage(token: ClaudeQuotaAccountToken) async -> Result<ClaudeQuotaAccountUsage, Failure> {
         var request = URLRequest(url: usageURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         request.setValue("Bearer \(token.accessToken)", forHTTPHeaderField: "Authorization")
@@ -326,7 +397,7 @@ enum ClaudeQuotaAccountFetcher {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await URLSession.shared.data(for: request)
+            (data, response) = try await session.data(for: request)
         } catch {
             return .failure(.other(error.localizedDescription))
         }
@@ -364,17 +435,20 @@ enum ClaudeQuotaAccountFetcher {
         return ClaudeQuotaAccountUsage(snapshot: snapshot, extra: extraUsage(object["extra_usage"]))
     }
 
-    /// `extra_usage`: `is_enabled`, `monthly_limit` and `used_credits` in cents,
-    /// `utilization` (0–100) and `currency`. Nil when the field is missing.
+    /// `extra_usage`: `is_enabled`, `monthly_limit` and `used_credits` in the
+    /// smallest unit of `currency` (cents), `utilization` (0–100). Nil when the
+    /// field is missing.
     static func extraUsage(_ value: Any?) -> ClaudeExtraUsage? {
         guard let extra = value as? [String: Any] else { return nil }
         func number(_ key: String) -> Double? { (extra[key] as? NSNumber)?.doubleValue }
+        let currency = extra["currency"] as? String
+        let units = ClaudeExtraUsage.smallestUnits(in: currency)
         return ClaudeExtraUsage(
             isEnabled: (extra["is_enabled"] as? NSNumber)?.boolValue ?? false,
-            usedDollars: number("used_credits").map { $0 / 100 },
-            limitDollars: number("monthly_limit").map { $0 / 100 },
+            usedDollars: number("used_credits").map { $0 / units },
+            limitDollars: number("monthly_limit").map { $0 / units },
             utilization: number("utilization").flatMap(UsageNumber.percentage),
-            currency: extra["currency"] as? String
+            currency: currency
         )
     }
 

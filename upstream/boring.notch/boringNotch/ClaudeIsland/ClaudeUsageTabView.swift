@@ -32,6 +32,7 @@ struct ClaudeUsageTabView: View {
                 snapshotSource: quota.snapshotSource,
                 extra: quota.extraUsage,
                 accountStatus: quota.accountStatus,
+                loginNotice: ClaudeLoginExpiryNotice.text(expiresAt: quota.loginExpiresAt, now: context.date),
                 isStale: quota.isStale(now: context.date),
                 palette: quota.palette,
                 summary: cost.claudeSummary,
@@ -83,6 +84,8 @@ struct ClaudeUsageTabContent: View {
     let snapshotSource: String?
     let extra: ClaudeExtraUsage?
     let accountStatus: ClaudeQuotaAccountStatus
+    /// Claude Code's login ends soon (ClaudeLoginExpiryNotice).
+    var loginNotice: String? = nil
     let isStale: Bool
     let palette: ClaudeQuotaPaletteChoice
     let summary: ClaudeCostSummary?
@@ -370,6 +373,13 @@ struct ClaudeUsageTabContent: View {
     /// "Account · 2 min ago" and the refresh button.
     private var sourceLine: some View {
         HStack(spacing: 4) {
+            if let loginNotice, shown.contains(.claude) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.orange)
+                    .help(Text(verbatim: loginNotice))
+                    .accessibilityLabel(Text(verbatim: loginNotice))
+            }
             Text(sourceText)
                 .font(.system(size: 10))
                 .foregroundStyle(.gray)
@@ -482,7 +492,16 @@ struct ClaudeUsageTabContent: View {
 
     private func extraRow(_ extra: ClaudeExtraUsage) -> ClaudeUsageBarRow.Content {
         let label = String(localized: "Extra usage")
-        guard let used = extra.usedPercentage else { return .missing(label: label) }
+        guard let used = extra.usedPercentage else {
+            // Without a monthly limit there is no share to show, only the amount.
+            guard extra.limitDollars == nil, let usedDollars = extra.usedDollars else { return .missing(label: label) }
+            let amount = Self.money(usedDollars, currency: extra.currency)
+            return .init(
+                label: label, value: amount, detail: String(localized: "This month, no limit"),
+                fill: 0, usedPercentage: 0,
+                spoken: String(localized: "Extra usage \(amount) this month, no limit")
+            )
+        }
         let amounts: String
         if let usedDollars = extra.usedDollars, let limit = extra.limitDollars {
             amounts = "\(Self.money(usedDollars, currency: extra.currency)) / \(Self.money(limit, currency: extra.currency))"
@@ -575,7 +594,7 @@ struct ClaudeUsageTabContent: View {
             // the old page out and the new one in from its side.
             ZStack(alignment: .top) {
                 if showsRecord, let recordAdvice {
-                    ClaudeQuotaRecordPane(advice: recordAdvice, palette: palette, now: now)
+                    ClaudeQuotaRecordPane(advice: recordAdvice, palette: palette, now: now, currency: extra?.currency)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .transition(pageTransition(from: .trailing))
                 } else {

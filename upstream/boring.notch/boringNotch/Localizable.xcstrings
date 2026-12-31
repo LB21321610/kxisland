@@ -7665,6 +7665,22 @@
         }
       }
     },
+    "Claude Code could not refresh the usage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code could not refresh the usage"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 没能刷新用量"
+          }
+        }
+      }
+    },
     "Claude Code did not show the usage" : {
       "localizations" : {
         "en" : {
@@ -7709,6 +7725,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude Code hooks 与卡片"
+          }
+        }
+      }
+    },
+    "Claude Code login expires in %lld days: run /login in Claude Code to renew" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code login expires in %lld days: run /login in Claude Code to renew"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 登录 %lld 天后到期：在 Claude Code 里运行 /login 续期"
+          }
+        }
+      }
+    },
+    "Claude Code login expires within 24 hours: run /login in Claude Code to renew" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code login expires within 24 hours: run /login in Claude Code to renew"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 登录 24 小时内到期：在 Claude Code 里运行 /login 续期"
           }
         }
       }
@@ -8596,6 +8644,22 @@
         }
       }
     },
+    "Codex does not run kxisland's hooks, so its sessions do not show up in the notch. Hooks are probably turned off in Codex (hooks = false in config.toml). Reinstall the hooks to turn them on." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex does not run kxisland's hooks, so its sessions do not show up in the notch. Hooks are probably turned off in Codex (hooks = false in config.toml). Reinstall the hooks to turn them on."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex 没有运行 kxisland 的 hooks，所以刘海里看不到 Codex 会话。多半是 Codex 关掉了 hooks（config.toml 里 hooks = false）。重新安装 hooks 就会打开。"
+          }
+        }
+      }
+    },
     "Codex hooks" : {
       "localizations" : {
         "en" : {
@@ -8644,6 +8708,22 @@
         }
       }
     },
+    "Codex hooks are still in hooks.json. Try to uninstall them again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex hooks are still in hooks.json. Try to uninstall them again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hooks.json 里还有 Codex hooks，请再卸载一次。"
+          }
+        }
+      }
+    },
     "Codex hooks removed. Changed files were backed up next to them." : {
       "localizations" : {
         "en" : {
@@ -8660,18 +8740,18 @@
         }
       }
     },
-    "Codex hooks show Codex sessions (the command line and the desktop app) in the Claude tab, with permission and finished cards. Installing adds kxisland's entries to ~/.codex/hooks.json and keeps every other hook there; each file it changes is copied to <file>.backup.<time> first." : {
+    "Codex hooks show Codex sessions (the command line and the desktop app) in the Claude tab, with permission and finished cards. Installing adds kxisland's entries to Codex's hooks.json, in ~/.codex and in CODEX_HOME if your shell sets that, and keeps every other hook there; each file it changes is copied to <file>.backup.<time> first." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Codex hooks show Codex sessions (the command line and the desktop app) in the Claude tab, with permission and finished cards. Installing adds kxisland's entries to ~/.codex/hooks.json and keeps every other hook there; each file it changes is copied to <file>.backup.<time> first."
+            "value" : "Codex hooks show Codex sessions (the command line and the desktop app) in the Claude tab, with permission and finished cards. Installing adds kxisland's entries to Codex's hooks.json, in ~/.codex and in CODEX_HOME if your shell sets that, and keeps every other hook there; each file it changes is copied to <file>.backup.<time> first."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "安装 Codex hooks 后，Codex 会话（命令行和桌面版）会显示在 Claude 标签页里，也有权限卡片和完成卡片。安装会在 ~/.codex/hooks.json 里加入 kxisland 的条目，其他 hook 原样保留；改动的每个文件会先复制为 <文件>.backup.<时间>。"
+            "value" : "安装 Codex hooks 后，Codex 会话（命令行和桌面版）会显示在 Claude 标签页里，也有权限卡片和完成卡片。安装会在 Codex 的 hooks.json 里加入 kxisland 的条目（~/.codex 里的那份；如果你的 shell 设了 CODEX_HOME，也包括那个目录里的），其他 hook 原样保留；改动的每个文件会先复制为 <文件>.backup.<时间>。"
           }
         }
       }
@@ -13561,6 +13641,22 @@
         }
       }
     },
+    "Extra usage %@ this month, no limit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extra usage %@ this month, no limit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月超额用量 %@，无上限"
+          }
+        }
+      }
+    },
     "Extreme cold, feels %@" : {
       "localizations" : {
         "en" : {
@@ -16336,6 +16432,22 @@
         }
       }
     },
+    "Hooks file (Terminal)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hooks file (Terminal)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hooks 文件（终端）"
+          }
+        }
+      }
+    },
     "Hooks installed." : {
       "localizations" : {
         "en" : {
@@ -16840,6 +16952,198 @@
         }
       }
     },
+    "Answer in WorkBuddy" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer in WorkBuddy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 WorkBuddy 里处理"
+          }
+        }
+      }
+    },
+    "WorkBuddy shows its own approval prompt instead" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy shows its own approval prompt instead"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改由 WorkBuddy 自己显示批准提示"
+          }
+        }
+      }
+    },
+    "WorkBuddy hooks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy hooks"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy hooks"
+          }
+        }
+      }
+    },
+    "WorkBuddy hooks show WorkBuddy tasks in the Claude tab, with permission and finished cards. Installing adds kxisland's entries to settings.json in ~/.workbuddy (and ~/.workbuddy-ai for WorkBuddy AI) and keeps every other setting there; each file it changes is copied to <file>.backup.<time> first. Questions WorkBuddy asks are answered in WorkBuddy." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy hooks show WorkBuddy tasks in the Claude tab, with permission and finished cards. Installing adds kxisland's entries to settings.json in ~/.workbuddy (and ~/.workbuddy-ai for WorkBuddy AI) and keeps every other setting there; each file it changes is copied to <file>.backup.<time> first. Questions WorkBuddy asks are answered in WorkBuddy."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "装好后，WorkBuddy 的任务会显示在 Claude 标签页里，也有权限卡片和完成提示。安装时只在 ~/.workbuddy（国际版 WorkBuddy AI 是 ~/.workbuddy-ai）的 settings.json 里加入 kxisland 自己的条目，其他设置不动；每个要改的文件都会先复制成 <文件名>.backup.<时间>。WorkBuddy 提的问题要在 WorkBuddy 里回答。"
+          }
+        }
+      }
+    },
+    "Installed in %@ only" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installed in %@ only"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只装在 %@ 里"
+          }
+        }
+      }
+    },
+    "WorkBuddy was not found on this Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy was not found on this Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 上没有找到 WorkBuddy"
+          }
+        }
+      }
+    },
+    "Install WorkBuddy hooks?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install WorkBuddy hooks?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安装 WorkBuddy hooks？"
+          }
+        }
+      }
+    },
+    "This edits WorkBuddy's settings.json after saving a backup." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This edits WorkBuddy's settings.json after saving a backup."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会先备份，再修改 WorkBuddy 的 settings.json。"
+          }
+        }
+      }
+    },
+    "Could not read WorkBuddy settings: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not read WorkBuddy settings: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读不了 WorkBuddy 的设置：%@"
+          }
+        }
+      }
+    },
+    "WorkBuddy hooks installed. If its tasks do not show up, quit WorkBuddy and open it again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy hooks installed. If its tasks do not show up, quit WorkBuddy and open it again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy hooks 已安装。如果看不到它的任务，请退出 WorkBuddy 再打开。"
+          }
+        }
+      }
+    },
+    "WorkBuddy hooks removed. Changed files were backed up next to them." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy hooks removed. Changed files were backed up next to them."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy hooks 已移除。改动的文件已在原位置旁边备份。"
+          }
+        }
+      }
+    },
+    "WorkBuddy hooks are still in settings.json. Try to uninstall them again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy hooks are still in settings.json. Try to uninstall them again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "settings.json 里还有 WorkBuddy hooks，请再卸载一次。"
+          }
+        }
+      }
+    },
     "Install Codex hooks?" : {
       "localizations" : {
         "en" : {
@@ -17005,6 +17309,22 @@
         }
       }
     },
+    "Installed · not running in Codex" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installed · not running in Codex"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安装 · Codex 没有运行"
+          }
+        }
+      }
+    },
     "Installed · not trusted in Codex yet" : {
       "localizations" : {
         "en" : {
@@ -17053,18 +17373,18 @@
         }
       }
     },
-    "Installing edits ~/.claude/settings.json so Claude Code reports to the notch. A backup named settings.json.kxisland-backup-<time> is saved first. Quit Open Island while this app runs; both use the same bridge socket." : {
+    "Installing edits Claude Code's settings.json so it reports to the notch: the one in ~/.claude, and the one in CLAUDE_CONFIG_DIR if your shell sets that. A backup named settings.json.kxisland-backup-<time> is saved first. Quit Open Island while this app runs; both use the same bridge socket." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Installing edits ~/.claude/settings.json so Claude Code reports to the notch. A backup named settings.json.kxisland-backup-<time> is saved first. Quit Open Island while this app runs; both use the same bridge socket."
+            "value" : "Installing edits Claude Code's settings.json so it reports to the notch: the one in ~/.claude, and the one in CLAUDE_CONFIG_DIR if your shell sets that. A backup named settings.json.kxisland-backup-<time> is saved first. Quit Open Island while this app runs; both use the same bridge socket."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "安装会修改 ~/.claude/settings.json，让 Claude Code 把状态报告给刘海。修改前会先保存一份名为 settings.json.kxisland-backup-<时间> 的备份。本应用运行时请退出 Open Island，两者使用同一个通信 socket。"
+            "value" : "安装会修改 Claude Code 的 settings.json，让它把状态报告给刘海：~/.claude 里的那份；如果你的 shell 设了 CLAUDE_CONFIG_DIR，也包括那个目录里的。修改前会先保存一份名为 settings.json.kxisland-backup-<时间> 的备份。本应用运行时请退出 Open Island，两者使用同一个通信 socket。"
           }
         }
       }
@@ -20247,18 +20567,18 @@
         }
       }
     },
-    "Needed for everything Claude in the notch. Installing edits ~/.claude/settings.json (a backup is saved first)." : {
+    "Needed for everything Claude in the notch. Installing edits Claude Code's settings.json (a backup is saved first)." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Needed for everything Claude in the notch. Installing edits ~/.claude/settings.json (a backup is saved first)."
+            "value" : "Needed for everything Claude in the notch. Installing edits Claude Code's settings.json (a backup is saved first)."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "刘海里所有 Claude 功能都需要它。安装会修改 ~/.claude/settings.json（会先存一份备份）。"
+            "value" : "刘海里所有 Claude 功能都需要它。安装会修改 Claude Code 的 settings.json（会先存一份备份）。"
           }
         }
       }
@@ -27975,6 +28295,22 @@
         }
       }
     },
+    "Settings file (Terminal)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings file (Terminal)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置文件（终端）"
+          }
+        }
+      }
+    },
     "Settings gear" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -31646,34 +31982,34 @@
         }
       }
     },
-    "This edits ~/.claude/settings.json after saving a backup." : {
+    "This edits Claude Code's settings.json after saving a backup." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This edits ~/.claude/settings.json after saving a backup."
+            "value" : "This edits Claude Code's settings.json after saving a backup."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "会先保存备份，然后修改 ~/.claude/settings.json。"
+            "value" : "会先保存备份，然后修改 Claude Code 的 settings.json。"
           }
         }
       }
     },
-    "This edits ~/.codex/hooks.json (and turns on hooks in ~/.codex/config.toml if they are off) after saving backups, then marks kxisland's own hooks as trusted in Codex so they run without asking. Other hooks are not changed." : {
+    "This edits Codex's hooks.json (and turns on hooks in its config.toml if they are off) after saving backups, then marks kxisland's own hooks as trusted in Codex so they run without asking. Other hooks are not changed." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This edits ~/.codex/hooks.json (and turns on hooks in ~/.codex/config.toml if they are off) after saving backups, then marks kxisland's own hooks as trusted in Codex so they run without asking. Other hooks are not changed."
+            "value" : "This edits Codex's hooks.json (and turns on hooks in its config.toml if they are off) after saving backups, then marks kxisland's own hooks as trusted in Codex so they run without asking. Other hooks are not changed."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "先备份，再修改 ~/.codex/hooks.json（如果 ~/.codex/config.toml 里没开 hooks 也会打开），然后在 Codex 里把 kxisland 自己的 hook 标为已信任，不用再手动同意。其他 hook 不会改动。"
+            "value" : "先备份，再修改 Codex 的 hooks.json（如果它的 config.toml 里没开 hooks 也会打开），然后在 Codex 里把 kxisland 自己的 hook 标为已信任，不用再手动同意。其他 hook 不会改动。"
           }
         }
       }
@@ -31690,6 +32026,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "本月"
+          }
+        }
+      }
+    },
+    "This month, no limit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This month, no limit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月，无上限"
           }
         }
       }
@@ -39470,6 +39822,102 @@
         }
       }
     },
+    "DeepSeek (key from DeepSeek Harness)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DeepSeek (key from DeepSeek Harness)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DeepSeek（用 DeepSeek Harness 里的密钥）"
+          }
+        }
+      }
+    },
+    "Uses the API key saved in DeepSeek Harness on this Mac, so there is nothing to paste. The key is never copied and only sent to DeepSeek. Being signed in to the Harness with an account is not enough: it needs an API key too." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uses the API key saved in DeepSeek Harness on this Mac, so there is nothing to paste. The key is never copied and only sent to DeepSeek. Being signed in to the Harness with an account is not enough: it needs an API key too."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用这台 Mac 上 DeepSeek Harness 里保存的 API 密钥，不用自己粘贴。密钥不会另外保存，只会发给 DeepSeek。只用账号登录 Harness 还不够，里面还要有 API 密钥。"
+          }
+        }
+      }
+    },
+    "No API key in DeepSeek Harness: add one in its Settings > Models" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No API key in DeepSeek Harness: add one in its Settings > Models"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DeepSeek Harness 里没有 API 密钥：请在它的“设置 → 模型”里添加"
+          }
+        }
+      }
+    },
+    "DeepSeek refused the API key saved in DeepSeek Harness: replace it in its Settings > Models" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DeepSeek refused the API key saved in DeepSeek Harness: replace it in its Settings > Models"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DeepSeek 拒绝了 DeepSeek Harness 里保存的 API 密钥：请在它的“设置 → 模型”里更换"
+          }
+        }
+      }
+    },
+    "DeepSeek Harness is on this Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DeepSeek Harness is on this Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 上有 DeepSeek Harness"
+          }
+        }
+      }
+    },
+    "kxisland can show your DeepSeek balance with the API key saved in it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kxisland can show your DeepSeek balance with the API key saved in it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kxisland 可以用它保存的 API 密钥显示你的 DeepSeek 余额。"
+          }
+        }
+      }
+    },
     "Xiaomi MiMo Token Plan (China)" : {
       "localizations" : {
         "en" : {
@@ -41847,6 +42295,397 @@
         }
       }
     },
+    "buddy.act.beam" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A ray of light"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发射光线"
+          }
+        }
+      }
+    },
+    "buddy.act.drink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Water, and cheers"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隔空干杯"
+          }
+        }
+      }
+    },
+    "buddy.act.gem.alarm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Counts down"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倒数三二一"
+          }
+        }
+      }
+    },
+    "buddy.act.gem.cheer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blows a kiss"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "飞吻"
+          }
+        }
+      }
+    },
+    "buddy.act.gem.dance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play On dance"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "《任天堂》舞"
+          }
+        }
+      }
+    },
+    "buddy.act.gem.fireworks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draws a heart with a sparkler"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仙女棒画心"
+          }
+        }
+      }
+    },
+    "buddy.act.gem.flag" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hands you the microphone"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把麦递给你"
+          }
+        }
+      }
+    },
+    "buddy.act.gem.fly" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shoos a firefly"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "赶飞虫"
+          }
+        }
+      }
+    },
+    "buddy.act.gem.gum" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soap bubbles"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "泡沫"
+          }
+        }
+      }
+    },
+    "buddy.act.gem.heat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cools off with an ice cream"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "热得吃冰淇淋"
+          }
+        }
+      }
+    },
+    "buddy.act.gem.lift" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sings at the gym"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "健身房飙高音"
+          }
+        }
+      }
+    },
+    "buddy.act.gem.pant" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flips her hair"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "甩头发"
+          }
+        }
+      }
+    },
+    "buddy.act.gem.rain_bolt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hides from the lightning"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "躲闪电"
+          }
+        }
+      }
+    },
+    "buddy.act.gem.tune_guitar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plays the guitar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "弹吉他"
+          }
+        }
+      }
+    },
+    "buddy.act.gem.tune_record" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spins a record"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转唱片"
+          }
+        }
+      }
+    },
+    "buddy.act.gem.tune_sing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hits the high note"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "飙高音"
+          }
+        }
+      }
+    },
+    "buddy.act.gem.wave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Into the spotlight"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聚光灯亮相"
+          }
+        }
+      }
+    },
+    "buddy.act.gem.work_coffee" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sips a coffee"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "喝咖啡"
+          }
+        }
+      }
+    },
+    "buddy.act.goldfish" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goldfish mouth"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金鱼嘴"
+          }
+        }
+      }
+    },
+    "buddy.act.highnote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A long high note"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "托手飙高音"
+          }
+        }
+      }
+    },
+    "buddy.act.mictoss" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tosses the microphone"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "抛麦克风"
+          }
+        }
+      }
+    },
+    "buddy.act.teapot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The little teapot"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小茶壶"
+          }
+        }
+      }
+    },
+    "buddy.act.tongue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forgets the words"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "忘词吐舌"
+          }
+        }
+      }
+    },
     "buddy.when.rain_drink" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -42663,6 +43502,210 @@
         }
       }
     },
+    "Skin shop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skin shop"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "皮肤商店"
+          }
+        }
+      }
+    },
+    "New skin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New skin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新皮肤"
+          }
+        }
+      }
+    },
+    "Little monster" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Little monster"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小怪兽"
+          }
+        }
+      }
+    },
+    "Little fish" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Little fish"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鱼鱼"
+          }
+        }
+      }
+    },
+    "Skins are free. Keep the buddy around and it gives them to you. Every skin has animations of its own." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skins are free. Keep the buddy around and it gives them to you. Every skin has animations of its own."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "皮肤都是免费的，让小人多陪你一会儿就会送给你。每个皮肤都有自己的动画。"
+          }
+        }
+      }
+    },
+    "Wearing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wearing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用中"
+          }
+        }
+      }
+    },
+    "Wear" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wear"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换上"
+          }
+        }
+      }
+    },
+    "It is yours. Its animations are still in the making." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is yours. Its animations are still in the making."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已解锁，动画还在制作中。"
+          }
+        }
+      }
+    },
+    "Yours in %lld h" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yours in %lld h"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再过 %lld 小时送给你"
+          }
+        }
+      }
+    },
+    "Yours in %lld min" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yours in %lld min"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再过 %lld 分钟送给你"
+          }
+        }
+      }
+    },
+    "Yours a day after the buddy first stands in the notch." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yours a day after the buddy first stands in the notch."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小人在刘海里出现满一天就送给你。"
+          }
+        }
+      }
+    },
+    "Locked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未解锁"
+          }
+        }
+      }
+    },
     "Buddy medals" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -43271,6 +44314,346 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开了“减少动态效果”时，小人不播动作，也就拿不到勋章。音乐和干活勋章需要打开“留下”。天气、日子和大多数 Mac 勋章需要打开“会反应”。转晕需要打开“眼睛跟着指针”。"
+          }
+        }
+      }
+    },
+    "Dress up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dress up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "装扮"
+          }
+        }
+      }
+    },
+    "Something new to wear" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something new to wear"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新的装扮"
+          }
+        }
+      }
+    },
+    "Every day the buddy is out while you use your Mac counts, and some days bring something to wear. Skip a day and you lose nothing." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every day the buddy is out while you use your Mac counts, and some days bring something to wear. Skip a day and you lose nothing."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你用 Mac 时小人在刘海里，就算陪伴一天。到了特定的天数会送你一件装扮，中间断了几天也不会清零。"
+          }
+        }
+      }
+    },
+    "Outfits of its own are still being designed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outfits of its own are still being designed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "专属装扮还在设计中。"
+          }
+        }
+      }
+    },
+    "Being designed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Being designed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设计中"
+          }
+        }
+      }
+    },
+    "Day %lld together" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day %lld together"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "陪伴第 %lld 天"
+          }
+        }
+      }
+    },
+    "Just trying: %@. Yours in %lld d" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Just trying: %1$@. Yours in %2$lld d"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试穿中：%1$@，再陪 %2$lld 天送给你"
+          }
+        }
+      }
+    },
+    "Next: %@, in %lld d" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next: %1$@, in %2$lld d"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一件：%1$@，还差 %2$lld 天"
+          }
+        }
+      }
+    },
+    "Everything here is yours." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything here is yours."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里的装扮都是你的了。"
+          }
+        }
+      }
+    },
+    "Hats" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hats"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帽子"
+          }
+        }
+      }
+    },
+    "Glasses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glasses"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "眼镜"
+          }
+        }
+      }
+    },
+    "Yours" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yours"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拥有"
+          }
+        }
+      }
+    },
+    "Day %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 天"
+          }
+        }
+      }
+    },
+    "Baseball cap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baseball cap"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "棒球帽"
+          }
+        }
+      }
+    },
+    "Round glasses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Round glasses"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圆框眼镜"
+          }
+        }
+      }
+    },
+    "Straw hat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Straw hat"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "草帽"
+          }
+        }
+      }
+    },
+    "Heart glasses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heart glasses"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "爱心眼镜"
+          }
+        }
+      }
+    },
+    "Propeller hat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Propeller hat"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "竹蜻蜓帽"
+          }
+        }
+      }
+    },
+    "Star glasses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Star glasses"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "星星眼镜"
+          }
+        }
+      }
+    },
+    "Crown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crown"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "皇冠"
           }
         }
       }

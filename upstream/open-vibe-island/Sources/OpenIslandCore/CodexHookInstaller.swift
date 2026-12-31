@@ -6,15 +6,20 @@ public struct CodexHookInstallerManifest: Equatable, Codable, Sendable {
 
     public var hookCommand: String
     public var enabledCodexHooksFeature: Bool
+    /// kxisland: what the user had set before the installer turned the feature
+    /// on; `nil` when it was not set, and in older records.
+    public var previousCodexHooksFeature: Bool?
     public var installedAt: Date
 
     public init(
         hookCommand: String,
         enabledCodexHooksFeature: Bool,
+        previousCodexHooksFeature: Bool? = nil,
         installedAt: Date = .now
     ) {
         self.hookCommand = hookCommand
         self.enabledCodexHooksFeature = enabledCodexHooksFeature
+        self.previousCodexHooksFeature = previousCodexHooksFeature
         self.installedAt = installedAt
     }
 }
@@ -23,11 +28,14 @@ public struct CodexFeatureMutation: Equatable, Sendable {
     public var contents: String
     public var changed: Bool
     public var featureEnabledByInstaller: Bool
+    /// kxisland: the flag before the installer turned it on; `nil` when it was not set.
+    public var previousValue: Bool?
 
-    public init(contents: String, changed: Bool, featureEnabledByInstaller: Bool) {
+    public init(contents: String, changed: Bool, featureEnabledByInstaller: Bool, previousValue: Bool? = nil) {
         self.contents = contents
         self.changed = changed
         self.featureEnabledByInstaller = featureEnabledByInstaller
+        self.previousValue = previousValue
     }
 }
 
@@ -59,11 +67,15 @@ public enum CodexHooksFeatureFlagKey: String, Equatable, Sendable {
 
 public enum CodexHookInstallerError: Error, LocalizedError {
     case invalidHooksJSON
+    /// kxisland: config.toml writes `features` in a way the installer cannot change safely.
+    case unsupportedConfig
 
     public var errorDescription: String? {
         switch self {
         case .invalidHooksJSON:
             "The existing Codex hooks file is not valid JSON."
+        case .unsupportedConfig:
+            "Codex's config.toml could not be understood, so nothing was changed. Check that it is valid and that its features are set in one place."
         }
     }
 }
@@ -134,28 +146,34 @@ public enum CodexHookInstaller {
         var hooksObject = rootObject["hooks"] as? [String: Any] ?? [:]
         var mutated = false
 
-        for spec in eventSpecs {
-            let existingGroups = hooksObject[spec.name] as? [Any] ?? []
-            let cleanedGroups = sanitize(groups: existingGroups, managedCommand: managedCommand)
-
-            if cleanedGroups.count != existingGroups.count || containsManagedHook(in: existingGroups, managedCommand: managedCommand) {
-                mutated = true
+        // Every event: PreToolUse and PostToolUse can be added by hand (docs/hooks.md).
+        for (eventName, value) in hooksObject {
+            guard let existingGroups = value as? [Any],
+                  containsManagedHook(in: existingGroups, managedCommand: managedCommand) else {
+                continue
             }
+            mutated = true
 
+            let cleanedGroups = sanitize(groups: existingGroups, managedCommand: managedCommand)
             if cleanedGroups.isEmpty {
-                hooksObject.removeValue(forKey: spec.name)
+                hooksObject.removeValue(forKey: eventName)
             } else {
-                hooksObject[spec.name] = cleanedGroups
+                hooksObject[eventName] = cleanedGroups
             }
         }
 
         if hooksObject.isEmpty {
-            return CodexHookFileMutation(contents: nil, changed: mutated, hasRemainingHooks: false)
+            rootObject.removeValue(forKey: "hooks")
+        } else {
+            rootObject["hooks"] = hooksObject
         }
 
-        rootObject["hooks"] = hooksObject
-        let data = try serialize(rootObject)
-        return CodexHookFileMutation(contents: data, changed: mutated || data != existingData, hasRemainingHooks: true)
+        let contents = rootObject.isEmpty ? nil : try serialize(rootObject)
+        return CodexHookFileMutation(
+            contents: contents,
+            changed: mutated || contents != existingData,
+            hasRemainingHooks: !hooksObject.isEmpty
+        )
     }
 
     /// kxisland: whether hooks.json has a managed hook. (`changed` of an
@@ -164,8 +182,8 @@ public enum CodexHookInstaller {
         guard let data, let hooksObject = (try? loadRootObject(from: data))?["hooks"] as? [String: Any] else {
             return false
         }
-        return eventSpecs.contains { spec in
-            containsManagedHook(in: hooksObject[spec.name] as? [Any] ?? [], managedCommand: managedCommand)
+        return hooksObject.values.contains { groups in
+            containsManagedHook(in: groups as? [Any] ?? [], managedCommand: managedCommand)
         }
     }
 
@@ -173,107 +191,56 @@ public enum CodexHookInstaller {
     public static func enableCodexHooksFeature(
         in contents: String,
         preferredKey: CodexHooksFeatureFlagKey = .current
-    ) -> CodexFeatureMutation {
-        var lines = contents.components(separatedBy: "\n")
-        let featureKey = preferredKey.rawValue
-        let alternateFeatureKey = preferredKey.alternate.rawValue
+    ) throws -> CodexFeatureMutation {
+        var config = try CodexConfigTOML(contents)
+        let alternateKey = preferredKey.alternate
+        let wasEnabled = config.flag(preferredKey) == true || config.flag(alternateKey) == true
+        let previousValue = config.flag(preferredKey) ?? config.flag(alternateKey)
 
-        if let hooksIndex = lineIndex(ofKey: featureKey, inSection: "features", lines: lines) {
-            let alternateWasEnabled = featureValue(for: alternateFeatureKey, lines: lines) == true
-            if featureValue(for: featureKey, lines: lines) == true {
-                removeFeatureLine(alternateFeatureKey, from: &lines)
-                let updatedContents = lines.joined(separator: "\n")
-                return CodexFeatureMutation(
-                    contents: updatedContents,
-                    changed: updatedContents != contents,
-                    featureEnabledByInstaller: false
-                )
-            }
-
-            lines[hooksIndex] = "\(featureKey) = true"
-            removeFeatureLine(alternateFeatureKey, from: &lines)
-            return CodexFeatureMutation(
-                contents: lines.joined(separator: "\n"),
-                changed: true,
-                featureEnabledByInstaller: !alternateWasEnabled
-            )
+        if config.flag(preferredKey) == nil {
+            try config.rename(alternateKey, to: preferredKey)
+        } else {
+            try config.remove(alternateKey)
         }
-
-        if let legacyHookIndex = lineIndex(ofKey: alternateFeatureKey, inSection: "features", lines: lines) {
-            let legacyWasEnabled = featureValue(for: alternateFeatureKey, lines: lines) == true
-            lines[legacyHookIndex] = "\(featureKey) = true"
-            return CodexFeatureMutation(
-                contents: lines.joined(separator: "\n"),
-                changed: true,
-                featureEnabledByInstaller: !legacyWasEnabled
-            )
+        if config.flag(preferredKey) != true {
+            try config.set(preferredKey)
         }
-
-        if let featuresRange = sectionRange(named: "features", lines: lines) {
-            let insertIndex = featuresRange.upperBound
-            lines.insert("\(featureKey) = true", at: insertIndex)
-            return CodexFeatureMutation(
-                contents: lines.joined(separator: "\n"),
-                changed: true,
-                featureEnabledByInstaller: true
-            )
-        }
-
-        if !lines.isEmpty, lines.last?.isEmpty == false {
-            lines.append("")
-        }
-        lines.append("[features]")
-        lines.append("\(featureKey) = true")
 
         return CodexFeatureMutation(
-            contents: lines.joined(separator: "\n"),
-            changed: true,
-            featureEnabledByInstaller: true
+            contents: config.contents,
+            changed: config.contents != contents,
+            featureEnabledByInstaller: !wasEnabled,
+            previousValue: wasEnabled ? nil : previousValue
         )
     }
 
-    /// Removes hook feature flags that were previously enabled by the managed installer.
-    public static func disableCodexHooksFeatureIfManaged(in contents: String) -> CodexFeatureMutation {
-        var lines = contents.components(separatedBy: "\n")
-        guard let featuresRange = sectionRange(named: "features", lines: lines) else {
+    /// Undoes `enableCodexHooksFeature`: puts back a `false` it replaced, and
+    /// otherwise removes the flag. One that is no longer on is the user's.
+    public static func disableCodexHooksFeatureIfManaged(
+        in contents: String,
+        previousValue: Bool? = nil
+    ) throws -> CodexFeatureMutation {
+        var config = try CodexConfigTOML(contents)
+        let enabledKeys = [CodexHooksFeatureFlagKey.current, .legacy].filter { config.flag($0) == true }
+        guard !enabledKeys.isEmpty else {
             return CodexFeatureMutation(contents: contents, changed: false, featureEnabledByInstaller: false)
         }
 
-        var removedFeatureFlag = false
-        for key in [currentFeatureKey, legacyFeatureKey] {
-            if let index = lineIndex(ofKey: key, inSection: "features", lines: lines) {
-                lines.remove(at: index)
-                removedFeatureFlag = true
-            }
-        }
-        guard removedFeatureFlag else {
-            return CodexFeatureMutation(contents: contents, changed: false, featureEnabledByInstaller: false)
+        if previousValue == false {
+            for key in enabledKeys { try config.set(key, to: false) }
+        } else {
+            try config.remove(.current)
+            try config.remove(.legacy)
+            try config.removeEmptyTable()
         }
 
-        let updatedRange = sectionRange(named: "features", lines: lines) ?? featuresRange
-        let remainingFeatureLines = lines[updatedRange.lowerBound + 1..<updatedRange.upperBound]
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty && !$0.hasPrefix("#") }
-
-        if remainingFeatureLines.isEmpty, let featuresHeaderIndex = lines.firstIndex(of: "[features]") {
-            lines.remove(at: featuresHeaderIndex)
-            if featuresHeaderIndex < lines.count, lines[featuresHeaderIndex].isEmpty {
-                lines.remove(at: featuresHeaderIndex)
-            }
-        }
-
-        return CodexFeatureMutation(
-            contents: lines.joined(separator: "\n"),
-            changed: true,
-            featureEnabledByInstaller: false
-        )
+        return CodexFeatureMutation(contents: config.contents, changed: true, featureEnabledByInstaller: false)
     }
 
     /// Returns whether the config enables Codex hooks using either the current or legacy flag.
     public static func isCodexHooksFeatureEnabled(in contents: String) -> Bool {
-        let lines = contents.components(separatedBy: "\n")
-        return featureValue(for: currentFeatureKey, lines: lines) == true
-            || featureValue(for: legacyFeatureKey, lines: lines) == true
+        guard let config = try? CodexConfigTOML(contents) else { return false }
+        return config.flag(.current) == true || config.flag(.legacy) == true
     }
 
     /// Detects the Codex hook feature flag supported by the installed CLI.
@@ -423,80 +390,6 @@ public enum CodexHookInstaller {
         return normalized.contains("open-island-bridge") || normalized.contains("vibe-island-bridge")
     }
 
-    private static func sectionRange(named section: String, lines: [String]) -> Range<Int>? {
-        guard let headerIndex = lines.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "[\(section)]" }) else {
-            return nil
-        }
-
-        var endIndex = lines.count
-        for index in (headerIndex + 1)..<lines.count {
-            let trimmed = lines[index].trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("[") && trimmed.hasSuffix("]") {
-                endIndex = index
-                break
-            }
-        }
-
-        return headerIndex..<endIndex
-    }
-
-    private static func lineIndex(ofKey key: String, inSection section: String, lines: [String]) -> Int? {
-        guard let range = sectionRange(named: section, lines: lines) else {
-            return nil
-        }
-
-        for index in (range.lowerBound + 1)..<range.upperBound {
-            if featureAssignment(in: lines[index])?.key == key {
-                return index
-            }
-        }
-
-        return nil
-    }
-
-    /// Removes a feature flag line from the `[features]` section if it exists.
-    private static func removeFeatureLine(_ key: String, from lines: inout [String]) {
-        if let index = lineIndex(ofKey: key, inSection: "features", lines: lines) {
-            lines.remove(at: index)
-        }
-    }
-
-    /// Reads a boolean value from a feature flag line in the `[features]` section.
-    private static func featureValue(for key: String, lines: [String]) -> Bool? {
-        guard let index = lineIndex(ofKey: key, inSection: "features", lines: lines) else {
-            return nil
-        }
-
-        guard let assignment = featureAssignment(in: lines[index]) else {
-            return nil
-        }
-
-        switch assignment.value.lowercased() {
-        case "true":
-            return true
-        case "false":
-            return false
-        default:
-            return nil
-        }
-    }
-
-    /// Parses a simple TOML-style key/value assignment and ignores trailing comments.
-    private static func featureAssignment(in line: String) -> (key: String, value: String)? {
-        let uncommented = line
-            .split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
-            .first
-            .map(String.init) ?? line
-        let parts = uncommented.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map {
-            $0.trimmingCharacters(in: .whitespaces)
-        }
-        guard parts.count == 2, !parts[0].isEmpty else {
-            return nil
-        }
-
-        return (key: parts[0], value: parts[1])
-    }
-
     /// Parses `codex features list` output to find the supported hook feature flag.
     static func preferredCodexHooksFeatureKey(fromFeatureList output: String) -> CodexHooksFeatureFlagKey? {
         let featureNames = Set(output.split(whereSeparator: \.isNewline).compactMap { line -> String? in
@@ -530,11 +423,18 @@ public enum CodexHookInstaller {
         return major > 0 || minor >= 130 ? .current : .legacy
     }
 
-    private static func commandOutput(arguments: [String]) -> String? {
-        for command in codexCommandCandidates() {
-            if let output = runCommand(
-                executableURL: command.executableURL,
-                arguments: command.prefixArguments + arguments
+    /// kxisland: a Codex that does not answer within `timeout` is stopped and
+    /// the next one is asked.
+    static func commandOutput(
+        arguments: [String],
+        candidates: [(executableURL: URL, prefixArguments: [String])] = codexCommandCandidates(),
+        timeout: TimeInterval = 5
+    ) -> String? {
+        for command in candidates {
+            if let output = SubprocessRunner.output(
+                executablePath: command.executableURL.path,
+                arguments: command.prefixArguments + arguments,
+                timeout: timeout
             ) {
                 return output
             }
@@ -544,7 +444,7 @@ public enum CodexHookInstaller {
     }
 
     /// Returns Codex CLI locations to probe, including app-bundled and shell-installed builds.
-    private static func codexCommandCandidates() -> [(executableURL: URL, prefixArguments: [String])] {
+    static func codexCommandCandidates() -> [(executableURL: URL, prefixArguments: [String])] {
         var candidates: [(executableURL: URL, prefixArguments: [String])] = [
             (URL(fileURLWithPath: "/usr/bin/env"), ["codex"]),
         ]
@@ -560,30 +460,6 @@ public enum CodexHookInstaller {
         }
 
         return candidates
-    }
-
-    private static func runCommand(executableURL: URL, arguments: [String]) -> String? {
-        let process = Process()
-        process.executableURL = executableURL
-        process.arguments = arguments
-
-        let output = Pipe()
-        process.standardOutput = output
-        process.standardError = Pipe()
-
-        do {
-            try process.run()
-            process.waitUntilExit()
-        } catch {
-            return nil
-        }
-
-        guard process.terminationStatus == 0 else {
-            return nil
-        }
-
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        return String(data: data, encoding: .utf8)
     }
 
     private static func shellQuote(_ string: String) -> String {

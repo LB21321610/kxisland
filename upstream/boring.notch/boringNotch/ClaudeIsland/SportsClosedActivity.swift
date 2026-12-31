@@ -28,10 +28,10 @@ enum SportsStyle {
         return Color(.sRGB, red: r, green: g, blue: b, opacity: 1)
     }
 
-    /// The side behind steps back; level scores are both bright.
+    /// The side that lost steps back; both are bright until the game is over.
     static func weight(_ game: SportsGame, _ index: Int) -> Double {
-        guard let leader = game.leader else { return 1 }
-        return leader == index ? 1 : 0.55
+        guard let winner = game.winner else { return 1 }
+        return winner == index ? 1 : 0.55
     }
 
     static func symbol(_ sport: String) -> String {

@@ -192,7 +192,7 @@ public enum HookHealthCheck {
 
     /// Check Codex hook health.
     public static func checkCodex(
-        codexDirectory: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex", isDirectory: true),
+        codexDirectory: URL = CodexConfigDirectory.resolved(),
         hooksBinaryURL: URL? = nil,
         managedHooksBinaryURL: URL = ManagedHooksBinary.defaultURL(),
         fileManager: FileManager = .default

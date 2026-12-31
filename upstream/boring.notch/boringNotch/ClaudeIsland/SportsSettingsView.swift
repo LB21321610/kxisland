@@ -287,14 +287,13 @@ extension SportsStyle {
 struct StageSports: View {
     var body: some View {
         StageClosedRow {
-            half("TOR", "98", "Q4", colour: 0xD91244, isAhead: false)
+            half("TOR", "98", "Q4", colour: 0xD91244, isLeft: true)
         } trailing: {
-            half("WSH", "102", "5:20", colour: 0x3D6DB5, isAhead: true)
+            half("WSH", "102", "5:20", colour: 0x3D6DB5, isLeft: false)
         }
     }
 
-    private func half(_ name: String, _ score: String, _ note: String, colour: UInt32, isAhead: Bool) -> some View {
-        let isLeft = !isAhead
+    private func half(_ name: String, _ score: String, _ note: String, colour: UInt32, isLeft: Bool) -> some View {
         let (r, g, b) = SportsColour.channels(colour)
         return VStack(alignment: isLeft ? .leading : .trailing, spacing: 0) {
             HStack(spacing: 5) {
@@ -303,7 +302,7 @@ struct StageSports: View {
                 Text(verbatim: isLeft ? score : name).font(.system(size: isLeft ? 13 : 10, weight: isLeft ? .bold : .semibold))
                 if !isLeft { Capsule().fill(Color(.sRGB, red: r, green: g, blue: b, opacity: 1)).frame(width: 3, height: 11) }
             }
-            .foregroundStyle(.white.opacity(isAhead ? 1 : 0.6))
+            .foregroundStyle(.white)
             Text(verbatim: note)
                 .font(.system(size: 7, weight: .medium))
                 .foregroundStyle(.white.opacity(0.6))

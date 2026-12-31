@@ -21,7 +21,9 @@ class BoringViewModel: NSObject, ObservableObject {
     @Published var dragDetectorTargeting: Bool = false
     @Published var generalDropTargeting: Bool = false
     @Published var dropZoneTargeting: Bool = false
-    var dropEvent: Bool = false
+    var dropEvent: Bool = false {
+        didSet { if dropEvent { coordinator.dropped() } } // kxisland
+    }
     @Published var anyDropZoneTargeting: Bool = false
     var cancellables: Set<AnyCancellable> = []
     
@@ -219,14 +221,15 @@ class BoringViewModel: NSObject, ObservableObject {
         self.isTypingTodo = false // kxisland
         self.coordinator.sneakPeek.show = false
 
-        // Set the current view to shelf if it contains files and the user enables openShelfByDefault
-        // Otherwise, if the user has not enabled openLastShelfByDefault, set the view to home
-    if Defaults[.boringShelf] && !ShelfStateViewModel.shared.isEmpty && Defaults[.openShelfByDefault] { // kxisland: not when the shelf is off
-            coordinator.currentView = .shelf
-        } else if !coordinator.openLastTabByDefault {
-            coordinator.currentView = .home
+        coordinator.notchClosed() // kxisland: which tab it opens on next
+    }
+
+    /// kxisland: a drag left without a drop. A notch that has to stay open gets its tab back.
+    func dragLeft() {
+        if staysOpen || SharingStateManager.shared.preventNotchClose {
+            coordinator.dragLeft()
         } else {
-            coordinator.currentView = NotchTabsModel.shared.remembered(coordinator.currentView) // kxisland: not a tab that is off
+            close()
         }
     }
 

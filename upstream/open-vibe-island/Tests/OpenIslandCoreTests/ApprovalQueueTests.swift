@@ -12,6 +12,7 @@ struct ApprovalQueueTests {
         private let lock = NSLock()
         private var folded = SessionState()
         private var completed = 0
+        private var seen: [AgentSession] = []
         private var task: Task<Void, Never>?
 
         init(_ socketURL: URL) async throws {
@@ -32,11 +33,14 @@ struct ApprovalQueueTests {
             lock.withLock {
                 folded.apply(event)
                 if case .sessionCompleted = event { completed += 1 }
+                seen += folded.sessions.filter { $0.id == "s" }
             }
         }
 
         var state: SessionState { lock.withLock { folded } }
         var completions: Int { lock.withLock { completed } }
+        /// Session "s" after every event so far.
+        var history: [AgentSession] { lock.withLock { seen } }
 
         func disconnect() { client.disconnect() }
 
@@ -186,6 +190,91 @@ struct ApprovalQueueTests {
         }
     }
 
+    /// WorkBuddy, like Codex, asks by itself only once its hook is over.
+    @Test
+    func handingBackToWorkBuddyShowsTheNextRequest() async throws {
+        try await withServer { server, url in
+            let observer = try await Observer(url)
+            let first = hook(workBuddy("Bash", ["command": .string("echo A")]), url)
+            let firstID = try await observer.waitForCommand("s", "echo A")
+            #expect(observer.state.session(id: "s")?.tool == .workbuddy)
+            let second = hook(workBuddy("Bash", ["command": .string("echo B")]), url)
+            try await Task.sleep(for: .milliseconds(100))
+            server.releaseClaudeRequest(sessionID: "s", requestID: firstID)
+            server.releaseClaudeRequest(sessionID: "s", requestID: firstID)
+            #expect(try await first.value == .acknowledged)
+            let secondID = try await observer.waitForCommand("s", "echo B")
+            observer.resolve(server, "s", secondID)
+            // Any input sent back counts as rewritten: none is.
+            #expect(try await second.value == .claudeHookDirective(.permissionRequest(.allow())))
+        }
+    }
+
+    @Test
+    func workBuddyAsksItsQuestionsItself() async throws {
+        try await withServer { _, url in
+            let observer = try await Observer(url)
+            let question = hook(workBuddy("AskUserQuestion", ["questions": .array([.object([
+                "question": .string("Which?"), "header": .string("Pick"), "multiSelect": .boolean(false),
+                "options": .array([.object(["label": .string("A"), "description": .string("")])]),
+            ])])]), url)
+            #expect(try await question.value == .acknowledged)
+            try await observer.wait("s") { $0.questionPrompt == nil && $0.permissionRequest == nil }
+        }
+    }
+
+    /// An event that does not say the folder must not lose the known one.
+    @Test
+    func workBuddyKeepsItsFolder() async throws {
+        try await withServer { _, url in
+            let observer = try await Observer(url)
+            func send(_ event: ClaudeHookEventName, _ cwd: String) async throws {
+                var payload = ClaudeHookPayload(cwd: cwd, hookEventName: event, sessionID: "s")
+                payload.hookSource = "workbuddy"
+                _ = try await hook(.processClaudeHook(payload), url).value
+            }
+            func isKnown(_ session: AgentSession) -> Bool {
+                session.title == "WorkBuddy · project" && session.jumpTarget?.workingDirectory == "/tmp/project"
+                    && session.jumpTarget?.workspaceName == "project"
+            }
+            try await send(.userPromptSubmit, "/tmp/project")
+            try await send(.stop, "")
+            #expect(isKnown(try await observer.wait("s") { $0.phase == .completed }))
+            try await send(.sessionStart, "")
+            #expect(isKnown(try await observer.wait("s") { $0.summary.hasPrefix("Started") }))
+        }
+    }
+
+    /// Its SessionStart, the first event, does not say the folder; the prompt after it does.
+    @Test
+    func workBuddyIsNamedOnceItsFolderIsKnown() async throws {
+        try await withServer { _, url in
+            let observer = try await Observer(url)
+            func send(_ event: ClaudeHookEventName, _ cwd: String) async throws {
+                var payload = ClaudeHookPayload(cwd: cwd, hookEventName: event, sessionID: "s")
+                payload.hookSource = "workbuddy"
+                _ = try await hook(.processClaudeHook(payload), url).value
+            }
+            try await send(.sessionStart, "")
+            #expect(try await observer.wait("s") { _ in true }.title == "WorkBuddy · Workspace")
+            try await send(.userPromptSubmit, "/tmp/project")
+            let session = try await observer.wait("s") { $0.phase == .running }
+            #expect(session.title == "WorkBuddy · project")
+            #expect(session.jumpTarget?.workspaceName == "project")
+            // Named once: moving to another folder does not rename a task.
+            try await send(.preToolUse, "/tmp/project/sub")
+            #expect(try await observer.wait("s") { $0.jumpTarget?.workingDirectory == "/tmp/project/sub" }.title == "WorkBuddy · project")
+        }
+    }
+
+    private func workBuddy(_ tool: String, _ input: [String: ClaudeHookJSONValue]) -> BridgeCommand {
+        var payload = ClaudeHookPayload(
+            cwd: "/tmp/worktree", hookEventName: .permissionRequest, sessionID: "s", toolName: tool, toolInput: .object(input)
+        )
+        payload.hookSource = "workbuddy"
+        return .processClaudeHook(payload)
+    }
+
     @Test(arguments: [false, true])
     func theEndOfTheTurnReleasesEveryRequest(isCodex: Bool) async throws {
         try await withServer { _, url in
@@ -316,6 +405,143 @@ struct ApprovalQueueTests {
             _ = try await hook(claude(.stop, id: "marker"), url).value
             try await observer.wait("marker") { $0.phase == .completed }
             #expect(observer.state.session(id: "s")?.phase == .completed)
+        }
+    }
+
+    /// A subagent's request does not end with the main agent's turn, and the
+    /// session is not at work again because it is answered.
+    @Test(arguments: [false, true], [PermissionResolution.allowOnce(), .deny(message: "no")])
+    func answeringASubagentAfterTheTurnLeavesTheSessionFinished(isCodex: Bool, resolution: PermissionResolution) async throws {
+        try await withServer { server, url in
+            let observer = try await Observer(url)
+            func send(_ event: String) async throws {
+                let command = switch event {
+                case "prompt": isCodex ? codex(.userPromptSubmit, turn: "A") : claude(.userPromptSubmit)
+                default: isCodex ? codex(.stop, turn: "A") : claude(.stop)
+                }
+                _ = try await hook(command, url).value
+            }
+            func request(_ command: String, _ agent: String?) -> Task<BridgeResponse?, Error> {
+                hook(isCodex ? codex(.permissionRequest, command, turn: agent ?? "A", agent: agent)
+                    : claude(.permissionRequest, command, agent: agent), url)
+            }
+            try await send("prompt")
+            let waiting = request("make", "agent-1")
+            let id = try await observer.waitForCommand("s", "make")
+            let own = request("ls", nil)
+            try await Task.sleep(for: .milliseconds(100))
+            try await send("stop")
+            // The main agent's own request is over, the subagent's is not.
+            #expect(try await own.value == .acknowledged)
+            while observer.completions == 0 { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(try await observer.waitForCommand("s", "make") == id)
+
+            observer.resolve(server, "s", id, resolution)
+            let answer = try await waiting.value
+            #expect(answer != .acknowledged)
+            #expect(isAllowed(answer) == resolution.isApproved)
+            try await observer.wait("s") { $0.permissionRequest == nil && $0.phase == .completed }
+            if !isCodex {
+                _ = try await hook(.processClaudeHook(ClaudeHookPayload(
+                    cwd: "/tmp/worktree", hookEventName: .subagentStop, sessionID: "s", agentID: "agent-1"
+                )), url).value
+            }
+            _ = try await hook(claude(.stop, id: "marker"), url).value
+            // The session finished once, then the marker.
+            while observer.completions < 2 { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(observer.state.session(id: "marker")?.phase == .completed)
+            #expect(observer.state.session(id: "s")?.phase == .completed)
+            #expect(observer.completions == 2)
+
+            // The next turn is at work again, also after a subagent's request.
+            try await send("prompt")
+            let next = request("make 2", "agent-2")
+            observer.resolve(server, "s", try await observer.waitForCommand("s", "make 2"))
+            #expect(isAllowed(try await next.value))
+            try await observer.wait("s") { $0.permissionRequest == nil && $0.phase == .running }
+        }
+    }
+
+    /// Its hook goes away without an answer: the subagent was stopped, or answered in the terminal.
+    @Test
+    func aSubagentThatGoesAwayAfterTheTurnLeavesTheSessionFinished() async throws {
+        try await withServer { _, url in
+            let observer = try await Observer(url)
+            _ = try await hook(claude(.userPromptSubmit), url).value
+            _ = try await hook(claude(.stop), url).value
+            let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+            try withUnixSocketAddress(path: url.path) { address, length in
+                #expect(connect(fd, address, length) == 0)
+            }
+            try writeAll(try BridgeCodec.encodeLine(.command(claude(.permissionRequest, "make", agent: "agent-1"))), to: fd)
+            _ = try await observer.waitForCommand("s", "make")
+            close(fd)
+            try await observer.wait("s") { $0.permissionRequest == nil }
+            #expect(observer.state.session(id: "s")?.phase == .completed)
+        }
+    }
+
+    /// The card stays as it is: taken away for a moment, it would lose what is
+    /// typed in it and its place among the waiting ones.
+    @Test(arguments: [ClaudeHookEventName.stop, .stopFailure, .postToolUseFailure])
+    func theEndOfTheTurnLeavesTheSubagentsCardInPlace(ending: ClaudeHookEventName) async throws {
+        try await withServer { server, url in
+            let observer = try await Observer(url)
+            _ = try await hook(claude(.userPromptSubmit), url).value
+            let waiting = hook(claude(.permissionRequest, "make", agent: "agent-1"), url)
+            let id = try await observer.waitForCommand("s", "make")
+            let shown = try #require(observer.state.session(id: "s")?.attentionSince)
+            let before = observer.history.count
+
+            _ = try await hook(.processClaudeHook(ClaudeHookPayload(
+                cwd: "/tmp/worktree", hookEventName: ending, sessionID: "s", isInterrupt: ending == .postToolUseFailure ? true : nil
+            )), url).value
+            _ = try await hook(claude(.stop, id: "marker"), url).value
+            try await observer.wait("marker") { $0.phase == .completed }
+
+            let since = observer.history.dropFirst(before)
+            #expect(!since.isEmpty)
+            #expect(since.allSatisfy { $0.permissionRequest?.id == id && $0.phase == .waitingForApproval && $0.attentionSince == shown })
+            observer.resolve(server, "s", id)
+            #expect(isAllowed(try await waiting.value))
+            try await observer.wait("s") { $0.permissionRequest == nil && $0.phase == .completed }
+        }
+    }
+
+    // MARK: Answers name their request
+
+    /// Over the socket too: the queue has moved on when the click arrives.
+    @Test
+    func aSocketAnswerDoesNotReachTheNextRequest() async throws {
+        try await withServer { server, url in
+            let observer = try await Observer(url)
+            let first = hook(claude(.permissionRequest, "ls"), url)
+            let firstID = try await observer.waitForCommand("s", "ls")
+            let second = hook(claude(.permissionRequest, "rm -rf build"), url)
+            try await Task.sleep(for: .milliseconds(100))
+            server.releaseClaudeRequest(sessionID: "s", requestID: firstID)
+            #expect(try await first.value == .acknowledged)
+            let secondID = try await observer.waitForCommand("s", "rm -rf build")
+
+            let late = BridgeCommand.resolvePermission(sessionID: "s", requestID: firstID, resolution: .allowOnce())
+            #expect(try await hook(late, url).value == .acknowledged)
+            let answer = BridgeCommand.resolvePermission(sessionID: "s", requestID: secondID, resolution: .deny(message: "no"))
+            #expect(try await hook(answer, url).value == .acknowledged)
+            #expect(try await second.value == .claudeHookDirective(.permissionRequest(.deny(message: "no"))))
+        }
+    }
+
+    @Test
+    func anAnswerToAnotherOpenCodeRequestIsIgnored() async throws {
+        try await withServer { server, url in
+            let observer = try await Observer(url)
+            let waiting = hook(.processOpenCodeHook(OpenCodeHookPayload(
+                hookEventName: .permissionRequest, sessionID: "s", cwd: "/tmp/worktree", toolName: "Bash", toolInput: "make"
+            )), url)
+            let id = try await observer.waitForCommand("s", "make")
+            server.resolvePermission(sessionID: "s", requestID: UUID(), resolution: .allowOnce())
+            observer.resolve(server, "s", id, .deny(message: "no"))
+            #expect(try await waiting.value == .openCodeHookDirective(.deny(reason: "no")))
         }
     }
 

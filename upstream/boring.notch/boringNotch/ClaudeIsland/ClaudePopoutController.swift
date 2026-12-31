@@ -48,7 +48,7 @@ final class ClaudePopoutController: ObservableObject {
     private let model = ClaudeIslandModel.shared
     private let coordinator = BoringViewCoordinator.shared
     private weak var targetViewModel: BoringViewModel?
-    private var savedView: NotchViews?
+    private var savedTab: BoringViewCoordinator.ReplacedTab?
     private var didAutoOpen = false
     private var holdsNotchOpen = false
     private var snoozedRequestKeys: Set<String> = []
@@ -183,7 +183,7 @@ final class ClaudePopoutController: ObservableObject {
         snoozedRequestKeys.formIntersection(pendingKeys)
         if !hiddenRequestKeys.isSubset(of: pendingKeys) { hiddenRequestKeys.formIntersection(pendingKeys) }
         let candidates = pending.filter { !snoozedRequestKeys.contains(Self.requestKey(for: $0)) }
-        if !ClaudePopoutSettings.requestsEnabled { handBackCodexRequests(pending) }
+        if !ClaudePopoutSettings.requestsEnabled { handBackRequests(pending) }
 
         if case let .request(_, key) = presentation {
             if pendingKeys.contains(key) { return }
@@ -211,15 +211,15 @@ final class ClaudePopoutController: ObservableObject {
         present(.request(sessionID: next.id, requestKey: Self.requestKey(for: next)))
     }
 
-    /// Nothing pops out: Codex, which shows no prompt while its hook waits for
-    /// the notch, would look stuck. Let it ask by itself. (Claude Code asks in
-    /// its terminal as well, so its requests can wait here.)
-    private func handBackCodexRequests(_ pending: [AgentSession]) {
-        for session in pending where session.tool == .codex {
+    /// Nothing pops out: Codex and WorkBuddy, which show no prompt while their
+    /// hook waits for the notch, would look stuck. Let them ask by themselves.
+    /// (Claude Code asks in its terminal as well, so its requests can wait here.)
+    private func handBackRequests(_ pending: [AgentSession]) {
+        for session in pending where session.tool.waitsForTheNotch {
             guard let request = session.permissionRequest else { continue }
             // Called before `model.state` has the new value.
             Task { @MainActor [model] in
-                model.handBackToCodex(sessionID: session.id, requestID: request.id)
+                model.handBack(sessionID: session.id, requestID: request.id)
             }
         }
     }
@@ -285,8 +285,8 @@ final class ClaudePopoutController: ObservableObject {
 
         if presentation == nil {
             targetViewModel = viewModel
-            savedView = coordinator.currentView
             didAutoOpen = viewModel.notchState == .closed
+            savedTab = coordinator.replacedTab(notchIsOpen: !didAutoOpen)
             observeNotchState(of: viewModel)
         }
 
@@ -320,12 +320,12 @@ final class ClaudePopoutController: ObservableObject {
 
         let viewModel = targetViewModel
         // Its tab may be off (turned off meanwhile, or Claude's own).
-        let restoreView = NotchTabsModel.shared.resolved(savedView ?? .home)
+        let restoreView = NotchTabsModel.shared.resolved(savedTab.map(coordinator.view(for:)) ?? .home)
         let shouldClose = closeNotch && didAutoOpen
 
         presentation = nil
         targetViewModel = nil
-        savedView = nil
+        savedTab = nil
         didAutoOpen = false
 
         if holdsNotchOpen {
@@ -339,7 +339,7 @@ final class ClaudePopoutController: ObservableObject {
             }
             lastClosedAt = .now
         }
-        // close() resets the tab, so restore afterwards.
+        // close() keeps the tab for a moment, so restore afterwards.
         if coordinator.currentView == .claude {
             coordinator.currentView = restoreView
         }

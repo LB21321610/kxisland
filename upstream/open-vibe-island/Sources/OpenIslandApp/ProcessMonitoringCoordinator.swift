@@ -1644,6 +1644,8 @@ final class ProcessMonitoringCoordinator {
             return "Factory \(session.id.prefix(8))"
         case .codebuddy:
             return "CodeBuddy \(session.id.prefix(8))"
+        case .workbuddy:
+            return "WorkBuddy \(session.id.prefix(8))"
         case .cursor:
             return "Cursor \(session.id.prefix(8))"
         case .kimiCLI:

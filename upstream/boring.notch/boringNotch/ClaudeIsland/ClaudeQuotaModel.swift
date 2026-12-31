@@ -3,7 +3,8 @@
 //  boringNotch
 //
 //  kxisland: Claude usage (rate limit) reading for the quota gauge shown next
-//  to music in the closed notch. Three sources, the newest wins: the cache file
+//  to music in the closed notch. Three sources, the newest wins (see
+//  ClaudeQuotaMerge): the cache file
 //  written by the Claude Code statusLine script (`/tmp/open-island-rl.json`),
 //  the Claude account (Claude Code's login in the Keychain), and, when the
 //  Keychain cannot be used, Claude Code's own /usage panel
@@ -236,9 +237,6 @@ enum ClaudeQuotaSettings {
 
     /// The account endpoint is asked at most this often, whatever the interval.
     static let minAccountInterval: TimeInterval = 60
-    /// An account answer this much newer than another source's numbers wins
-    /// even when it shows less usage for the same window.
-    static let accountLead: TimeInterval = 10 * 60
     /// Same for "Refresh now" clicks and the read at a reset time.
     static let minManualAccountInterval: TimeInterval = 5
 
@@ -415,6 +413,8 @@ final class ClaudeQuotaModel: ObservableObject {
     @Published private(set) var useClaudeCode = ClaudeQuotaSettings.useClaudeCode
     @Published private(set) var accountStatus: ClaudeQuotaAccountStatus = .idle
     @Published private(set) var accountCheckedAt: Date?
+    /// When Claude Code's login ends (see ClaudeLoginExpiryNotice); nil when unknown.
+    @Published private(set) var loginExpiresAt: Date?
     /// Where `snapshot` came from: "account", "status line" or "Claude Code".
     @Published private(set) var snapshotSource: String?
     /// Extra usage from the account (the status line file has none, so a file
@@ -462,10 +462,13 @@ final class ClaudeQuotaModel: ObservableObject {
     private var resetTask: Task<Void, Never>?
     private var resetRetries = 0
     private var loadsInFlight = 0
-    private var fileSnapshot: ClaudeUsageSnapshot?
+    private var statusLine = ClaudeStatusLineReading()
+    private var fileSnapshot: ClaudeUsageSnapshot? { statusLine.current }
     private var accountSnapshot: ClaudeUsageSnapshot?
     /// Last usage read through Claude Code, and when.
     private var claudeCodeSnapshot: ClaudeUsageSnapshot?
+    /// When its numbers last changed (ClaudeQuotaMerge.changedAt).
+    private var claudeCodeChangedAt: Date?
     private var lastClaudeCodeRead: Date?
     /// Last time Claude Code was started for /usage, whatever came of it: the
     /// background throttle counts from here, so a probe that keeps failing
@@ -526,6 +529,7 @@ final class ClaudeQuotaModel: ObservableObject {
     func start() {
         guard !isStarted else { return }
         isStarted = true
+        ClaudeQuotaAccountFetcher.removeCachedTokens()
         loadHistoryIfNeeded()
         // First the sources: the alerts look up whose reset times were stored.
         QuotaSourceModel.shared.start()
@@ -559,7 +563,8 @@ final class ClaudeQuotaModel: ObservableObject {
     /// is on (otherwise only the status line file is read).
     /// `onlyInTab`: Claude is left alone unless the Usage tab shows it.
     func reloadNow(reason: String, userInitiated: Bool, onlyInTab: Bool = false) {
-        guard isReading else { return }
+        // The button works with the gauges and alerts off too (see `load`).
+        guard isReading || userInitiated else { return }
         ClaudeIslandModel.logger.info("quota: reload requested (\(reason, privacy: .public))")
         if !onlyInTab || tabShown.contains(.claude) { load(userInitiated: userInitiated) }
         loadCodex(userInitiated: userInitiated)
@@ -623,6 +628,7 @@ final class ClaudeQuotaModel: ObservableObject {
                 accountSnapshot = nil
                 accountToken = nil
                 accountStatus = .idle
+                loginExpiresAt = nil
                 extraUsage = nil
             }
             if !useAccount || !useClaudeCode {
@@ -755,7 +761,7 @@ final class ClaudeQuotaModel: ObservableObject {
         }.value
         switch result {
         case let .success(snapshot):
-            fileSnapshot = Self.keepingContentTime(snapshot, previous: fileSnapshot)
+            statusLine.read(snapshot, now: Date())
         case let .failure(error):
             // Keep the last good value (the file may be mid-write).
             ClaudeIslandModel.logger.info("quota: file read failed \(error.localizedDescription, privacy: .public)")
@@ -794,7 +800,8 @@ final class ClaudeQuotaModel: ObservableObject {
         // Only the switch decides: with it off, kxisland never starts Claude Code,
         // not even for "Refresh now" (user's choice, 2026-12-06).
         if case let .failure(failure) = result, useClaudeCode,
-           failure == .needsKeychainAccess || failure == .tokenExpired || failure == .rateLimited {
+           failure == .needsKeychainAccess || failure == .tokenExpired || failure == .rateLimited
+            || (failure == .notLoggedIn && ClaudeCodeLookup.hasCredentialsFile()) {
             ClaudeIslandModel.logger.info("quota: account failed \(String(describing: failure), privacy: .public)")
             if failure == .rateLimited {
                 // The login still works: keep the token, just stop asking for a while.
@@ -890,6 +897,7 @@ final class ClaudeQuotaModel: ObservableObject {
                 return .failure(failure)
             }
         }
+        if useAccount, loginExpiresAt != token.loginExpiresAt { loginExpiresAt = token.loginExpiresAt }
         if case .success = result {
             accountToken = token
             rememberPlan(of: token)
@@ -897,14 +905,18 @@ final class ClaudeQuotaModel: ObservableObject {
         return result
     }
 
-    /// The account could not be read (Keychain not usable, login expired, or
-    /// rate limited): read the usage from Claude Code's /usage panel instead
-    /// (in the background at most every `claudeCodeInterval`).
+    /// The account could not be read (Keychain not usable, login expired or
+    /// kept in a file, or rate limited): read the usage from Claude Code's
+    /// /usage panel instead (in the background at most every
+    /// `claudeCodeInterval`).
     private func readThroughClaudeCode(after failure: ClaudeQuotaAccountFetcher.Failure,
                                        userInitiated: Bool) async {
         let probe = ClaudeCodeUsageProbe.shared
         var skip = userInitiated ? nil : claudeCodeSkipReason(now: Date())
         if skip == nil, await probe.isCoolingDown(userInitiated: userInitiated) { skip = "cooldown" }
+        // Claude Code reads its login with the `security` tool: with the
+        // Keychain locked, macOS would ask to unlock it out of nowhere.
+        if skip == nil, !userInitiated, failure != .notLoggedIn, await !Self.isKeychainUnlocked() { skip = "keychain locked" }
         if let skip {
             ClaudeIslandModel.logger.info("quota: claude code skipped \(skip, privacy: .public)")
             // Keep showing the last result of reading through Claude Code.
@@ -929,13 +941,22 @@ final class ClaudeQuotaModel: ObservableObject {
             return logDroppedAccountResult()
         }
         switch outcome {
-        case let .usage(reading, _):
+        case let .usage(reading, _, login):
             let now = Date()
+            // Rate limited: the Keychain was read and has the exact time.
+            if failure != .rateLimited || loginExpiresAt == nil {
+                switch login {
+                case .none: loginExpiresAt = nil
+                case let .ends(date): loginExpiresAt = date
+                case .unreadable: break
+                }
+            }
             let snapshot = ClaudeUsageSnapshot(
                 fiveHour: reading.session.map { ClaudeUsageWindow(usedPercentage: $0.usedPercentage, resetsAt: $0.resetsAt) },
                 sevenDay: reading.week.map { ClaudeUsageWindow(usedPercentage: $0.usedPercentage, resetsAt: $0.resetsAt) },
                 cachedAt: now
             )
+            claudeCodeChangedAt = ClaudeQuotaMerge.changedAt(snapshot, previous: claudeCodeSnapshot, changedAt: claudeCodeChangedAt)
             claudeCodeSnapshot = snapshot
             lastClaudeCodeRead = now
             accountStatus = Self.viaClaudeCodeStatus(after: failure)
@@ -976,7 +997,7 @@ final class ClaudeQuotaModel: ObservableObject {
         if let file = fileSnapshot, let cachedAt = file.cachedAt,
            now.timeIntervalSince(cachedAt) < ClaudeQuotaSettings.claudeCodeInterval,
            ![file.fiveHour?.resetsAt, file.sevenDay?.resetsAt].compactMap({ $0 }).contains(where: { $0 <= now }),
-           ![accountSnapshot, claudeCodeSnapshot].compactMap({ $0 }).contains(where: { Self.isBehind(file, $0) }) {
+           ClaudeQuotaMerge.isStatusLineCurrent(in: sources, now: now) {
             return "fresh status line"
         }
         // Counted from the last attempt, successful or not: at most one
@@ -988,7 +1009,7 @@ final class ClaudeQuotaModel: ObservableObject {
         // attempt worked (a failing one waits the full interval). The first read
         // after a reset time does not wait; if it still gave the old window, the
         // next ones do. A window Claude Code has already given anew since does not
-        // count: another source's old numbers can stay shown (see `publishNewest`).
+        // count: another source's old numbers can stay shown (see ClaudeQuotaMerge).
         let lastWorked = lastClaudeCodeRead.map { $0 >= last } ?? false
         let resets = [
             (snapshot?.fiveHour, claudeCodeSnapshot?.fiveHour),
@@ -1016,6 +1037,10 @@ final class ClaudeQuotaModel: ObservableObject {
         }.value
     }
 
+    private static func isKeychainUnlocked() async -> Bool {
+        await Task.detached(priority: .utility) { ClaudeQuotaAccountFetcher.isKeychainUnlocked() }.value
+    }
+
     private static func isKeychainSlow() async -> Bool {
         await Task.detached(priority: .utility) { ClaudeQuotaAccountFetcher.isKeychainSlow() }.value
     }
@@ -1041,75 +1066,38 @@ final class ClaudeQuotaModel: ObservableObject {
             ClaudeIslandModel.logger.info("quota: account 5h=\(snapshot.fiveHour?.usedPercentage ?? -1, privacy: .public) 7d=\(snapshot.sevenDay?.usedPercentage ?? -1, privacy: .public)")
         case let .failure(failure):
             if failure == .tokenExpired { accountToken = nil }
+            if failure == .notLoggedIn { loginExpiresAt = nil }
             if failure == .rateLimited { applyRateLimitBackoff() }
             if accountStatus != failure.status { accountStatus = failure.status }
             ClaudeIslandModel.logger.info("quota: account failed \(String(describing: failure), privacy: .public)")
         }
     }
 
-    /// The status line script writes Claude Code's last known numbers on
-    /// every redraw, an idle session's old ones too, so the file's time says
-    /// nothing about how new they are. Its time is kept from when the numbers
-    /// last changed (the first read after launch has only the file's time;
-    /// `isBehind` covers that one).
-    nonisolated static func keepingContentTime(_ new: ClaudeUsageSnapshot?, previous: ClaudeUsageSnapshot?) -> ClaudeUsageSnapshot? {
-        guard var new, let previous, new.fiveHour == previous.fiveHour, new.sevenDay == previous.sevenDay else { return new }
-        new.cachedAt = previous.cachedAt
-        return new
+    private var sources: [ClaudeQuotaMerge.Source] {
+        ClaudeQuotaMerge.sources(account: accountSnapshot, statusLine: fileSnapshot,
+                                 claudeCode: claudeCodeSnapshot, claudeCodeChangedAt: claudeCodeChangedAt)
     }
 
-    /// Usage only grows inside a window: `a` shows less than `b` for the same
-    /// window (same reset time, give or take the tolerance), so it is older,
-    /// whatever its time says.
-    nonisolated static func isBehind(_ a: ClaudeUsageSnapshot, _ b: ClaudeUsageSnapshot) -> Bool {
-        func behind(_ x: ClaudeUsageWindow?, _ y: ClaudeUsageWindow?) -> Bool {
-            guard let x, let y, let xr = x.resetsAt, let yr = y.resetsAt,
-                  abs(xr.timeIntervalSince(yr)) <= ClaudeQuotaForecast.sameWindowTolerance else { return false }
-            return x.usedPercentage < y.usedPercentage - 1
-        }
-        return behind(a.fiveHour, b.fiveHour) || behind(a.sevenDay, b.sevenDay)
-    }
-
-    /// Usage can also really drop inside a window (a bigger plan, a reset by
-    /// Anthropic). The account's answer is the truth when it was read, so
-    /// numbers more than `accountLead` older than it are out of date even when
-    /// they are higher.
-    nonisolated static func overrules(_ account: ClaudeUsageSnapshot, _ other: ClaudeUsageSnapshot) -> Bool {
-        guard isBehind(account, other), let read = account.cachedAt else { return false }
-        return read.timeIntervalSince(other.cachedAt ?? .distantPast) > ClaudeQuotaSettings.accountLead
-    }
-
-    /// Shows whichever source is newer: the account, the status line file or
-    /// Claude Code; one that is behind another in the same window never wins,
-    /// unless it is the account and the other is much older.
+    /// Shows whichever source is newer (ClaudeQuotaMerge): the account, the
+    /// status line file or Claude Code.
     private func publishNewest() {
-        if let accountSnapshot, let old = claudeCodeSnapshot, Self.overrules(accountSnapshot, old) {
+        let now = Date()
+        if let accountSnapshot { statusLine.confirmDrop(by: accountSnapshot, now: now) }
+        if let account = sources.first(where: { $0.name == "account" }), let old = claudeCodeSnapshot,
+           ClaudeQuotaMerge.overrules(account, old, now: now) {
             claudeCodeSnapshot = nil
         }
-        // Not dropped: the next read of the same file would look new again.
-        let fileSnapshot = fileSnapshot.flatMap { file in
-            accountSnapshot.map { Self.overrules($0, file) } == true ? nil : file
-        }
-        let all: [(String, ClaudeUsageSnapshot)] = [
-            accountSnapshot.map { ("account", $0) },
-            fileSnapshot.map { ("status line", $0) },
-            claudeCodeSnapshot.map { ("Claude Code", $0) },
-        ].compactMap { $0 }
-        let current = all.filter { candidate in !all.contains { Self.isBehind(candidate.1, $0.1) } }
-        let candidates = current.isEmpty ? all : current
-        let newest = candidates.max {
-            ($0.1.cachedAt ?? .distantPast) < ($1.1.cachedAt ?? .distantPast)
-        }
-        let changed = newest?.1 != snapshot
-        if changed { snapshot = newest?.1 }
-        if newest?.0 != snapshotSource { snapshotSource = newest?.0 }
+        let newest = ClaudeQuotaMerge.newest(of: sources, now: now)
+        let changed = newest?.snapshot != snapshot
+        if changed { snapshot = newest?.snapshot }
+        if newest?.name != snapshotSource { snapshotSource = newest?.name }
         if let snapshot, let five = snapshot.fiveHour {
             let samples = Self.adding(five.usedPercentage, resetsAt: five.resetsAt, at: snapshot.cachedAt, to: claudeFiveHourSamples)
             if samples != claudeFiveHourSamples { claudeFiveHourSamples = samples }
         }
         if let snapshot { recordHistory(snapshot) }
         evaluateAlerts()
-        ClaudeIslandModel.logger.info("quota: read source=\(newest?.0 ?? "none", privacy: .public) 5h=\(newest?.1.fiveHour?.usedPercentage ?? -1, privacy: .public) 7d=\(newest?.1.sevenDay?.usedPercentage ?? -1, privacy: .public) changed=\(changed, privacy: .public)")
+        ClaudeIslandModel.logger.info("quota: read source=\(newest?.name ?? "none", privacy: .public) 5h=\(newest?.snapshot.fiveHour?.usedPercentage ?? -1, privacy: .public) 7d=\(newest?.snapshot.sevenDay?.usedPercentage ?? -1, privacy: .public) changed=\(changed, privacy: .public)")
     }
 
     // MARK: - Codex

@@ -177,6 +177,7 @@ enum ClaudeCoreText {
         ("^Answered \(agent)'s questions\\.$", "已回答 $1 的问题。"),
         ("^Declined to answer \(agent)'s questions\\.$", "已拒绝回答 $1 的问题。"),
         ("^\(agent)'s questions were answered\\.$", "$1 的问题已回答。"),
+        ("^Handed back to \(agent) to approve there\\.$", "已交还给 $1 处理。"),
         ("^Bash finished: (.*)$", "Bash 已完成：$1"),
         ("^\(tool) finished: (.*)$", "$1 已完成：$2"),
         ("^\(tool) finished\\.$", "$1 已完成。"),

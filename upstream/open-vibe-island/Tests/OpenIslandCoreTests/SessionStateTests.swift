@@ -1446,7 +1446,7 @@ struct SessionStateTests {
     }
 
     @Test
-    func codexHookInstallerEnablesAndRemovesFeatureFlag() {
+    func codexHookInstallerEnablesAndRemovesFeatureFlag() throws {
         let initialConfig = """
         personality = "pragmatic"
 
@@ -1454,26 +1454,26 @@ struct SessionStateTests {
         trust_level = "trusted"
         """
 
-        let enabled = CodexHookInstaller.enableCodexHooksFeature(in: initialConfig)
+        let enabled = try CodexHookInstaller.enableCodexHooksFeature(in: initialConfig)
         #expect(enabled.changed)
         #expect(enabled.featureEnabledByInstaller)
         #expect(enabled.contents.contains("[features]"))
         #expect(enabled.contents.contains("hooks = true"))
         #expect(!enabled.contents.contains("codex_hooks = true"))
 
-        let removed = CodexHookInstaller.disableCodexHooksFeatureIfManaged(in: enabled.contents)
+        let removed = try CodexHookInstaller.disableCodexHooksFeatureIfManaged(in: enabled.contents)
         #expect(removed.changed)
         #expect(!removed.contents.contains("hooks = true"))
     }
 
     @Test
-    func codexHookInstallerMigratesLegacyFeatureFlag() {
+    func codexHookInstallerMigratesLegacyFeatureFlag() throws {
         let legacyConfig = """
         [features]
         codex_hooks = true
         """
 
-        let enabled = CodexHookInstaller.enableCodexHooksFeature(in: legacyConfig)
+        let enabled = try CodexHookInstaller.enableCodexHooksFeature(in: legacyConfig)
         #expect(enabled.changed)
         #expect(!enabled.featureEnabledByInstaller)
         #expect(enabled.contents.contains("hooks = true"))
@@ -1481,12 +1481,12 @@ struct SessionStateTests {
     }
 
     @Test
-    func codexHookInstallerCanUseLegacyFeatureFlagForOlderCodex() {
+    func codexHookInstallerCanUseLegacyFeatureFlagForOlderCodex() throws {
         let initialConfig = """
         model = "gpt-5-codex"
         """
 
-        let enabled = CodexHookInstaller.enableCodexHooksFeature(in: initialConfig, preferredKey: .legacy)
+        let enabled = try CodexHookInstaller.enableCodexHooksFeature(in: initialConfig, preferredKey: .legacy)
         #expect(enabled.changed)
         #expect(enabled.featureEnabledByInstaller)
         #expect(enabled.contents.contains("[features]"))
@@ -1496,14 +1496,14 @@ struct SessionStateTests {
     }
 
     @Test
-    func codexHookInstallerRemovesLegacyFlagWhenCurrentFlagExists() {
+    func codexHookInstallerRemovesLegacyFlagWhenCurrentFlagExists() throws {
         let mixedConfig = """
         [features]
         hooks = true
         codex_hooks = true
         """
 
-        let enabled = CodexHookInstaller.enableCodexHooksFeature(in: mixedConfig)
+        let enabled = try CodexHookInstaller.enableCodexHooksFeature(in: mixedConfig)
         #expect(enabled.changed)
         #expect(!enabled.featureEnabledByInstaller)
         #expect(enabled.contents.contains("hooks = true"))
@@ -1556,6 +1556,31 @@ struct SessionStateTests {
         #expect(CodexHookInstaller.preferredCodexHooksFeatureKey(fromVersionOutput: "codex-cli 0.129.0") == .legacy)
         #expect(CodexHookInstaller.preferredCodexHooksFeatureKey(fromFeatureList: "shell_tool stable true") == nil)
         #expect(CodexHookInstaller.preferredCodexHooksFeatureKey(fromVersionOutput: "not a version") == nil)
+    }
+
+    /// kxisland: a Codex that never exits is given up on, and the next one is asked.
+    @Test
+    func codexHookInstallerSkipsACodexThatHangs() {
+        let shell = URL(fileURLWithPath: "/bin/sh")
+        let start = Date()
+        let output = CodexHookInstaller.commandOutput(
+            arguments: [],
+            candidates: [(shell, ["-c", "exec sleep 20"]), (shell, ["-c", "echo hooks stable true"])],
+            timeout: 0.5
+        )
+        #expect(output == "hooks stable true")
+        #expect(Date().timeIntervalSince(start) < 10)
+    }
+
+    /// kxisland: more output than a pipe holds, on both streams.
+    @Test
+    func codexHookInstallerReadsLongCodexOutput() {
+        let script = "head -c 150000 /dev/zero | tr '\\0' 'e' 1>&2; head -c 150000 /dev/zero | tr '\\0' 'o'"
+        let output = CodexHookInstaller.commandOutput(
+            arguments: [],
+            candidates: [(URL(fileURLWithPath: "/bin/sh"), ["-c", script])]
+        )
+        #expect(output?.count == 150_000)
     }
 
     @Test

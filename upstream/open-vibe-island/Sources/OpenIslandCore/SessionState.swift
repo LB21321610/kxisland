@@ -149,10 +149,13 @@ public struct SessionState: Equatable, Sendable {
                 return
             }
 
-            session.phase = .completed
-            session.summary = payload.summary
-            session.permissionRequest = nil
-            session.questionPrompt = nil
+            // kxisland: taken away and shown again, the card would lose what is typed in it.
+            if payload.requestStillWaits != true || !session.phase.requiresAttention {
+                session.phase = .completed
+                session.summary = payload.summary
+                session.permissionRequest = nil
+                session.questionPrompt = nil
+            }
             session.updatedAt = payload.timestamp
             if payload.isSessionEnd == true {
                 session.isSessionEnded = true
@@ -165,6 +168,7 @@ public struct SessionState: Equatable, Sendable {
             }
 
             session.jumpTarget = payload.jumpTarget
+            if let title = payload.title { session.title = title }
             session.updatedAt = payload.timestamp
             Self.refreshCodexAppClassification(for: &session)
             upsert(session)
@@ -261,11 +265,12 @@ public struct SessionState: Equatable, Sendable {
                 return
             }
 
-            guard session.phase == .waitingForApproval || session.phase == .waitingForAnswer else {
+            // kxisland: with a phase, also when the app has set its own after a click.
+            guard payload.phase != nil || session.phase == .waitingForApproval || session.phase == .waitingForAnswer else {
                 return
             }
 
-            session.phase = .running
+            session.phase = payload.phase ?? .running
             session.summary = payload.summary
             session.permissionRequest = nil
             session.questionPrompt = nil
@@ -289,7 +294,7 @@ public struct SessionState: Equatable, Sendable {
         if resolution.isApproved {
             session.phase = .running
             switch session.tool {
-            case .claudeCode, .geminiCLI, .qoder, .qwenCode, .factory, .codebuddy, .kimiCLI, .zcode:
+            case .claudeCode, .geminiCLI, .qoder, .qwenCode, .factory, .codebuddy, .workbuddy, .kimiCLI, .zcode:
                 session.summary = "Permission approved. \(session.tool.displayName) continued the tool."
             case .openCode:
                 session.summary = "Permission approved. OpenCode continued the tool."
@@ -299,7 +304,7 @@ public struct SessionState: Equatable, Sendable {
         } else {
             session.phase = .completed
             switch session.tool {
-            case .claudeCode, .codex, .geminiCLI, .qoder, .qwenCode, .factory, .codebuddy, .kimiCLI, .zcode:
+            case .claudeCode, .codex, .geminiCLI, .qoder, .qwenCode, .factory, .codebuddy, .workbuddy, .kimiCLI, .zcode:
                 // Same as BridgeServer: without interrupt the turn goes on
                 // until its Stop hook.
                 if case .deny(_, interrupt: false) = resolution {

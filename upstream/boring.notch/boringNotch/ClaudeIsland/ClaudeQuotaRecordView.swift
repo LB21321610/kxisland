@@ -14,6 +14,8 @@ struct ClaudeQuotaRecordPane: View {
     let advice: ClaudePlanAdvice
     let palette: ClaudeQuotaPaletteChoice
     let now: Date
+    /// Of the extra usage; nil is dollars.
+    let currency: String?
 
     /// Four weeks that ended and the current one.
     private static let slots = 5
@@ -123,7 +125,7 @@ struct ClaudeQuotaRecordPane: View {
         case let .keepWithCredits(plan, reason, spent):
             var line = String(localized: "Suggestion: keep \(plan.displayName), turn on usage credits for the odd week · \(Self.text(reason))")
             if let spent, spent > 0 {
-                line += " · " + String(localized: "\(ClaudeUsageTabContent.money(spent, currency: nil)) this month")
+                line += " · " + String(localized: "\(ClaudeUsageTabContent.money(spent, currency: currency)) this month")
             }
             return line
         case let .upgrade(_, to, reason):

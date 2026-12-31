@@ -28,8 +28,9 @@ actor ClaudeCodeUsageProbe {
 
     enum Outcome: Equatable, Sendable {
         /// `keychainChanged`: Claude Code rewrote its Keychain item meanwhile
-        /// (it renewed the login).
-        case usage(ClaudeUsageScreenReading, keychainChanged: Bool)
+        /// (it renewed the login). `login`: what Claude Code said about the
+        /// login ending soon.
+        case usage(ClaudeUsageScreenReading, keychainChanged: Bool, login: ScreenText.LoginNotice)
         /// A background attempt failed less than `failureCooldown` ago.
         case skippedCooldown
         case claudeNotFound
@@ -39,6 +40,9 @@ actor ClaudeCodeUsageProbe {
     enum FailureReason: Equatable, Sendable {
         /// The /usage panel did not show usage in time (or kept refreshing).
         case usageNotShown
+        /// The panel showed old numbers: Claude Code could not refresh them
+        /// (rate limited, or offline).
+        case usageNotRefreshed
         /// Claude Code showed a login or first-run setup screen.
         case needsLogin
         /// A screen with choices kxisland does not know (nothing was picked).
@@ -56,6 +60,7 @@ actor ClaudeCodeUsageProbe {
         var logText: String {
             switch self {
             case .usageNotShown: return "usage not shown within \(Int(ClaudeCodeUsageProbe.timeout))s"
+            case .usageNotRefreshed: return "usage not refreshed"
             case .needsLogin: return "needs login"
             case .unexpectedScreen: return "unexpected screen"
             case .promptNotSeen: return "prompt not seen within \(Int(ClaudeCodeUsageProbe.timeout))s"
@@ -69,6 +74,7 @@ actor ClaudeCodeUsageProbe {
         var summary: String {
             switch self {
             case .usageNotShown, .promptNotSeen: return String(localized: "Claude Code did not show the usage")
+            case .usageNotRefreshed: return String(localized: "Claude Code could not refresh the usage")
             case .needsLogin: return String(localized: "Claude Code needs you to log in again")
             case .unexpectedScreen: return String(localized: "Claude Code showed a screen kxisland does not recognise")
             case let .exited(code): return String(localized: "Claude Code quit early (exit code \(Int(code)))")
@@ -136,7 +142,7 @@ actor ClaudeCodeUsageProbe {
             Self.run(claude: claude)
         }.value
         switch outcome {
-        case let .usage(reading, keychainChanged):
+        case let .usage(reading, keychainChanged, _):
             let seconds = String(format: "%.1f", Date().timeIntervalSince(started))
             let five = reading.session?.usedPercentage ?? -1
             let seven = reading.week?.usedPercentage ?? -1
@@ -170,51 +176,10 @@ actor ClaudeCodeUsageProbe {
         ]
         if let path = candidates.first(where: { fm.isExecutableFile(atPath: $0) }) {
             claudeURL = URL(fileURLWithPath: path)
-        } else if let path = await Task.detached(priority: .utility, operation: { Self.loginShellLookup() }).value {
+        } else if let path = await Task.detached(priority: .utility, operation: { ClaudeCodeLookup.findInShell() }).value {
             claudeURL = URL(fileURLWithPath: path)
         }
         return claudeURL
-    }
-
-    /// `command -v claude` in a login shell (the app's own PATH lacks the user's
-    /// additions). Gives up after 3 seconds.
-    private nonisolated static func loginShellLookup() -> String? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        process.arguments = ["-lc", "command -v claude"]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        process.standardInput = FileHandle.nullDevice
-        do { try process.run() } catch { return nil }
-        // Read without blocking, and only until zsh has exited: a background
-        // job started by the user's profile keeps the pipe open, so its end
-        // may never come.
-        let output = pipe.fileHandleForReading.fileDescriptor
-        _ = fcntl(output, F_SETFL, fcntl(output, F_GETFL) | O_NONBLOCK)
-        let deadline = Date().addingTimeInterval(3)
-        var data = Data()
-        var buffer = [UInt8](repeating: 0, count: 8192)
-        while true {
-            // Checked before reading: what zsh wrote is then already in the pipe.
-            let exited = !process.isRunning
-            var count = Darwin.read(output, &buffer, buffer.count)
-            while count > 0, Date() < deadline {
-                data.append(contentsOf: buffer[0..<count])
-                count = Darwin.read(output, &buffer, buffer.count)
-            }
-            if exited { break }
-            if Date() >= deadline {
-                process.terminate()
-                return nil
-            }
-            Thread.sleep(forTimeInterval: 0.02)
-        }
-        let path = String(decoding: data, as: UTF8.self)
-            .split(whereSeparator: \.isNewline).last.map(String.init)?
-            .trimmingCharacters(in: .whitespaces)
-        guard let path, path.hasPrefix("/"), FileManager.default.isExecutableFile(atPath: path) else { return nil }
-        return path
     }
 
     // MARK: - Running claude
@@ -242,12 +207,12 @@ actor ClaudeCodeUsageProbe {
     private nonisolated static func removeTranscripts(for directory: URL) {
         let name = String(directory.path.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
         let fm = FileManager.default
-        let projects = fm.homeDirectoryForCurrentUser
-            .appendingPathComponent(".claude/projects", isDirectory: true)
-            .appendingPathComponent(name, isDirectory: true)
-        guard let files = try? fm.contentsOfDirectory(at: projects, includingPropertiesForKeys: nil) else { return }
-        for file in files where file.pathExtension == "jsonl" {
-            try? fm.removeItem(at: file)
+        for projects in ClaudeCodeLookup.projectFolders() {
+            let folder = projects.appendingPathComponent(name, isDirectory: true)
+            let files = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+            for file in files where file.pathExtension == "jsonl" {
+                try? fm.removeItem(at: file)
+            }
         }
     }
 
@@ -312,6 +277,7 @@ actor ClaudeCodeUsageProbe {
         var exitStatus: Int32?
         var reading: ClaudeUsageScreenReading?
         var failure: FailureReason?
+        var login = ScreenText.LoginNotice.none
         var confirmedTrust = false
         while Date().timeIntervalSince(start) < timeout {
             let kind = ScreenText.classify(screen.compactText)
@@ -335,6 +301,7 @@ actor ClaudeCodeUsageProbe {
                 case .ready:
                     // Let the first frame settle so keystrokes are not dropped.
                     if screen.quietFor(0.4) {
+                        login = ScreenText.loginNotice(screen.compactText, now: Date())
                         let seconds = String(format: "%.1f", Date().timeIntervalSince(start))
                         ClaudeIslandModel.logger.info("quota: claude code prompt ready \(seconds, privacy: .public)s")
                         writeAll(master, "/usage")
@@ -347,9 +314,13 @@ actor ClaudeCodeUsageProbe {
                 }
             case .sentUsage:
                 // The panel has its own "Esc to cancel" footer: only the usage counts here.
-                if screen.quietFor(settleTime),
-                   let parsed = ClaudeUsageScreenParser.parse(lines: screen.lines, now: Date()) {
-                    reading = parsed
+                if screen.quietFor(settleTime) {
+                    let lines = screen.lines
+                    if ClaudeUsageScreenParser.couldNotRefresh(lines: lines) {
+                        failure = .usageNotRefreshed
+                    } else {
+                        reading = ClaudeUsageScreenParser.parse(lines: lines, now: Date())
+                    }
                 }
             }
             if failure != nil || reading != nil { break }
@@ -390,7 +361,7 @@ actor ClaudeCodeUsageProbe {
         screen.clear()
 
         let keychainChanged = ClaudeQuotaAccountFetcher.credentialsModificationDate() != baseline
-        if let reading { return .usage(reading, keychainChanged: keychainChanged) }
+        if let reading { return .usage(reading, keychainChanged: keychainChanged, login: login) }
         if let failure { return .failed(failure) }
         if let exitStatus, case .starting = stage { return .failed(Self.reason(forWaitStatus: exitStatus)) }
         if case .starting = stage { return .failed(.promptNotSeen) }
@@ -482,52 +453,6 @@ actor ClaudeCodeUsageProbe {
 
 private struct SpawnError: Error {
     let code: Int32
-}
-
-/// What Claude Code's screen shows, judged from the screen's text with all
-/// whitespace removed, lowercased (ClaudeTerminalScreen.compactText).
-/// Phrases checked against Claude Code 2.1.337.
-enum ScreenText {
-    enum Kind: Equatable {
-        case unknown
-        /// "Select login method", "Not logged in · run /login", the first-run
-        /// theme picker: only the user can deal with these.
-        case needsLogin
-        /// The "Do you trust the files in this folder?" prompt.
-        case trust
-        /// Some other list of choices.
-        case otherChoice
-        /// The input box with its footer.
-        case ready
-    }
-
-    static let loginMarkers = [
-        "selectloginmethod", "notloggedin", "pleaserun/login", "run/login",
-        "invalidapikey", "oauthtokenhasbeenrevoked", "oauthtokenrevoked",
-        "choosethetextstyle",
-    ]
-    static let trustMarkers = [
-        "doyoutrustthefilesinthisfolder", "yes,itrustthisfolder", "quicksafetycheck",
-    ]
-    static let choiceMarkers = ["entertoconfirm", "entertoselect", "esctocancel"]
-    static let readyMarkers = ["forshortcuts", "shift+tabtocycle"]
-
-    static func classify(_ text: String) -> Kind {
-        if loginMarkers.contains(where: text.contains) { return .needsLogin }
-        if trustMarkers.contains(where: text.contains) { return .trust }
-        if choiceMarkers.contains(where: text.contains) { return .otherChoice }
-        if readyMarkers.contains(where: text.contains) { return .ready }
-        return .unknown
-    }
-
-    static func containsCursorQuery(_ bytes: [UInt8]) -> Bool {
-        let query: [UInt8] = [0x1B, 0x5B, 0x36, 0x6E] // ESC [ 6 n
-        guard bytes.count >= query.count else { return false }
-        for start in 0...(bytes.count - query.count) where Array(bytes[start..<start + query.count]) == query {
-            return true
-        }
-        return false
-    }
 }
 
 /// The screen of the running Claude Code, in memory only, shared with the

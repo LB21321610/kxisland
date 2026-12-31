@@ -55,11 +55,12 @@ struct KxislandGetStartedView: View {
                 key: "Claude Code hooks",
                 detail: setup.isInstalled
                     ? Text("Installed. Permission and question cards, the Claude indicator and the Claude tab work.")
-                    : Text("Needed for everything Claude in the notch. Installing edits ~/.claude/settings.json (a backup is saved first)."),
+                    : Text("Needed for everything Claude in the notch. Installing edits Claude Code's settings.json (a backup is saved first)."),
                 error: setup.lastError,
                 action: setup.isInstalled ? nil : ("Install", { setup.install() }),
                 more: (.ai, .aiConnection)
             )
+            .disabled(!setup.isReady)
             row(
                 mark: usageDone ? .done : .todo,
                 key: "Claude usage (Keychain)",
@@ -137,15 +138,26 @@ struct KxislandGetStartedView: View {
                 ask: permissions.requestBluetooth,
                 more: (.battery, .batteryDevices)
             )
-            if codexSetup.isCodexPresent {
+            if codexSetup.isInstalled, codexSetup.isIgnoredByCodex {
+                row(
+                    mark: .todo,
+                    key: "Codex hooks",
+                    detail: Text("Codex does not run kxisland's hooks, so its sessions do not show up in the notch. Hooks are probably turned off in Codex (hooks = false in config.toml). Reinstall the hooks to turn them on."),
+                    error: codexSetup.lastError,
+                    action: ("Reinstall hooks", { Task { await codexSetup.install() } }),
+                    more: (.ai, .aiConnection)
+                )
+                .disabled(codexSetup.isInstalling || !codexSetup.isReady)
+            } else if codexSetup.isCodexPresent {
                 row(
                     mark: codexSetup.isInstalled ? .done : .optional,
                     key: "Codex hooks",
                     detail: codexSetup.isInstalled ? Text("Installed.") : Text("Shows Codex sessions and cards in the notch too."),
                     error: codexSetup.lastError,
-                    action: codexSetup.isInstalled ? nil : ("Install", { codexSetup.install() }),
+                    action: codexSetup.isInstalled ? nil : ("Install", { Task { await codexSetup.install() } }),
                     more: (.ai, .aiConnection)
                 )
+                .disabled(codexSetup.isInstalling || !codexSetup.isReady)
             }
             row(
                 mark: phone.isEnabled ? .done : .optional,

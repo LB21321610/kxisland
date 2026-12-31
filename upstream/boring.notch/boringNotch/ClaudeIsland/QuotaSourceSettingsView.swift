@@ -22,6 +22,15 @@ struct QuotaSourceSettingsSection: View {
                     }
                 }
             }
+            if offersHarness {
+                SettingsRow("DeepSeek Harness is on this Mac", detail: "kxisland can show your DeepSeek balance with the API key saved in it.") {
+                    Button("Add…") {
+                        var draft = QuotaSourceDraft()
+                        draft.kind = .deepSeekHarness
+                        editing = draft
+                    }
+                }
+            }
             SettingsRow("Add an AI service", detail: model.sources.isEmpty ? "Gemini, Grok, MiMo, DeepSeek, Kimi, GLM, relay sites, your own address and more" : nil) {
                 HStack(spacing: 10) {
                     if !model.sources.isEmpty {
@@ -39,6 +48,11 @@ struct QuotaSourceSettingsSection: View {
             editing = draft
         }
         #endif
+    }
+
+    /// DeepSeek Harness is set up here, and DeepSeek is not in the list yet.
+    private var offersHarness: Bool {
+        !model.sources.contains { $0.kind == .deepSeek || $0.kind == .deepSeekHarness } && QuotaSourceLocal().hasHarness
     }
 
     /// The name, after the service's icon when it has one.
@@ -116,7 +130,7 @@ struct QuotaSourceDraft: Identifiable {
 
     /// The saved key belongs to the saved address: another host needs its own.
     var canKeepKey: Bool {
-        guard let old = original?.base, let base else { return false }
+        guard let original, original.kind.usesKey, let old = original.base, let base else { return false }
         return QuotaSourceAddress.sameOrigin(old, base)
     }
 
@@ -266,7 +280,7 @@ private struct QuotaSourceEditor: View {
             if let hint = QuotaSourceText.hint(draft.kind) { note(verbatim: hint, isError: false) }
             if draft.kind.usesKey, !draft.address.isEmpty, draft.base == nil {
                 note("Use an https:// address without a user name or query. Plain http only works for this Mac.", isError: true)
-            } else if draft.original != nil, draft.kind.usesKey, draft.base != nil, !draft.canKeepKey, typedKey == nil {
+            } else if draft.original?.kind.usesKey == true, draft.kind.usesKey, draft.base != nil, !draft.canKeepKey, typedKey == nil {
                 note("The address changed: enter the key for it. The saved key is not sent there.", isError: false)
             } else if !draft.isLowValid {
                 note("The alert amount must be a number above 0.", isError: true)

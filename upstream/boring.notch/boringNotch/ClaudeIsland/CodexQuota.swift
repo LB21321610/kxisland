@@ -46,8 +46,11 @@ enum CodexQuotaLogReader {
     /// Newest rollout files looked at (a turn in any of them updates the limits).
     static let maxFiles = 4
 
+    /// The logs of the Codex a terminal runs. Only that one's: `CODEX_HOME` may
+    /// be there to keep two accounts apart. Not on the main thread: see
+    /// `ClaudeCodeLookup.codexHomes`.
     static var sessionsRoot: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/sessions", isDirectory: true)
+        ClaudeCodeLookup.codexHomes()[0].appendingPathComponent("sessions", isDirectory: true).resolvingSymlinksInPath()
     }
 
     /// Files kept from the last full scan: enough that a session started
@@ -260,7 +263,9 @@ enum CodexQuotaProbe {
 
     /// Starts `codex app-server`, asks for the rate limits and quits it.
     static func read() async -> Result<CodexQuotaSnapshot, Failure> {
-        switch await call(method: "account/rateLimits/read") {
+        // The same Codex as `CodexQuotaLogReader.sessionsRoot`.
+        let home = await Task.detached { ClaudeCodeLookup.shellCodexHome }.value
+        switch await call(method: "account/rateLimits/read", home: home) {
         case let .success(line): return parseResponse(line) ?? .failure(.badResponse)
         case let .failure(failure): return .failure(failure)
         }
@@ -269,11 +274,11 @@ enum CodexQuotaProbe {
     /// Starts `codex app-server`, sends one request (id 2) and quits it.
     /// Returns the raw answer line, or the error the server gave. Waits
     /// without holding a thread: the answer, the end of the output or the
-    /// timeout resumes it.
-    static func call(method: String, paramsJSON: String? = nil) async -> Result<Data, Failure> {
+    /// timeout resumes it. `home`: the `CODEX_HOME` to use (nil: kxisland's own).
+    static func call(method: String, paramsJSON: String? = nil, home: URL? = nil) async -> Result<Data, Failure> {
         guard let executable = codexExecutable() else { return .failure(.codexNotFound) }
         return await withCheckedContinuation { continuation in
-            start(executable, method: method, paramsJSON: paramsJSON) { continuation.resume(returning: $0) }
+            start(executable, method: method, paramsJSON: paramsJSON, home: home) { continuation.resume(returning: $0) }
         }
     }
 
@@ -289,6 +294,7 @@ enum CodexQuotaProbe {
         _ executable: URL,
         method: String,
         paramsJSON: String?,
+        home codexHome: URL?,
         completion: @escaping @Sendable (Result<Data, Failure>) -> Void
     ) {
         let process = Process()
@@ -299,6 +305,7 @@ enum CodexQuotaProbe {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let extra = ["/opt/homebrew/bin", "/usr/local/bin", "\(home)/.npm-global/bin"]
         environment["PATH"] = (extra + [environment["PATH"] ?? "/usr/bin:/bin"]).joined(separator: ":")
+        if let codexHome { environment["CODEX_HOME"] = codexHome.path }
         process.environment = environment
         process.currentDirectoryURL = FileManager.default.temporaryDirectory
         let input = Pipe()
@@ -428,9 +435,9 @@ enum CodexHookTrustCheck {
         return String(data: data, encoding: .utf8)
     }
 
-    private static func listHooks() async -> [[String: Any]]? {
+    private static func listHooks(home: URL?) async -> [[String: Any]]? {
         guard let params = listParams(home: FileManager.default.homeDirectoryForCurrentUser.path) else { return nil }
-        guard case let .success(line) = await CodexQuotaProbe.call(method: "hooks/list", paramsJSON: params),
+        guard case let .success(line) = await CodexQuotaProbe.call(method: "hooks/list", paramsJSON: params, home: home),
               let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
               let result = object["result"] as? [String: Any],
               let entries = result["data"] as? [[String: Any]] else { return nil }
@@ -465,13 +472,13 @@ enum CodexHookTrustCheck {
         return String(data: data, encoding: .utf8)
     }
 
-    /// Trusts kxisland's untrusted hooks in Codex.
-    static func trustPending(command: String) async -> TrustOutcome {
-        guard let hooks = await listHooks() else { return .failed("hooks/list") }
+    /// Trusts kxisland's untrusted hooks in Codex (`home`: see `CodexQuotaProbe.call`).
+    static func trustPending(command: String, home: URL?) async -> TrustOutcome {
+        guard let hooks = await listHooks(home: home) else { return .failed("hooks/list") }
         let pending = pending(in: hooks, command: command)
         guard !pending.isEmpty else { return .nothingToTrust }
         guard let params = trustParams(pending) else { return .failed("encode") }
-        switch await CodexQuotaProbe.call(method: "config/batchWrite", paramsJSON: params) {
+        switch await CodexQuotaProbe.call(method: "config/batchWrite", paramsJSON: params, home: home) {
         case let .success(line):
             guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
                   let result = object["result"] as? [String: Any],
@@ -482,8 +489,8 @@ enum CodexHookTrustCheck {
         }
     }
 
-    static func check(command: String) async -> Result? {
-        guard let hooks = await listHooks() else { return nil }
+    static func check(command: String, home: URL?) async -> Result? {
+        guard let hooks = await listHooks(home: home) else { return nil }
         var managed = 0
         var untrusted = 0
         for hook in hooks where hook["command"] as? String == command {

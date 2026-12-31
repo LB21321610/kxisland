@@ -685,7 +685,7 @@ public enum ClaudeHookOutputEncoder {
 
 public extension ClaudeHookPayload {
     var workspaceName: String {
-        WorkspaceNameResolver.workspaceName(for: cwd)
+        cwd.isEmpty ? "Workspace" : WorkspaceNameResolver.workspaceName(for: cwd)
     }
 
     var worktreeBranch: String? {
@@ -701,7 +701,7 @@ public extension ClaudeHookPayload {
             terminalApp: terminalApp ?? "Unknown",
             workspaceName: workspaceName,
             paneTitle: terminalTitle ?? "\(resolvedAgentTool.displayName) \(sessionID.prefix(8))",
-            workingDirectory: cwd,
+            workingDirectory: cwd.isEmpty ? nil : cwd,
             terminalSessionID: terminalSessionID,
             terminalTTY: terminalTTY,
             warpPaneUUID: warpPaneUUID
@@ -895,6 +895,8 @@ public extension ClaudeHookPayload {
             return .factory
         case "codebuddy":
             return .codebuddy
+        case "workbuddy":
+            return .workbuddy
         case "kimi":
             return .kimiCLI
         case "zcode":

@@ -71,6 +71,8 @@ enum ClaudeSessionFocus {
         "zed": ["dev.zed.Zed"],
         "claude.app": ["com.anthropic.claudefordesktop"],
         "codex.app": ["com.openai.codex"],
+        "workbuddy": [WorkBuddyApp.china.bundleID],
+        "workbuddy ai": [WorkBuddyApp.global.bundleID],
         "conductor": ["com.conductor.app"],
     ]
 

@@ -227,21 +227,37 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.handleDragEntersNotchRegion(onScreen: screen)
             }
         }
+        // kxisland: a drag that only grazed the region may never have touched the notch itself.
+        detector.onDragExitsNotchRegion = { [weak self] in
+            Task { @MainActor in
+                self?.handleDragExitsNotchRegion(onScreen: screen)
+            }
+        }
         
         dragDetectors[uuid] = detector
         detector.startMonitoring()
     }
 
+    /// kxisland: the notch on this screen that a drag opens; nil with the shelf off
+    /// (nothing to drop into), or too early.
+    private func dragViewModel(onScreen screen: NSScreen) -> BoringViewModel? {
+        guard Defaults[.boringShelf], !coordinator.isBeforeFirstUse else { return nil }
+        if Defaults[.showOnAllDisplays] { return screen.displayUUID.flatMap { viewModels[$0] } }
+        return screen == window?.screen ? vm : nil
+    }
+
     private func handleDragEntersNotchRegion(onScreen screen: NSScreen) {
-        guard Defaults[.boringShelf], !coordinator.isBeforeFirstUse else { return } // kxisland: shelf off, nothing to drop into; or too early
-        guard let uuid = screen.displayUUID else { return }
-        
-        if Defaults[.showOnAllDisplays], let viewModel = viewModels[uuid] {
-            viewModel.open()
-            coordinator.currentView = .shelf
-        } else if !Defaults[.showOnAllDisplays], let windowScreen = window?.screen, screen == windowScreen {
-            vm.open()
-            coordinator.currentView = .shelf
+        guard let viewModel = dragViewModel(onScreen: screen) else { return }
+        coordinator.showShelfForDrag(notchIsOpen: viewModel.notchState == .open)
+        viewModel.open()
+    }
+
+    private func handleDragExitsNotchRegion(onScreen screen: NSScreen) {
+        guard let viewModel = dragViewModel(onScreen: screen) else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500)) // as after leaving the notch (ContentView)
+            guard viewModel.notchState == .open, !viewModel.anyDropZoneTargeting, !viewModel.isMouseHovering() else { return }
+            viewModel.dragLeft()
         }
     }
 
@@ -354,6 +370,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in
                 guard let self = self else { return }
                 self.cleanupWindows(shouldInvert: true)
+                // kxisland: `vm` has no window now; left open, it would keep every notch's
+                // tab from resetting. With a card on it, windowsRebuilt() closes it.
+                if Defaults[.showOnAllDisplays], self.vm.notchState == .open,
+                   ClaudePopoutController.shared.presentation == nil { self.vm.close() }
                 self.adjustWindowPosition(changeAlpha: true)
                 self.setupDragDetectors()
             }

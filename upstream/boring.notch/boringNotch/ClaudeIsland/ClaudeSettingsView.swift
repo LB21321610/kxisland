@@ -14,6 +14,8 @@ struct ClaudeSettingsView: View {
     @ObservedObject private var setup = ClaudeHookSetup.shared
     @ObservedObject private var codexSetup = CodexHookSetup.shared
     @State private var confirmCodexInstall = false
+    @ObservedObject private var workBuddySetup = WorkBuddyHookSetup.shared
+    @State private var confirmWorkBuddyInstall = false
     @AppStorage(ClaudeQuotaSettings.useCodexAccountKey) private var useCodexAccount = true
     @AppStorage(ClaudeQuotaSettings.planKey) private var claudePlan: ClaudePlanChoice = .auto
     @ObservedObject private var model = ClaudeIslandModel.shared
@@ -66,22 +68,30 @@ struct ClaudeSettingsView: View {
         .onAppear {
             setup.refresh()
             codexSetup.refresh()
+            workBuddySetup.refresh()
         }
 
-        SettingsSection("Claude Code hooks", info: "Installing edits ~/.claude/settings.json so Claude Code reports to the notch. A backup named settings.json.kxisland-backup-<time> is saved first. Quit Open Island while this app runs; both use the same bridge socket.") {
+        SettingsSection("Claude Code hooks", info: "Installing edits Claude Code's settings.json so it reports to the notch: the one in ~/.claude, and the one in CLAUDE_CONFIG_DIR if your shell sets that. A backup named settings.json.kxisland-backup-<time> is saved first. Quit Open Island while this app runs; both use the same bridge socket.") {
             SettingsValue(
                 key: "Hooks",
-                value: Text(setup.isInstalled ? "Installed" : "Not installed"),
+                value: setup.isInstalled ? Text("Installed")
+                    : setup.installed.first.map { Text("Installed in \(($0.path as NSString).abbreviatingWithTildeInPath) only") }
+                    ?? Text("Not installed"),
                 tint: setup.isInstalled ? .green : .secondary
             )
-            pathRow("Settings file", setup.settingsURL.path)
+            // Keys of their own: two rows of a section with the same key would be drawn as one.
+            ForEach(Array(setup.directories.enumerated()), id: \.element) { index, directory in
+                pathRow(index == 0 ? "Settings file" : "Settings file (Terminal)", directory.appendingPathComponent("settings.json").path)
+            }
             pathRow("Helper", setup.managedHooksBinaryURL.path)
             hookButtons(
                 isInstalled: setup.isInstalled,
                 install: { confirmInstall = true },
                 uninstall: { setup.uninstall() },
-                refresh: { setup.refresh() }
+                refresh: { setup.refresh() },
+                canUninstall: !setup.installed.isEmpty
             )
+            .disabled(!setup.isReady)
             if let message = setup.lastMessage { SettingsNote(verbatim: message) }
             if let error = setup.lastError { SettingsNote(verbatim: error, tint: .red) }
         }
@@ -89,35 +99,72 @@ struct ClaudeSettingsView: View {
             Button("Install") { setup.install() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This edits ~/.claude/settings.json after saving a backup.")
+            Text("This edits Claude Code's settings.json after saving a backup.")
         }
 
-        SettingsSection("Codex hooks", info: "Codex hooks show Codex sessions (the command line and the desktop app) in the Claude tab, with permission and finished cards. Installing adds kxisland's entries to ~/.codex/hooks.json and keeps every other hook there; each file it changes is copied to <file>.backup.<time> first.") {
+        SettingsSection("Codex hooks", info: "Codex hooks show Codex sessions (the command line and the desktop app) in the Claude tab, with permission and finished cards. Installing adds kxisland's entries to Codex's hooks.json, in ~/.codex and in CODEX_HOME if your shell sets that, and keeps every other hook there; each file it changes is copied to <file>.backup.<time> first.") {
             if codexSetup.isInstalled, let untrusted = codexSetup.untrustedCount, untrusted > 0 {
                 SettingsValue(key: "Codex hooks status", title: "Hooks", value: Text("Installed · not trusted in Codex yet"), tint: .orange)
                 SettingsNote("kxisland could not trust its \(untrusted) hooks in Codex. Trust them yourself: in the Codex app, open Settings > Hooks; in the command line, Codex asks when it starts (\"Hooks need review\"). They run OpenIslandHooks. Then click Refresh.")
+            } else if codexSetup.isInstalled, codexSetup.isIgnoredByCodex {
+                SettingsValue(key: "Codex hooks status", title: "Hooks", value: Text("Installed · not running in Codex"), tint: .orange)
+                SettingsNote("Codex does not run kxisland's hooks, so its sessions do not show up in the notch. Hooks are probably turned off in Codex (hooks = false in config.toml). Reinstall the hooks to turn them on.")
             } else {
                 SettingsValue(
                     key: "Codex hooks status", title: "Hooks",
-                    value: Text(codexSetup.isInstalled ? "Installed" : "Not installed"),
+                    value: codexSetup.isInstalled ? Text("Installed")
+                        : codexSetup.installed.first.map { Text("Installed in \(($0.path as NSString).abbreviatingWithTildeInPath) only") }
+                        ?? Text("Not installed"),
                     tint: codexSetup.isInstalled ? .green : .secondary
                 )
             }
-            pathRow("Hooks file", codexSetup.codexDirectory.appendingPathComponent("hooks.json").path)
+            ForEach(Array(codexSetup.directories.enumerated()), id: \.element) { index, directory in
+                pathRow(index == 0 ? "Hooks file" : "Hooks file (Terminal)", directory.appendingPathComponent("hooks.json").path)
+            }
             hookButtons(
                 isInstalled: codexSetup.isInstalled,
                 install: { confirmCodexInstall = true },
                 uninstall: { codexSetup.uninstall() },
-                refresh: { codexSetup.refresh() }
+                refresh: { codexSetup.refresh() },
+                canUninstall: !codexSetup.installed.isEmpty
             )
+            .disabled(codexSetup.isInstalling || !codexSetup.isReady)
             if let message = codexSetup.lastMessage { SettingsNote(verbatim: message) }
             if let error = codexSetup.lastError { SettingsNote(verbatim: error, tint: .red) }
         }
         .confirmationDialog("Install Codex hooks?", isPresented: $confirmCodexInstall) {
-            Button("Install") { codexSetup.install() }
+            Button("Install") { Task { await codexSetup.install() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This edits ~/.codex/hooks.json (and turns on hooks in ~/.codex/config.toml if they are off) after saving backups, then marks kxisland's own hooks as trusted in Codex so they run without asking. Other hooks are not changed.")
+            Text("This edits Codex's hooks.json (and turns on hooks in its config.toml if they are off) after saving backups, then marks kxisland's own hooks as trusted in Codex so they run without asking. Other hooks are not changed.")
+        }
+
+        SettingsSection("WorkBuddy hooks", info: "WorkBuddy hooks show WorkBuddy tasks in the Claude tab, with permission and finished cards. Installing adds kxisland's entries to settings.json in ~/.workbuddy (and ~/.workbuddy-ai for WorkBuddy AI) and keeps every other setting there; each file it changes is copied to <file>.backup.<time> first. Questions WorkBuddy asks are answered in WorkBuddy.") {
+            SettingsValue(
+                key: "WorkBuddy hooks status", title: "Hooks",
+                value: workBuddySetup.isInstalled ? Text("Installed")
+                    : workBuddySetup.installed.first.map { Text("Installed in \($0.rawValue) only") }
+                    ?? Text(workBuddySetup.isPresent ? "Not installed" : "WorkBuddy was not found on this Mac"),
+                tint: workBuddySetup.isInstalled ? .green : .secondary
+            )
+            // Named after the app: two rows of a section with the same key would be drawn as one.
+            ForEach(workBuddySetup.apps, id: \.self) { pathRow($0.rawValue, $0.directory.appendingPathComponent("settings.json").path) }
+            hookButtons(
+                isInstalled: workBuddySetup.isInstalled,
+                install: { confirmWorkBuddyInstall = true },
+                uninstall: { workBuddySetup.uninstall() },
+                refresh: { workBuddySetup.refresh() },
+                canInstall: workBuddySetup.isPresent,
+                canUninstall: !workBuddySetup.installed.isEmpty
+            )
+            if let message = workBuddySetup.lastMessage { SettingsNote(verbatim: message) }
+            if let error = workBuddySetup.lastError { SettingsNote(verbatim: error, tint: .red) }
+        }
+        .confirmationDialog("Install WorkBuddy hooks?", isPresented: $confirmWorkBuddyInstall) {
+            Button("Install") { workBuddySetup.install() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This edits WorkBuddy's settings.json after saving a backup.")
         }
 
         SettingsSection("Experimental") {
@@ -164,14 +211,14 @@ struct ClaudeSettingsView: View {
         }
     }
 
-    private func hookButtons(isInstalled: Bool, install: @escaping () -> Void, uninstall: @escaping () -> Void, refresh: @escaping () -> Void) -> some View {
+    private func hookButtons(isInstalled: Bool, install: @escaping () -> Void, uninstall: @escaping () -> Void, refresh: @escaping () -> Void, canInstall: Bool = true, canUninstall: Bool? = nil) -> some View {
         HStack {
             Button("Refresh", action: refresh)
             Spacer()
             Button("Uninstall hooks", action: uninstall)
-                .disabled(!isInstalled)
+                .disabled(!(canUninstall ?? isInstalled))
             Button(isInstalled ? "Reinstall hooks" : "Install hooks", action: install)
-                .disabled(setup.bundledHooksBinaryURL == nil)
+                .disabled(setup.bundledHooksBinaryURL == nil || !canInstall)
         }
         .padding(.vertical, 9)
     }
@@ -260,10 +307,15 @@ struct ClaudeSettingsView: View {
             if quotaUseAccount {
                 SettingsRow("Account") {
                     TimelineView(.periodic(from: .now, by: 30)) { context in
-                        status(
-                            Self.accountSummary(quota.accountStatus, checkedAt: quota.accountCheckedAt, now: context.date),
-                            tint: quota.accountStatus == .ok || quota.accountStatus == .viaClaudeCode || quota.accountStatus == .viaClaudeCodeRateLimited ? .green : .secondary
-                        )
+                        VStack(alignment: .trailing, spacing: 3) {
+                            status(
+                                Self.accountSummary(quota.accountStatus, checkedAt: quota.accountCheckedAt, now: context.date),
+                                tint: quota.accountStatus == .ok || quota.accountStatus == .viaClaudeCode || quota.accountStatus == .viaClaudeCodeRateLimited ? .green : .secondary
+                            )
+                            if let notice = ClaudeLoginExpiryNotice.text(expiresAt: quota.loginExpiresAt, now: context.date) {
+                                status(notice, tint: .orange)
+                            }
+                        }
                     }
                 }
             }

@@ -142,6 +142,7 @@ struct AgentToolTag: View {
         switch tool {
         case .claudeCode: return ClaudeIslandStyle.accent
         case .codex: return Color(red: 0.55, green: 0.78, blue: 1.0)
+        case .workbuddy: return Color(red: 0.2, green: 0.83, blue: 0.6)
         default: return .gray
         }
     }
@@ -246,14 +247,16 @@ struct ClaudePermissionCard: View {
 
     private var buttons: some View {
         HStack(spacing: 8) {
-            if session.tool == .codex {
-                // Codex waits for the notch and shows no prompt of its own:
+            if session.tool.waitsForTheNotch {
+                // It waits for the notch and shows no prompt of its own:
                 // "Later" would leave it stuck, so hand the request back.
-                Button("Answer in Codex") { ClaudeIslandModel.shared.handBackToCodex(sessionID: session.id, requestID: request.id) }
-                    .buttonStyle(.plain)
-                    .font(.callout)
-                    .foregroundStyle(.gray)
-                    .help(Text("Codex shows its own approval prompt instead"))
+                Button(session.tool == .codex ? "Answer in Codex" : "Answer in WorkBuddy") {
+                    ClaudeIslandModel.shared.handBack(sessionID: session.id, requestID: request.id)
+                }
+                .buttonStyle(.plain)
+                .font(.callout)
+                .foregroundStyle(.gray)
+                .help(Text(session.tool == .codex ? "Codex shows its own approval prompt instead" : "WorkBuddy shows its own approval prompt instead"))
             } else {
                 Button("Later") { popout.snoozeRequest(of: session) }
                     .buttonStyle(.plain)
@@ -271,7 +274,7 @@ struct ClaudePermissionCard: View {
                 }
                 .buttonStyle(ClaudeCardButtonStyle(fill: Color.white.opacity(0.15)))
                 // kxisland: Claude Code's own "don't ask again" suggestion.
-                if session.tool != .codex, let always = ClaudePermissionAlways.buttonTitle(request.suggestedUpdates) {
+                if !session.tool.waitsForTheNotch, let always = ClaudePermissionAlways.buttonTitle(request.suggestedUpdates) {
                     Button {
                         // Lists every change first; the confirm button applies them.
                         confirmingAlways = request.id
@@ -537,8 +540,11 @@ struct ClaudeSessionList: View {
     var body: some View {
         if visible.isEmpty {
             VStack(spacing: 6) {
-                Image(systemName: "sparkle")
-                    .font(.title2)
+                Image("AIIcons/claude")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 18, height: 18)
+                    .accessibilityHidden(true)
                     .foregroundStyle(ClaudeIslandStyle.accent)
                 Text(isBridgeReady ? "No Claude or Codex sessions" : "Not connected to the hooks bridge")
                     .font(.callout)
@@ -581,6 +587,8 @@ private struct ClaudeSessionRow: View {
         Button {
             // A request put away with "Later" comes back instead of the conversation.
             if ClaudePopoutController.shared.showHiddenRequest(of: session) { return }
+            // Its transcript is not in Claude's format: go to the conversation itself.
+            if session.tool == .workbuddy { WorkBuddyApp.open(session); return }
             ClaudeChatController.shared.select(session)
         } label: {
             content

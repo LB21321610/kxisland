@@ -37,11 +37,20 @@ extension NotchTab {
         }
     }
 
-    var symbol: String {
+    /// The tab's picture, as large as a symbol of this font size: Claude's own mark, a symbol for the others.
+    @ViewBuilder func icon(size: CGFloat) -> some View {
+        if let symbol {
+            Image(systemName: symbol).font(.system(size: size))
+        } else {
+            Image("AIIcons/claude", label: Text(verbatim: "Claude")).resizable().scaledToFit().frame(width: size * 1.1, height: size * 1.1)
+        }
+    }
+
+    private var symbol: String? {
         switch self {
         case .home: return "house.fill"
         case .shelf: return "tray.fill"
-        case .claude: return "sparkle"
+        case .claude: return nil
         case .usage: return "gauge.with.dots.needle.67percent"
         case .weather: return "cloud.sun.fill"
         case .sports: return "sportscourt.fill"

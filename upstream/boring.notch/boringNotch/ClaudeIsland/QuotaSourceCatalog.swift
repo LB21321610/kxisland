@@ -7,7 +7,7 @@
 //  tools/dev/quota-tests can use it without the app.
 //
 //  A service is listed only when its balance can be read with a key, or with
-//  the login its own command-line tool keeps on this Mac. Browser cookies are
+//  the login its own command-line tool or app keeps on this Mac. Browser cookies are
 //  never read, so services that show the balance on their website only are not
 //  here (Alibaba, Volcengine, Groq, Perplexity, SiliconFlow...).
 //
@@ -44,6 +44,8 @@ enum QuotaSourceKind: String, Codable, CaseIterable, Identifiable, Sendable {
 
     // Prepaid money
     case deepSeek
+    /// DeepSeek with the API key saved in DeepSeek Harness.
+    case deepSeekHarness
     case moonshotCN
     case moonshotGlobal
     case miMoAPI
@@ -77,7 +79,7 @@ enum QuotaSourceKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .antigravity, .geminiCLI, .grokCLI, .miMoPlanCN, .miMoPlanSGP, .kimiCodeCN, .kimiCodeGlobal,
              .miniMaxCN, .miniMaxGlobal, .zhipuCN, .zaiGlobal, .stepPlan, .copilot, .openCodeGo, .mistral,
              .synthetic, .elevenLabs: return .plan
-        case .deepSeek, .moonshotCN, .moonshotGlobal, .miMoAPI, .xAI, .stepFun, .openRouter, .vercel, .zenMux,
+        case .deepSeek, .deepSeekHarness, .moonshotCN, .moonshotGlobal, .miMoAPI, .xAI, .stepFun, .openRouter, .vercel, .zenMux,
              .novita, .ppio, .deepInfra, .venice, .poe, .aimlAPI: return .balance
         case .openAI, .anthropic, .geminiAPI: return .spending
         }
@@ -107,7 +109,7 @@ enum QuotaSourceKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .mistral: address = "https://api.mistral.ai"
         case .synthetic: address = "https://api.synthetic.new"
         case .elevenLabs: address = "https://api.elevenlabs.io"
-        case .deepSeek: address = "https://api.deepseek.com"
+        case .deepSeek, .deepSeekHarness: address = "https://api.deepseek.com"
         case .moonshotCN: address = "https://api.moonshot.cn"
         case .moonshotGlobal: address = "https://api.moonshot.ai"
         case .xAI: address = "https://management-api.x.ai"
@@ -127,11 +129,11 @@ enum QuotaSourceKind: String, Codable, CaseIterable, Identifiable, Sendable {
         return URL(string: address)
     }
 
-    /// False: the service's command-line tool is logged in on this Mac, and
-    /// that login is used. It is only ever sent to the official address.
+    /// False: the service's command-line tool or app is logged in on this Mac,
+    /// and that login is used. It is only ever sent to the official address.
     var usesKey: Bool {
         switch self {
-        case .antigravity, .geminiCLI, .grokCLI: return false
+        case .antigravity, .geminiCLI, .grokCLI, .deepSeekHarness: return false
         default: return true
         }
     }
@@ -143,7 +145,7 @@ enum QuotaSourceKind: String, Codable, CaseIterable, Identifiable, Sendable {
     /// of several currencies; empty when there is only one.
     var currencies: [String] {
         switch self {
-        case .deepSeek: return ["USD", "CNY"]
+        case .deepSeek, .deepSeekHarness: return ["USD", "CNY"]
         case .venice: return ["USD", "DIEM"]
         default: return []
         }
@@ -240,7 +242,7 @@ extension QuotaSourceKind {
         case .openCodeGo: return "opencode"
         case .mistral: return "mistral"
         case .elevenLabs: return "elevenlabs"
-        case .deepSeek: return "deepseek"
+        case .deepSeek, .deepSeekHarness: return "deepseek"
         case .moonshotCN, .moonshotGlobal: return "moonshot"
         case .xAI: return "xai"
         case .openRouter: return "openrouter"

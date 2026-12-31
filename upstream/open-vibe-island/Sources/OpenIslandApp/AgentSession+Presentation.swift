@@ -224,6 +224,8 @@ extension AgentSession {
             return "Factory"
         case .codebuddy:
             return "CodeBuddy"
+        case .workbuddy:
+            return "WorkBuddy"
         case .cursor:
             return "Cursor"
         case .kimiCLI:

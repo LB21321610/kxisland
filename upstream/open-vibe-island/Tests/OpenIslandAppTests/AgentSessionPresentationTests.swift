@@ -109,6 +109,7 @@ struct AgentSessionPresentationTests {
             (.qwenCode, "Qwen Code"),
             (.factory, "Factory"),
             (.codebuddy, "CodeBuddy"),
+            (.workbuddy, "WorkBuddy"),
             (.cursor, "Cursor"),
             (.kimiCLI, "Kimi"),
             (.grokBuild, "Grok"),

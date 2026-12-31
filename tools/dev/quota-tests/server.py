@@ -34,6 +34,7 @@ SITES = {
     "mimoplan": {"/v1/platform/token_plan": {"object": "token_plan", "plan_code": "pro", "period": {"start_at": "2026-09-21 23:59:59", "end_at": "2027-09-21 23:59:59"},
                                               "quota": {"total_credits": 10000000, "used_credits": 1500000, "remaining_credits": 8500000}}},
     "mimo": {"/v1/platform/balance": {"object": "balance", "is_available": True, "balance_infos": [{"currency": "CNY", "frozen_balance": "0.50", "total_available": "500.50"}]}},
+    "deepseek": {"/user/balance": {"is_available": True, "balance_infos": [{"currency": "CNY", "total_balance": "110.00"}]}},
     "xai": {"/v1/billing/teams/team-1/prepaid/balance": {"total": {"val": "-1000"}}},
     "venice": {"/api/v1/api_keys/rate_limits": {"data": {"balances": {"USD": 4.5, "DIEM": 0}}}},
     "zenmux": {"/api/v1/management/payg/balance": {"success": True, "data": {"currency": "usd", "total_credits": 12.5}}},
