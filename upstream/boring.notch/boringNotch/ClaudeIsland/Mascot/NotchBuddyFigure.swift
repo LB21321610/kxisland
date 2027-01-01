@@ -58,7 +58,8 @@ final class NotchBuddyFigure {
     /// The middles of the eyes; empty when they are shut.
     private(set) var eyes: [CGPoint] = []
 
-    init() {
+    init(_ skin: BuddySkin) {
+        self.skin = skin
         layer.bounds = CGRect(origin: .zero, size: Self.canvas)
         body.bounds = layer.bounds
         body.anchorPoint = CGPoint(x: Self.feet.x / Self.canvas.width, y: 1 - Self.feet.y / Self.canvas.height)
@@ -90,21 +91,25 @@ final class NotchBuddyFigure {
         show(.standing)
     }
 
+    /// Who it is, from the next `show` on.
+    var skin: BuddySkin
     /// The skin the eyes are of.
-    private var skin: BuddySkin?
+    private var dressed: BuddySkin?
     private var outfit: [BuddyPiece] = []
+    private var reels: NotchBuddyReels { .of(skin) }
+    private var pictures: Pictures { .of(skin) }
 
     /// Puts on the skin and the pieces that are worn now.
     private func dress() {
-        skin = BuddySkinStore.shared.worn
-        outfit = BuddyPieceFigure.worn
+        dressed = skin
+        outfit = BuddyPieceFigure.worn(by: skin)
         pieces.forEach { $0.layer.removeFromSuperlayer() }
         pieces = outfit.compactMap(BuddyPieceFigure.init)
         pieces.forEach { body.addSublayer($0.layer) }
         for eye in 0...1 {
-            pupils[eye].contents = Pictures.shared.pupils[eye]
-            shapes[eye].contents = Pictures.shared.eyeShapes[eye]
-            balls[eye].mask = Pictures.shared.eyeShapes[eye] == nil ? nil : shapes[eye]
+            pupils[eye].contents = pictures.pupils[eye]
+            shapes[eye].contents = pictures.eyeShapes[eye]
+            balls[eye].mask = pictures.eyeShapes[eye] == nil ? nil : shapes[eye]
             // Round eyes do not tip: nothing else would turn them back.
             balls[eye].setAffineTransform(.identity)
         }
@@ -116,18 +121,18 @@ final class NotchBuddyFigure {
 
     func show(_ pose: BuddyPose, _ gaze: BuddyGaze = BuddyGaze()) {
         self.pose = pose
-        if skin != BuddySkinStore.shared.worn || outfit != BuddyPieceFigure.worn { dress() }
+        if dressed != skin || outfit != BuddyPieceFigure.worn(by: skin) { dress() }
         stopReels()
         switch pose {
-        case .listening: hold(NotchBuddyReels.shared.frames(of: .groove).first)
-        case .working: hold(NotchBuddyReels.shared.frames(of: .tapLeft).first)
-        case .jamming: hold(NotchBuddyReels.shared.frames(of: .nodLeft).first)
+        case .listening: hold(reels.frames(of: .groove).first)
+        case .working: hold(reels.frames(of: .tapLeft).first)
+        case .jamming: hold(reels.frames(of: .nodLeft).first)
         default:
-            picture.contents = Pictures.shared.poses[pose]
+            picture.contents = pictures.poses[pose]
             picture.isHidden = false
             film.isHidden = true
-            pieces.forEach { $0.show(BuddyPlaces.shared.place($0.slot, pose)) }
-            eyes = pose == .asleep ? [] : NotchBuddyReels.shared.eyes.map { $0.sockets(pose) ?? [] } ?? Self.sockets[pose] ?? []
+            pieces.forEach { $0.show(pose) }
+            eyes = pose == .asleep ? [] : reels.eyes.map { $0.sockets(pose) ?? [] } ?? Self.sockets[pose] ?? []
             for eye in 0...1 {
                 if !eyes.isEmpty { holders[eye].position = Self.point(eyes[eye]) }
                 tip(eye, by: 0)
@@ -162,17 +167,12 @@ final class NotchBuddyFigure {
         picture.isHidden = true
         film.isHidden = false
         film.contents = frame.picture
-        pieces.forEach { $0.show(place($0.slot, frame)) }
+        pieces.forEach { $0.show(frame) }
         eyes = frame.eyes
         for eye in eyes.indices {
             holders[eye].position = Self.point(eyes[eye])
             tip(eye, by: frame.tip)
         }
-    }
-
-    private func place(_ slot: BuddySlot, _ frame: NotchBuddyReels.Frame) -> BuddyPlaces.Place? {
-        let places = BuddyPlaces.shared.places(slot, frame.reel)
-        return places.indices.contains(frame.number) ? places[frame.number] : nil
     }
 
     /// What tips with the head: the lids, and the shape of an eye that is not round.
@@ -185,7 +185,7 @@ final class NotchBuddyFigure {
     /// Plays a reel from `start` on (the time of Core Animation, which plays it: nothing runs here meanwhile).
     /// Afterwards its last frame stays; after one that goes round, the first.
     func run(_ reel: BuddyReel, backwards: Bool = false, at start: CFTimeInterval, for length: CFTimeInterval) {
-        let all = NotchBuddyReels.shared.frames(of: reel), frames = backwards ? all.reversed() : all
+        let all = reels.frames(of: reel), frames = backwards ? all.reversed() : all
         guard frames.count > 1 else { return }
         hold(reel.isRound ? frames.first : frames.last)
         play(frames, at: start, for: length, calmly: reel == .stand)
@@ -193,7 +193,7 @@ final class NotchBuddyFigure {
 
     /// Out of the middle of a round, back to its first frame the shorter way. `part`: how much of it has been played.
     func rewind(_ reel: BuddyReel, from part: Double, for length: CFTimeInterval) {
-        let all = NotchBuddyReels.shared.frames(of: reel)
+        let all = reels.frames(of: reel)
         guard all.count > 1 else { return }
         let here = min(max(Int(part * Double(all.count)), 0), all.count - 1)
         let way = here <= all.count / 2 ? all[...here].reversed() : Array(all[here...]) + [all[0]]
@@ -220,7 +220,8 @@ final class NotchBuddyFigure {
         }
         play("contents", on: film, frames.map(\.picture))
         for piece in pieces {
-            for (path, values) in piece.track(frames.map { place(piece.slot, $0) }) { play(path, on: piece.layer, values) }
+            for (path, values) in piece.track(frames) { play(path, on: piece.layer, values) }
+            if let cover = piece.cover { play("contents", on: cover, piece.covers(frames)) }
         }
         for eye in eyes.indices {
             play("position", on: holders[eye], frames.map { NSValue(point: Self.point($0.eyes[eye])) })
@@ -229,17 +230,17 @@ final class NotchBuddyFigure {
     }
 
     private func stopReels() {
-        for layer in [film] + holders + balls + lids + pieces.map(\.layer) { layer.removeAllAnimations() }
+        for layer in [film] + holders + balls + lids + pieces.map(\.layer) + pieces.compactMap(\.cover) { layer.removeAllAnimations() }
     }
 
     func draw(_ gaze: BuddyGaze) {
         guard !eyes.isEmpty else { return body.setAffineTransform(.identity) }
         body.setAffineTransform(CGAffineTransform(a: 1, b: 0, c: gaze.lean, d: 1, tx: 0, ty: 0))
-        let reach = NotchBuddyReels.shared.eyes?.reach
+        let reach = reels.eyes?.reach
         for eye in 0...1 {
             let step = Self.lidSteps.lastIndex { gaze.lids[eye] >= $0 - 0.07 }
             lids[eye].isHidden = step == nil
-            if let step { lids[eye].contents = Pictures.shared.lids[eye][step] }
+            if let step { lids[eye].contents = pictures.lids[eye][step] }
             if let reach {
                 pupils[eye].position = CGPoint(x: Self.eyeSide / 2 + reach[0] * gaze.eyes[eye].x, y: Self.eyeSide / 2 + reach[1] * gaze.eyes[eye].y)
                 pupils[eye].setAffineTransform(CGAffineTransform(scaleX: gaze.pupils, y: gaze.pupils))
@@ -275,7 +276,7 @@ final class NotchBuddyFigure {
             default:
                 // Gathers at the rim, then lets go.
                 let rim = CGPoint(x: 72.3, y: 7)
-                launch(Pictures.shared.drop, size: size * 1.1, along: [rim, rim], for: 0.9, start: start, scale: [0.1, 1])
+                launch(pictures.drop, size: size * 1.1, along: [rim, rim], for: 0.9, start: start, scale: [0.1, 1])
                 fall(at: rim.x, from: rim.y, to: 25, size: size * 1.1, start: start + 0.9)
             }
         }
@@ -283,10 +284,10 @@ final class NotchBuddyFigure {
 
     private func fall(at x: Double, from top: Double, to bottom: Double, size: Double, start: Double) {
         let time = 0.08 + (bottom - top) / 95
-        launch(Pictures.shared.drop, size: size, along: [CGPoint(x: x, y: top), CGPoint(x: x, y: bottom)], for: time, start: start, timing: .easeIn)
+        launch(pictures.drop, size: size, along: [CGPoint(x: x, y: top), CGPoint(x: x, y: bottom)], for: time, start: start, timing: .easeIn)
         for side in [-1.0, 1] {
             let out = side * .random(in: 1.4...2.6), up = Double.random(in: 1.4...2.8)
-            launch(Pictures.shared.drop, size: size * 0.5, along: [CGPoint(x: x, y: bottom), CGPoint(x: x + out * 0.55, y: bottom - up), CGPoint(x: x + out, y: bottom)],
+            launch(pictures.drop, size: size * 0.5, along: [CGPoint(x: x, y: bottom), CGPoint(x: x + out * 0.55, y: bottom - up), CGPoint(x: x + out, y: bottom)],
                    for: 0.26, start: start + time, scale: [1, 0.5], isCurved: true)
         }
     }
@@ -299,7 +300,7 @@ final class NotchBuddyFigure {
                 let part = Double(step), aside = step % 2 == 0 ? 0 : sway
                 return CGPoint(x: x + aside + part * 0.4, y: part * 8.3 - 3)
             }
-            launch(Pictures.shared.flake, size: .random(in: 2.6...4.2), along: path, for: time, start: .random(in: 0...max(0.1, seconds - time)),
+            launch(pictures.flake, size: .random(in: 2.6...4.2), along: path, for: time, start: .random(in: 0...max(0.1, seconds - time)),
                    turn: .random(in: -2...2), isCurved: true)
         }
     }
@@ -314,21 +315,21 @@ final class NotchBuddyFigure {
         breath.preferredFrameRateRange = Self.calm
         body.add(breath, forKey: "breath")
         let way = Double.random(in: -1...1)
-        launch(Pictures.shared.zed, size: 6.2, along: [CGPoint(x: 61, y: 13), CGPoint(x: 64 + way, y: 9.5), CGPoint(x: 62.5 + way, y: 6), CGPoint(x: 65.5 + way, y: 2)],
+        launch(pictures.zed, size: 6.2, along: [CGPoint(x: 61, y: 13), CGPoint(x: 64 + way, y: 9.5), CGPoint(x: 62.5 + way, y: 6), CGPoint(x: 65.5 + way, y: 2)],
                for: 2.6, start: 1.1, scale: [0.35, 1.1], turn: 0.35, isCurved: true)
     }
 
     /// A note drifts off, on one side of its head or the other; `isLeft`: the right one is taken.
     func note(isLeft: Bool = false) {
         let side = !isLeft && Bool.random() ? 1.0 : -1.0, x = 50 + side * .random(in: 14...15.5), sway = Double.random(in: 1...2)
-        launch(Pictures.shared.notes.randomElement() ?? nil, size: 6.5, along: [CGPoint(x: x, y: 15), CGPoint(x: x + side * sway * 0.5, y: 10.5), CGPoint(x: x - side * sway, y: 6), CGPoint(x: x, y: 2)],
+        launch(pictures.notes.randomElement() ?? nil, size: 6.5, along: [CGPoint(x: x, y: 15), CGPoint(x: x + side * sway * 0.5, y: 10.5), CGPoint(x: x - side * sway, y: 6), CGPoint(x: x, y: 2)],
                for: 1.9, start: 0, scale: [0.4, 1], turn: side * 0.5, isCurved: true)
     }
 
     /// A bit of code flies up from behind the lid of the laptop. It stays in the notch, whose side is close by.
     func code(after start: Double) {
         let side = Bool.random() ? 1.0 : -1.0, far = Double.random(in: 12.5...14.5), top = Double.random(in: 4...7)
-        launch(Pictures.shared.code.randomElement() ?? nil, size: 8, along: [CGPoint(x: 50 + side * 9, y: 20), CGPoint(x: 50 + side * far * 0.92, y: top + 4), CGPoint(x: 50 + side * far, y: top), CGPoint(x: 50 + side * (far + 1), y: top + 4)],
+        launch(pictures.code.randomElement() ?? nil, size: 8, along: [CGPoint(x: 50 + side * 9, y: 20), CGPoint(x: 50 + side * far * 0.92, y: top + 4), CGPoint(x: 50 + side * far, y: top), CGPoint(x: 50 + side * (far + 1), y: top + 4)],
                for: 0.9, start: start, scale: [0.5, 1], turn: side * -0.9, isCurved: true)
     }
 
@@ -336,7 +337,7 @@ final class NotchBuddyFigure {
     func gears() {
         for (index, gear) in [(size: 8.4, at: CGPoint(x: 64.6, y: 5), turn: 5.0), (size: 5.6, at: CGPoint(x: 66, y: 11.4), turn: -3.75)].enumerated() {
             let wheel = CALayer()
-            wheel.contents = Pictures.shared.gears[index]
+            wheel.contents = pictures.gears[index]
             wheel.bounds = CGRect(x: 0, y: 0, width: gear.size, height: gear.size)
             wheel.position = Self.point(gear.at)
             wheel.minificationFilter = .trilinear
@@ -395,17 +396,24 @@ final class NotchBuddyFigure {
 
     // MARK: Pictures
 
+    /// The others have gone.
+    static func forget(allBut skin: BuddySkin) {
+        Pictures.known = Pictures.known.filter { $0.key == skin }
+        NotchBuddyReels.forget(allBut: skin)
+    }
+
     /// Cut from the sheets once, for all notches.
     @MainActor
     private final class Pictures {
-        /// Those of the skin that is worn.
-        static var shared: Pictures {
-            if known.skin != BuddySkinStore.shared.worn { known = Pictures(BuddySkinStore.shared.worn) }
-            return known
+        /// Those of one skin; two while one takes the place of the other.
+        static func of(_ skin: BuddySkin) -> Pictures {
+            if let made = known[skin] { return made }
+            let made = Pictures(skin)
+            known[skin] = made
+            return made
         }
-        private static var known = Pictures(BuddySkinStore.shared.worn)
+        static var known: [BuddySkin: Pictures] = [:]
 
-        let skin: BuddySkin
         let poses: [BuddyPose: CGImage]
         let pupils: [CGImage?]
         /// How much of a pupil shows; nil: all of it.
@@ -419,7 +427,6 @@ final class NotchBuddyFigure {
         let gears: [CGImage?]
 
         private init(_ skin: BuddySkin) {
-            self.skin = skin
             func load(_ name: String, of skin: BuddySkin) -> CGImage? {
                 guard let url = skin.url(name, "png"),
                       let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }

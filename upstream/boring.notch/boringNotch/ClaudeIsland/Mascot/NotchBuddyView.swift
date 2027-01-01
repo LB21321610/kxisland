@@ -62,12 +62,18 @@ extension View {
 @MainActor
 final class NotchBuddyStage: NSView {
     private let isAlive: Bool
-    private let figure = NotchBuddyFigure()
+    private let figure = NotchBuddyFigure(BuddySkinStore.shared.worn)
     private var gaze = BuddyGaze()
 
     private var playback: MascotPlayback?
     /// Carries what it has on over the clip.
     private weak var outfitClock: CALayer?
+    /// The new skin, until it stands here: the old one puts away what it has in its hands, and pulls it in.
+    private var arriving: BuddySkin?
+    /// The clip of the old one while it does, over that of the new one (`playback`), and what it has on.
+    private var leaver: MascotPlayback?
+    private weak var leaverClock: CALayer?
+    var isSwapping: Bool { arriving != nil }
     /// Clips to play after this one.
     private var queue: [BuddyAct] = []
     private(set) var isPerforming = false
@@ -106,11 +112,12 @@ final class NotchBuddyStage: NSView {
         pose(as: .standing)
         // The director dresses those in the notch; the one in Settings does it itself.
         guard !isAlive else { return }
-        changes = BuddySkinStore.shared.$worn.map { _ in }.merge(with: BuddyOutfitStore.shared.$outfit.map { _ in })
+        changes = BuddySkinStore.shared.$worn.map { _ in }.merge(with: BuddyOutfitStore.shared.$outfits.map { _ in })
             .dropFirst(2).receive(on: DispatchQueue.main)
             .sink { [weak self] in
-                guard let self, !self.isPerforming else { return }
-                self.pose(as: self.figure.pose)
+                guard let self else { return }
+                self.figure.skin = BuddySkinStore.shared.worn
+                if !self.isPerforming { self.pose(as: self.figure.pose) }
             }
     }
 
@@ -141,7 +148,12 @@ final class NotchBuddyStage: NSView {
     /// `awardsMedals` is false for a later unlock show, which must not earn again.
     func perform(_ acts: [BuddyAct], awardsMedals: Bool = true) {
         guard let first = acts.first, !MascotMotion.isReduced else { return }
+        if isSwapping { arrive() }
         self.awardsMedals = awardsMedals
+        begin(acts, from: first.start)
+    }
+
+    private func begin(_ acts: [BuddyAct], from pose: BuddyPose) {
         curtain?.invalidate()
         cue?.invalidate()
         playback?.stop()
@@ -152,12 +164,12 @@ final class NotchBuddyStage: NSView {
         weather?.invalidate()
         fidget?.invalidate()
         // Hands back on the keys first.
-        if !wasPerforming, figure.pose.isAtLaptop, first.start == figure.pose { turn(to: .busy) }
+        if !wasPerforming, figure.pose.isAtLaptop, pose == figure.pose { turn(to: .busy) }
         withoutActions { figure.clearAir() }
-        if figure.pose != first.start || wasPerforming { change(to: first.start) } else { hush() }
+        if figure.pose != pose || wasPerforming { change(to: pose) } else { hush() }
         guard isAlive, isSeen, !wasPerforming, !figure.eyes.isEmpty else { return load() }
         let now = CACurrentMediaTime(), start = max(now + BuddyGaze.settleTime, reelEnd)
-        if start > now + BuddyGaze.settleTime + 0.25 {
+        if !queue.isEmpty, start > now + BuddyGaze.settleTime + 0.25 {
             // The clip goes on where the reel ends; there is time to load it before.
             load(for: start)
             cue = timer(after: start - now - BuddyGaze.settleTime) { $0.settle() }
@@ -175,11 +187,11 @@ final class NotchBuddyStage: NSView {
 
     /// It begins at `start`, or as soon as it is loaded.
     private func load(for start: CFTimeInterval = 0) {
-        guard !queue.isEmpty else { return finish() }
+        guard !queue.isEmpty else { return arriving.map(pull) ?? finish() }
         if start == 0 { link?.isPaused = true }
-        let act = queue.removeFirst(), rate = NotchBuddyDirector.shared.rate(of: act), skins = BuddySkinStore.shared
+        let act = queue.removeFirst(), rate = NotchBuddyDirector.shared.rate(of: act), length = BuddySkinStore.shared.repertoire(of: figure.skin).length(of: act)
         // The wait counts, too: it gives up on a clip some time after it was made, not after it began.
-        playback = MascotPlayback(skins.worn.url(act.rawValue, "mov"), length: skins.repertoire.length(of: act) / rate + max(0, start - CACurrentMediaTime()), loops: false, onReady: { [weak self] in
+        playback = MascotPlayback(figure.skin.url(act.rawValue, "mov"), length: length / rate + max(0, start - CACurrentMediaTime()), loops: false, onReady: { [weak self] in
             guard let self else { return }
             let wait = start - CACurrentMediaTime()
             if wait > 0.01 { self.curtain = self.timer(after: wait) { $0.begin(rate: rate) } } else { self.begin(rate: rate) }
@@ -192,16 +204,20 @@ final class NotchBuddyStage: NSView {
             playback.layer.frame = bounds
             playback.layer.opacity = 0
             layer?.addSublayer(playback.layer)
-            let pieces = BuddyPieceFigure.worn.compactMap(BuddyPieceFigure.init)
-            if !pieces.isEmpty {
-                let clock = playback.makeClock()
-                clock.bounds = CGRect(origin: .zero, size: NotchBuddyFigure.canvas)
-                pieces.forEach { $0.play(act, on: clock) }
-                playback.layer.addSublayer(clock)
-                fit(clock)
-                outfitClock = clock
-            }
+            outfitClock = dress(playback, as: figure.skin, for: act.rawValue)
         }
+    }
+
+    /// What the skin has on, over its clip.
+    private func dress(_ playback: MascotPlayback, as skin: BuddySkin, for clip: String) -> CALayer? {
+        let pieces = BuddyPieceFigure.worn(by: skin).compactMap(BuddyPieceFigure.init)
+        guard !pieces.isEmpty else { return nil }
+        let clock = playback.makeClock()
+        clock.bounds = CGRect(origin: .zero, size: NotchBuddyFigure.canvas)
+        pieces.forEach { $0.play(clip, on: clock) }
+        playback.layer.addSublayer(clock)
+        fit(clock)
+        return clock
     }
 
     /// The first frame is there: the clip takes the figure's place.
@@ -308,12 +324,89 @@ final class NotchBuddyStage: NSView {
         drop()
     }
 
-    /// Another skin: whatever the last one was doing ends here.
+    // MARK: Another skin
+
+    /// The old skin puts away what it has in its hands, pulls the new one in, and is flung off; the new one takes out what it needs.
+    func swap(to skin: BuddySkin) {
+        // Its turn comes when the one that is being pulled in stands here.
+        if leaver != nil { return }
+        guard skin != figure.skin else { return dress() }
+        guard isAlive, isSeen, !MascotMotion.isReduced else { return dress() }
+        let isLeaving = isSwapping
+        arriving = skin
+        if !isLeaving { begin(figure.pose.leave, from: figure.pose) }
+    }
+
+    /// Both clips at once.
+    private func pull(_ skin: BuddySkin) {
+        link?.isPaused = true
+        var waiting = 2
+        let ready = { [weak self] in
+            waiting -= 1
+            guard waiting == 0, let self else { return }
+            let start = CACurrentMediaTime() + 0.05
+            self.withoutActions {
+                self.playback?.layer.opacity = 1
+                self.leaver?.layer.opacity = 1
+                self.figure.layer.isHidden = true
+            }
+            self.playback?.play(at: start)
+            self.leaver?.play(at: start)
+        }
+        let old = figure.skin
+        leaver = MascotPlayback(old.url(BuddySwap.out.rawValue, "mov"), length: BuddySwap.out.length, loops: false, onReady: ready, onEnd: { [weak self] in self?.leaver?.layer.isHidden = true })
+        playback = MascotPlayback(skin.url(BuddySwap.in.rawValue, "mov"), length: BuddySwap.in.length, loops: false, onReady: ready, onEnd: { [weak self] in self?.arrived() })
+        guard let leaver, let playback else { return arrived() }
+        withoutActions {
+            let mist = CAGradientLayer(), steps = (0...8).map { Double($0) / 8 }, width = NotchBuddyFigure.canvas.width
+            mist.colors = steps.map { CGColor(gray: 0, alpha: 1 - $0 * $0 * (3 - 2 * $0)) }
+            mist.startPoint = CGPoint(x: BuddySwap.mist.lowerBound / width, y: 0.5)
+            mist.endPoint = CGPoint(x: BuddySwap.mist.upperBound / width, y: 0.5)
+            mist.frame = bounds
+            playback.layer.mask = mist
+            for clip in [playback, leaver] {
+                clip.layer.frame = bounds
+                clip.layer.opacity = 0
+                layer?.addSublayer(clip.layer)
+            }
+            leaverClock = dress(leaver, as: old, for: BuddySwap.out.rawValue)
+            outfitClock = dress(playback, as: skin, for: BuddySwap.in.rawValue)
+        }
+    }
+
+    /// The new one stands here. It goes on with what the old one was doing, or makes room at once if yet another was chosen meanwhile.
+    private func arrived() {
+        arrive()
+        let worn = BuddySkinStore.shared.worn
+        if worn != figure.skin { arriving = worn } else { queue = NotchBuddyDirector.shared.pose.enter }
+        load()
+    }
+
+    /// From one picture to the other.
+    private func arrive() {
+        if let arriving { figure.skin = arriving }
+        arriving = nil
+        stand(as: .standing)
+        gaze.reset(now: CACurrentMediaTime())
+        withoutActions {
+            figure.show(.standing, gaze)
+            figure.layer.isHidden = false
+            playback?.stop()
+            leaver?.stop()
+        }
+        playback = nil
+        leaver = nil
+        if figure.skin == BuddySkinStore.shared.worn { NotchBuddyFigure.forget(allBut: figure.skin) }
+    }
+
+    /// Without a show, or it has something else on: whatever it was doing ends here.
     func dress() {
         drop()
+        figure.skin = BuddySkinStore.shared.worn
         // They may have been held front for a clip that never ended.
         gaze.reset(now: CACurrentMediaTime())
         change(to: NotchBuddyDirector.shared.pose)
+        NotchBuddyFigure.forget(allBut: figure.skin)
         live()
     }
 
@@ -322,6 +415,9 @@ final class NotchBuddyStage: NSView {
         cue?.invalidate()
         playback?.stop()
         playback = nil
+        leaver?.stop()
+        leaver = nil
+        arriving = nil
         queue = []
         isPerforming = false
         owesFlash = false
@@ -332,13 +428,13 @@ final class NotchBuddyStage: NSView {
     private var isActive: Bool { isAlive && !isPerforming && isSeen && !MascotMotion.isReduced }
 
     private func face(_ picture: String, isFocused: Bool = true) {
-        let look = NotchBuddyReels.shared.look(picture)
+        let look = NotchBuddyReels.of(figure.skin).look(picture)
         gaze.face(look?.ways ?? BuddyGaze.rest, hang: look?.lid ?? 0, isFocused: isFocused)
     }
 
     /// Stands, and breathes: round after round, for a skin that has pictures of that.
     private func breathe() {
-        guard isActive, figure.pose == .standing, NotchBuddyDirector.shared.isWatched, !NotchBuddyReels.shared.frames(of: .stand).isEmpty else { return }
+        guard isActive, figure.pose == .standing, NotchBuddyDirector.shared.isWatched, !NotchBuddyReels.of(figure.skin).frames(of: .stand).isEmpty else { return }
         let start = max(CACurrentMediaTime(), reelEnd)
         withoutActions { figure.run(.stand, at: start, for: BuddyReel.breath) }
         reelEnd = start + BuddyReel.breath
@@ -438,7 +534,7 @@ final class NotchBuddyStage: NSView {
     }
 
     private func move(_ reel: BuddyReel, backwards: Bool = false) {
-        let start = max(CACurrentMediaTime(), reelEnd), length = Double(NotchBuddyReels.shared.frames(of: reel).count) / 30
+        let start = max(CACurrentMediaTime(), reelEnd), length = Double(NotchBuddyReels.of(figure.skin).frames(of: reel).count) / 30
         withoutActions { figure.run(reel, backwards: backwards, at: start, for: length) }
         reelEnd = start + length
     }
@@ -548,6 +644,8 @@ final class NotchBuddyStage: NSView {
         guard let window else { return NotchBuddyDirector.shared.leave(self) }
         gaze.reset(now: CACurrentMediaTime())
         NotchBuddyDirector.shared.enter(self)
+        // It was away while another skin was chosen.
+        if figure.skin != BuddySkinStore.shared.worn { dress() }
         occlusion = NotificationCenter.default.addObserver(
             forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
         ) { [weak self] _ in
@@ -563,8 +661,11 @@ final class NotchBuddyStage: NSView {
         super.layout()
         withoutActions {
             fit(figure.layer)
-            playback?.layer.frame = bounds
-            if let outfitClock { fit(outfitClock) }
+            for clip in [playback, leaver].compactMap({ $0?.layer }) {
+                clip.frame = bounds
+                clip.mask?.frame = bounds
+            }
+            [outfitClock, leaverClock].compactMap { $0 }.forEach(fit)
         }
     }
 

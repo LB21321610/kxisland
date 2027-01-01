@@ -47,12 +47,15 @@ enum BuddyReel: String, CaseIterable {
 
 @MainActor
 final class NotchBuddyReels {
-    /// Those of the skin that is worn.
-    static var shared: NotchBuddyReels {
-        if known.skin != BuddySkinStore.shared.worn { known = NotchBuddyReels(BuddySkinStore.shared.worn) }
-        return known
+    /// Those of one skin; two while one takes the place of the other.
+    static func of(_ skin: BuddySkin) -> NotchBuddyReels {
+        if let made = known[skin] { return made }
+        let made = NotchBuddyReels(skin)
+        known[skin] = made
+        return made
     }
-    private static var known = NotchBuddyReels(BuddySkinStore.shared.worn)
+    private static var known: [BuddySkin: NotchBuddyReels] = [:]
+    static func forget(allBut skin: BuddySkin) { known = known.filter { $0.key == skin } }
 
     /// The part of the canvas a frame covers.
     static let place = CGRect(x: 24, y: 0, width: 54, height: 34)

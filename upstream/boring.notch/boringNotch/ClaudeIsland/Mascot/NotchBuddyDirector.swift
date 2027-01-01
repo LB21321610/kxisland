@@ -169,10 +169,11 @@ final class NotchBuddyDirector {
             // Reads the sound for the beat only if the audio bars may read it, too.
             hearMusic(pose.hasHeadphones && !seen.isEmpty && !MascotMotion.isReduced && Defaults[.useMusicVisualizer])
             if !pose.hasHeadphones { tunedInAt = .distantFuture } else if tunedInAt > now { tunedInAt = now }
-            if !pose.isOccupied { NotchBuddyReels.shared.forget() }
+            if !pose.isOccupied { NotchBuddyReels.of(BuddySkinStore.shared.worn).forget() }
         }
         guard !seen.isEmpty, !MascotMotion.isReduced else { return planner.rest(world, now: now) }
         readCalendar(now)
+        guard !seen.contains(where: \.isSwapping) else { return }
         let isWoken = pose == .asleep && world.pose != .asleep, isBusy = now < busyUntil || seen.contains(where: \.isPerforming)
         guard !isBusy || isWoken || (now < longUntil && planner.isCalled(world, now: now)), let acts = planner.next(world, now: now, using: &dice) else { return }
         play(acts, on: seen)
@@ -201,7 +202,18 @@ final class NotchBuddyDirector {
         stages.allObjects.forEach { $0.flashSkin() }
     }
 
-    /// Another skin was put on in Settings, or a piece.
+    /// Another skin was chosen in Settings: where it can be seen, the old one pulls it in.
+    private func swap() {
+        planner.repertoire = BuddySkinStore.shared.repertoire
+        busyUntil = .distantPast
+        // The new one begins with what there is to do now: whoever chose it has just woken the old one.
+        let now = Date()
+        world = look(at: now)
+        planner.rest(world, now: now)
+        stages.allObjects.forEach { $0.swap(to: BuddySkinStore.shared.worn) }
+    }
+
+    /// Something else was put on, or taken off.
     private func dress() {
         planner.repertoire = BuddySkinStore.shared.repertoire
         busyUntil = .distantPast
@@ -251,12 +263,15 @@ final class NotchBuddyDirector {
         planner.repertoire = BuddySkinStore.shared.repertoire
         BuddySkinStore.shared.$worn
             .removeDuplicates().dropFirst().receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.dress() }
+            .sink { [weak self] _ in self?.swap() }
             .store(in: &cancellables)
-        // Any other skin wears none of it, and goes on with what it is doing.
-        BuddyOutfitStore.shared.$outfit
-            .removeDuplicates().dropFirst().receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in if BuddySkinStore.shared.worn == .monster { self?.dress() } }
+        // What another skin puts on is not seen: this one goes on with what it is doing.
+        BuddyOutfitStore.shared.$outfits.zip(BuddyOutfitStore.shared.$outfits.dropFirst())
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] before, now in
+                let skin = BuddySkinStore.shared.worn
+                if before[skin] != now[skin] { self?.dress() }
+            }
             .store(in: &cancellables)
         BatteryStatusViewModel.shared.$isPluggedIn
             .removeDuplicates().dropFirst().filter { $0 }

@@ -144,6 +144,11 @@ final class MascotPlayback {
 
     /// `rate`: 2 is twice as fast.
     func play(rate: Float = 1) { rate == 1 ? player.play() : player.playImmediately(atRate: rate) }
+    /// Begins at this moment (time of Core Animation), together with others.
+    func play(at start: CFTimeInterval) {
+        player.automaticallyWaitsToMinimizeStalling = false
+        player.setRate(1, time: .invalid, atHostTime: CMTime(seconds: start, preferredTimescale: 1_000_000_000))
+    }
     func pause() { player.pause() }
 
     func stop() {

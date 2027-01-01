@@ -46,11 +46,11 @@ So now the notch asks me for Claude's permissions, tells me when a task is done,
 - It knows what is going on: an umbrella when rain is coming, coffee in the morning, a nap while you are away, a white flag when your quota runs out.
 - **29 medals to collect**. The first time it finishes certain acts, you earn one. Click a medal to see it large, moving and catching the light. 🏅
 
-- 🆕 **Dress it up**: a cap, round glasses, a straw hat... seven hats and glasses, given one by one over 100 days together. Skip a day and you lose nothing. Experimental. 🧢
+- **Dress it up**: a cap, round glasses, a straw hat... seven hats and glasses, given one by one over 100 days together. Skip a day and you lose nothing. Experimental. 🧢
 
 Settings > Appearance has the medals, the skins, a preview of every act, and the switch to turn the buddy off.
 
-#### 🐟 New: Little fish
+#### 🐟 Little fish
 
 <div align="center">
 <img src="assets/readme/fish.webp" alt="Little fish makes a goldfish mouth with soap bubbles, puts on headphones and sings, then types on her laptop in the notch" width="420">
@@ -59,7 +59,20 @@ Settings > Appearance has the medals, the skins, a preview of every act, and the
 - The second character for your notch: a little singer with a high ponytail, pink trousers and a golden microphone.
 - She has nearly 70 animations of her own: a goldfish mouth with soap bubbles, a long high note, a blown kiss, a guitar, a whole dance.
 - She does the buddy's job too: she sings along to your music, types while Claude and Codex work, and hides from the lightning.
-- She is free. She moves into the **skin shop** (Settings > Appearance) a day after the buddy first stands in your notch, and you can switch back whenever you like. Experimental for now, and outfits of her own are still being designed.
+- She is free. She moves into the **skin shop** (Settings > Appearance) a day after the buddy first stands in your notch, and you can switch back whenever you like. Experimental for now.
+
+<div align="center">
+<img src="assets/readme/outfits.webp" alt="Little fish makes a goldfish mouth in a white quill hat, tosses her microphone in mirrored sunglasses, sings with a golden snake in her hair, dances in a veil and blows a kiss in a thorn crown" width="420">
+</div>
+
+- 🆕 **Dress her up**: mirrored sunglasses, a thorn crown, a golden snake, an ash veil and a big white quill hat. Five pieces of her own, given one by one over 30 days together. The sunglasses go with any of the others, and she keeps everything on while she sings, types and dances. 👒
+- Both characters share one count of days, so none is lost when you switch, and each remembers its own outfit. Experimental, like the hats of the little monster.
+
+<div align="center">
+<img src="assets/readme/swap.webp" alt="The little monster reaches out of the notch, pulls Little fish in by the hand and is flung off to the right; then she does the same to it" width="420">
+</div>
+
+- 🆕 **Changing characters is a little show**: the one in the notch reaches out, tugs the other one in by the hand and gets flung off the screen. The new one stumbles, then finds its feet. 💫
 
 ### 📊 Usage
 
@@ -147,17 +160,15 @@ That's it. From then on it checks for updates once a day and asks before install
 
 ## What's new 🗞️
 
-**kx.23.1** (this release)
+**kx.23.2** (this release)
 
-- 🐟 Little fish, the second character for your notch, in the new skin shop
-- 🧢 Hats and glasses for the little monster
-- 🤝 WorkBuddy tasks in the notch
-- 🐛 More than 30 bugs fixed: Claude usage that was old or wrong, installing and removing the hooks, permission cards that went away too early, and dragging files past the notch
-- ✨ A smoother experience: the notch stays on your tab for 10 seconds after it closes, and the download is smaller
+- 👒 Little fish can be dressed up: five pieces of her own, from mirrored sunglasses to a white quill hat
+- 💫 A new animation when you change characters: the old one pulls the new one into the notch and is flung off
 
 <details>
 <summary>Older versions</summary>
 
+- **kx.23.1**: Little fish and the skin shop, hats and glasses for the little monster, WorkBuddy tasks in the notch, more than 30 bugs fixed, the notch stays on your tab for 10 seconds after it closes, a smaller download.
 - **kx.23**: the notch buddy with 29 medals, the cost estimate covers Codex too, the quota as large numbers in the closed notch, the calendar, to-dos and Scores on from the start.
 - **kx.22**: the new name, kxisland (it used to install as Boring Notch), to-dos, ESPN fantasy basketball, up to four AIs at once, whole commands in Claude and Codex requests, volume and brightness bars you can drag.
 - **kx.21**: more than 30 other AI services (plans, balances and relay sites), scores from Tencent Sports, fixes for scores and the Keychain.

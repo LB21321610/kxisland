@@ -5,7 +5,6 @@
 //  kxisland: dressing the skin that is worn, on Settings > Appearance. What is
 //  owned goes on at a click, here and in the notch, one piece in each slot. What
 //  is not yet given can be tried on, only in the mirror. Nothing costs money.
-//  A skin without pieces has empty places, which cannot be picked.
 //
 
 import SwiftUI
@@ -27,18 +26,16 @@ struct BuddyDressing: View {
                 Text("Dress up")
                     .font(.system(size: 13, weight: .semibold))
                 SettingsBadge("Experimental")
-                if store.hasUnseen, !pieces.isEmpty {
+                if store.hasUnseen(of: skins.worn) {
                     Circle()
                         .fill(Color.accentColor)
                         .frame(width: 7, height: 7)
                         .accessibilityLabel(Text("Something new to wear"))
                 }
                 Spacer(minLength: 0)
-                if !pieces.isEmpty {
-                    Text(verbatim: "\(store.days.owned.count)/\(pieces.count)")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
+                Text(verbatim: "\(store.days.owned(of: skins.worn).count)/\(pieces.count)")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
             }
             Text("Every day the buddy is out while you use your Mac counts, and some days bring something to wear. Skip a day and you lose nothing.")
                 .font(.system(size: 11))
@@ -68,20 +65,18 @@ struct BuddyDressing: View {
     }
 
     /// Only what is on show: the other skin's new pieces stay new.
-    private func markSeen() {
-        if !pieces.isEmpty { store.markSeen() }
-    }
+    private func markSeen() { store.markSeen(skins.worn) }
 
     // MARK: The mirror
 
     /// What it has on here, glasses under the hat.
     private var shown: [BuddyPiece] {
-        [.face, .head].compactMap { slot in trials.first { $0.slot == slot } ?? store.outfit[slot] }.filter(pieces.contains)
+        [.face, .head].compactMap { slot in trials.first { $0.slot == slot } ?? store.outfit(of: skins.worn)[slot] }
     }
 
     private var mirror: some View {
         ZStack {
-            figure
+            picture(skins.worn.model)
             ForEach(shown, id: \.self) { piece in
                 picture(piece.picture)
                     .transition(reduceMotion ? .opacity : .asymmetric(insertion: .offset(y: -26).combined(with: .opacity), removal: .opacity))
@@ -97,26 +92,8 @@ struct BuddyDressing: View {
         .accessibilityValue(Text(verbatim: shown.map { L($0.title) }.joined(separator: ", ")))
     }
 
-    /// Every skin stands in the same place, with room for a hat.
-    @ViewBuilder
-    private var figure: some View {
-        switch skins.worn {
-        case .monster:
-            picture("shop_monster")
-        case .gem:
-            picture("shop_monster")
-                .hidden()
-                .overlay(alignment: .bottom) {
-                    Image(nsImage: Bundle.main.image(forResource: skins.worn.picture) ?? NSImage())
-                        .resizable()
-                        .scaledToFit()
-                        .padding(.top, 14)
-                }
-        }
-    }
-
     private func picture(_ name: String) -> some View {
-        Image(nsImage: BuddySkin.monster.url(name, "png").flatMap(NSImage.init(contentsOf:)) ?? NSImage())
+        Image(nsImage: skins.worn.url(name, "png").flatMap(NSImage.init(contentsOf:)) ?? NSImage())
             .resizable()
             .scaledToFit()
     }
@@ -127,11 +104,9 @@ struct BuddyDressing: View {
             Text("Day \(store.days.count) together")
                 .font(.system(size: 12, weight: .semibold))
             Group {
-                if pieces.isEmpty {
-                    Text("Outfits of its own are still being designed.")
-                } else if let trial = trials.last {
+                if let trial = trials.last {
                     Text("Just trying: \(L(trial.title)). Yours in \(store.days.wait(for: trial)) d")
-                } else if let next = store.days.next {
+                } else if let next = store.days.next(of: skins.worn) {
                     Text("Next: \(L(next.title)), in \(store.days.wait(for: next)) d")
                 } else {
                     Text("Everything here is yours.")
@@ -141,8 +116,8 @@ struct BuddyDressing: View {
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            if store.days.next != nil, !pieces.isEmpty {
-                ProgressView(value: store.days.progress)
+            if store.days.next(of: skins.worn) != nil {
+                ProgressView(value: store.days.progress(of: skins.worn))
                     .progressViewStyle(.linear)
                     .controlSize(.small)
                     .frame(maxWidth: 130)
@@ -155,34 +130,12 @@ struct BuddyDressing: View {
 
     private func rack(_ slot: BuddySlot) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(LocalizedStringKey(slot.title))
+            Text(LocalizedStringKey(slot.title(of: skins.worn)))
                 .font(.system(size: 12, weight: .semibold))
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), spacing: 8)], alignment: .leading, spacing: 8) {
-                if pieces.isEmpty {
-                    ForEach(0..<3, id: \.self) { _ in emptyCell }
-                } else {
-                    ForEach(pieces.filter { $0.slot == slot }, id: \.self, content: cell)
-                }
+                ForEach(pieces.filter { $0.slot == slot }, id: \.self, content: cell)
             }
         }
-    }
-
-    /// The place of a piece to come.
-    private var emptyCell: some View {
-        VStack(spacing: 4) {
-            Image(systemName: "questionmark")
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(.tertiary)
-                .frame(width: 46, height: 46)
-                .accessibilityHidden(true)
-            Text("Being designed")
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 7)
-        .padding(.horizontal, 4)
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
     }
 
     private func cell(_ piece: BuddyPiece) -> some View {
