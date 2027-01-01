@@ -154,7 +154,7 @@ struct LookSettings: View {
     @State private var hasCamera = true
 
     var body: some View {
-        SettingsSection("Notch buddy", badge: medals.hasUnseen || (hasBuddy && (skins.hasUnseen || (outfit.hasUnseen && !skins.worn.pieces.isEmpty))) ? "New" : nil) {
+        SettingsSection("Notch buddy", badge: medals.hasUnseen || (hasBuddy && (skins.hasUnseen || outfit.hasUnseen(of: skins.worn))) ? "New" : nil) {
             SettingsDefaultsToggle("Show the notch buddy", .showNotHumanFace, detail: "Stands beside the camera. Now and then it does something: blows a bubble, goes fishing, hangs its tongue out of the notch.") { on in
                 if on { NotchBuddyPreview.shared.play(.dangle) }
             }

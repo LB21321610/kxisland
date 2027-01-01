@@ -720,6 +720,7 @@ for skin in BuddySkin.allCases {
     for pose in BuddyPose.allCases where !pose.hasHeadphones && !pose.isAtLaptop { check(has(skin.prefix + pose.rawValue + ".png"), "\(skin) has a picture of \(pose)") }
     check(has(skin.prefix + "reels.json"), "\(skin) has reels")
     for part in ["pupils", "lids"] { check(has(skin.prefix + part + ".png"), "\(skin) has \(part) of its own") }
+    for clip in BuddySwap.allCases { check(has(skin.prefix + clip.rawValue + ".mov"), "\(skin) has the clip \(clip) for a change of skins") }
 }
 
 do { // What the little fish is drawn from between two clips.
@@ -754,7 +755,7 @@ do { // What the little fish is drawn from between two clips.
             check(text?["en"] != nil && text?["zh-Hans"] != nil, "\(skin): \(act) has a name in both languages")
         }
     }
-    for title in BuddySkin.allCases.map(\.title) + BuddyPiece.allCases.map(\.title) + BuddySlot.allCases.map(\.title) {
+    for title in BuddySkin.allCases.map(\.title) + BuddyPiece.allCases.map(\.title) + BuddySlot.allCases.flatMap({ slot in BuddySkin.allCases.map(slot.title) }) {
         check(texts[title]?.localizations?["en"] != nil && texts[title]?.localizations?["zh-Hans"] != nil, "\(title) in both languages")
     }
 }
@@ -839,25 +840,29 @@ MainActor.assumeIsolated {
     store.collect()
     check(store.canWear(.gem), "the pictures of both skins are there")
     store.wear(.monster)
-    let monster = eyes(NotchBuddyFigure())
-    store.wear(.gem)
-    let gem = eyes(NotchBuddyFigure())
+    let monster = eyes(NotchBuddyFigure(.monster)), gem = eyes(NotchBuddyFigure(.gem))
     check(monster != gem, "their eyes differ")
 
-    let live = NotchBuddyFigure()
+    let live = NotchBuddyFigure(.gem)
     live.run(.waitIn, at: CACurrentMediaTime(), for: 1)
     check(eyes(live) != gem, "her head is tipped while she waits")
-    store.wear(.monster)
+    live.show(.standing)
+    expect(eyes(live), gem, "the old skin goes on while the new one is worn already, and comes")
+    live.skin = .monster
     live.show(.standing)
     expect(eyes(live), monster, "the little monster's eyes are not tipped after hers")
 
-    let preview = NotchBuddyFigure()
-    store.wear(.gem)
+    let preview = NotchBuddyFigure(.monster)
+    preview.skin = .gem
     preview.show(.standing)
     expect(eyes(preview), gem, "another skin was put on during a clip in Settings: her own eyes")
-    store.wear(.monster)
+    preview.skin = .monster
     preview.show(.standing)
     expect(eyes(preview), monster, "and the little monster's")
+    NotchBuddyFigure.forget(allBut: .monster)
+    preview.skin = .gem
+    preview.show(.standing)
+    expect(eyes(preview), gem, "what was forgotten is read again")
     for key in [BuddySkinStore.sinceKey, BuddySkinStore.ownedKey, BuddySkinStore.seenKey, BuddySkinStore.wornKey] { defaults.removeObject(forKey: key) }
 }
 
@@ -866,13 +871,14 @@ MainActor.assumeIsolated {
 do { // Days together.
     let zone = TimeZone(identifier: "America/Toronto")!, east = TimeZone(identifier: "Asia/Tokyo")!
     var days = BuddyDays()
-    expect([days.owned.count, days.wait(for: .cap), days.next == .cap ? 1 : 0], [0, 1, 1], "nothing before the first day")
+    expect([days.owned(of: .monster).count, days.wait(for: .cap), days.next(of: .monster) == .cap ? 1 : 0], [0, 1, 1], "nothing before the first day")
     check(days.checkIn(at(2026, 12, 30, 23, 59), in: zone), "the first day")
-    expect(days.owned, [.cap], "brings the cap")
+    expect(days.owned(of: .monster), [.cap], "brings the cap")
+    expect(days.owned(of: .gem), [.mirror], "and the little fish her sunglasses")
     check(!days.checkIn(at(2026, 12, 30, 23, 59), in: zone), "a day counts once")
     check(days.checkIn(at(2026, 12, 31, 0, 0), in: zone), "a minute later is the next one")
     check(days.checkIn(at(2027, 2, 20), in: zone), "weeks away cost nothing")
-    expect([days.count, days.owned.count], [3, 2], "and are not counted")
+    expect([days.count, days.owned(of: .monster).count], [3, 2], "and are not counted")
     check(!days.checkIn(at(2027, 2, 19), in: zone), "the clock was set back")
     check(days.checkIn(at(2027, 2, 20), in: zone), "from there it goes on")
     var far = BuddyDays(count: 5, last: "2099-01-01")
@@ -883,76 +889,112 @@ do { // Days together.
     check(!flight.checkIn(at(2027, 1, 1, 13), in: zone), "back on the 1st in Toronto")
     expect(flight.count, 1, "one day")
     expect(BuddyDays(count: -4).count, 0, "never less than none")
-    expect(BuddyPiece.allCases.map(\.day), BuddyPiece.allCases.map(\.day).sorted(), "in the order they are given")
-    for (count, progress) in [(0, 0.0), (1, 0), (2, 0.5), (3, 0), (5, 0.5), (100, 1), (400, 1)] { expect(BuddyDays(count: count).progress, progress, "on the way after \(count) days") }
-    expect(BuddyDays(count: 100).next, nil, "all of it")
-    expect(BuddySkin.monster.pieces, BuddyPiece.allCases, "the little monster wears all there is")
-    expect(BuddySkin.gem.pieces, [], "the little fish has nothing of its own yet")
-    for slot in BuddySlot.allCases { check(BuddyPiece.allCases.contains { $0.slot == slot }, "something for the \(slot)") }
+    for (count, progress) in [(0, 0.0), (1, 0), (2, 0.5), (3, 0), (5, 0.5), (100, 1), (400, 1)] { expect(BuddyDays(count: count).progress(of: .monster), progress, "on the way after \(count) days") }
+    expect(BuddyDays(count: 22).progress(of: .gem), 0.5, "the little fish has days of her own")
+    for skin in BuddySkin.allCases {
+        expect(skin.pieces.map(\.day), skin.pieces.map(\.day).sorted(), "\(skin): in the order they are given")
+        expect(BuddyDays(count: 100).next(of: skin), nil, "\(skin): all of it")
+        for slot in BuddySlot.allCases { check(skin.pieces.contains { $0.slot == slot }, "\(skin): something for the \(slot)") }
+    }
+    expect(BuddySkin.allCases.flatMap(\.pieces).count, BuddyPiece.allCases.count, "every piece belongs to one skin")
 }
 
-@MainActor func outfit() {
-    let known = BuddyPlaces.shared, reels = NotchBuddyReels.shared
-    let turns = BuddyAct.allCases.filter { BuddyRepertoire.monster.has($0) }, clock = CALayer()
+@MainActor func outfit(of skin: BuddySkin) {
+    BuddySkinStore.shared.wear(skin)
+    expect(BuddySkinStore.shared.worn, skin, "\(skin) is worn")
+    let known = BuddyPlaces.of(skin), reels = NotchBuddyReels.of(skin), repertoire = BuddySkinStore.shared.repertoire
+    let turns = BuddyAct.allCases.filter(repertoire.has), clock = CALayer(), rounds = BuddyReel.allCases.filter { $0 != .stand || skin == .gem }
     for slot in BuddySlot.allCases {
         // The nightcap and the beanie are hats of its own; glasses stay on.
         let bare: Set<BuddyPose> = slot == .head ? [.woolly, .asleep] : []
         for act in turns {
             let places = known.places(slot, act)
-            check(abs(Double(places.count) - act.length * 30) <= 1, "\(act): a place for every frame")
-            expect(places.first.map { $0 == nil }, bare.contains(act.start), "\(act) starts as its pose, \(slot)")
-            expect(places.last.map { $0 == nil }, bare.contains(act.end), "\(act) ends as its pose, \(slot)")
-            if let masks = known.masks(slot, act) { expect(masks.count, places.count, "\(act): a mask for every frame, \(slot)") }
+            check(abs(Double(places.count) - repertoire.length(of: act) * 30) <= 1, "\(skin), \(act): a place for every frame")
+            expect(places.first.map { $0 == nil }, bare.contains(act.start), "\(skin), \(act) starts as its pose, \(slot)")
+            expect(places.last.map { $0 == nil }, bare.contains(act.end), "\(skin), \(act) ends as its pose, \(slot)")
+            for piece in skin.pieces where piece.slot == slot {
+                if let masks = known.masks(piece, act.rawValue) { expect(masks.count, places.count, "\(act): a mask for every frame of \(piece)") }
+            }
         }
-        for pose in [BuddyPose.standing, .umbrella, .woolly, .asleep] { expect(known.place(slot, pose) == nil, bare.contains(pose), "\(slot) while \(pose)") }
-        for reel in BuddyReel.allCases where reel != .stand {
+        for clip in BuddySwap.allCases { // It keeps on what it wears, comes to stand as it always does, and is out of sight before that or after.
+            let places = known.places(slot, clip: clip.rawValue), still = known.place(slot, .standing)!, ends = clip == .out ? [places.first, places.last] : [places.last, places.first]
+            expect(places.count, Int((clip.length * 30).rounded()), "\(skin), \(clip): a place for every frame")
+            check(places.allSatisfy { $0 != nil }, "\(skin), \(clip): the \(slot) stays on")
+            guard let here = ends[0] ?? nil, let gone = ends[1] ?? nil else { continue }
+            check(here.view == still.view && abs(here.transform.tx - still.transform.tx) < 0.1 && abs(here.transform.ty - still.transform.ty) < 0.1, "\(skin), \(clip): the \(slot) is where it is while it stands")
+            check(gone.transform.ty > 130 || gone.transform.tx > BuddySwap.mist.upperBound + 15, "\(skin), \(clip): the \(slot) is out of sight, \(gone.transform.tx) \(gone.transform.ty)")
+        }
+        for pose in [BuddyPose.standing, .umbrella, .woolly, .asleep] { expect(known.place(slot, pose) == nil, bare.contains(pose), "\(skin), \(slot) while \(pose)") }
+        for reel in rounds {
             let frames = reels.frames(of: reel), places = known.places(slot, reel)
-            expect(places.count, frames.count, "\(reel): a place for every frame")
+            expect(places.count, frames.count, "\(skin), \(reel): a place for every frame")
+            for piece in skin.pieces where piece.slot == slot {
+                if let masks = known.masks(piece, reel.rawValue) { expect(masks.count, frames.count, "\(reel): a mask for every frame of \(piece)") }
+            }
             for (frame, place) in zip(frames, places) {
-                guard let place else { check(false, "\(reel): \(slot) in frame \(frame.number)"); continue }
-                // Glasses are between the eyes and a hat above them, whatever it does.
+                guard let place else { check(false, "\(skin), \(reel): \(slot) in frame \(frame.number)"); continue }
+                // Glasses are between the eyes and a hat above them, whatever it does; hers is measured from higher up, and she tips her head further.
                 let aside = place.transform.tx - (frame.eyes[0].x + frame.eyes[1].x) / 2, down = 100 - place.transform.ty - (frame.eyes[0].y + frame.eyes[1].y) / 2
-                check(abs(aside) < 2 && (slot == .face ? abs(down) < 2 : (-9 ..< -3).contains(down)), "\(reel) \(frame.number): the \(slot) is on it, \(aside) \(down)")
+                check(abs(aside) < (slot == .face ? 2 : 3) && (slot == .face ? abs(down) < 2 : ((skin == .gem ? -10 : -9) ..< -3).contains(down)), "\(skin), \(reel) \(frame.number): the \(slot) is on it, \(aside) \(down)")
             }
         }
     }
-    check(known.masks(.face, .lick)?.contains { $0 != nil } == true, "its tongue passes in front of the glasses")
-    check(known.masks(.face, .pant) == nil, "nothing does while it only pants")
-    for piece in BuddyPiece.allCases {
+    for piece in skin.pieces {
         guard let figure = BuddyPieceFigure(piece) else { check(false, "\(piece) has pictures"); continue }
-        let used = turns.flatMap { known.places(piece.slot, $0) } + BuddyReel.allCases.flatMap { known.places(piece.slot, $0) }
+        let used = turns.flatMap { known.places(piece.slot, $0) } + rounds.flatMap { known.places(piece.slot, $0) }
         for (_, values) in figure.track(used) { expect(values.count, used.count, "\(piece): one value for every frame") }
-        check(used.allSatisfy { ($0?.view ?? 0) < 62 }, "\(piece) has every picture that is asked for")
-        figure.play(.lick, on: clock)
+        check(used.allSatisfy { ($0?.view ?? 0) < (skin == .monster ? 62 : 100) }, "\(piece) has every picture that is asked for")
+        let nods = reels.frames(of: .nodLeft)
+        expect(figure.covers(nods).count, nods.count, "\(piece): a mask for every frame of a reel")
+        figure.play((skin == .monster ? BuddyAct.lick : .highNote).rawValue, on: clock)
         expect(Set(figure.layer.animationKeys() ?? []), ["contents", "transform", "opacity"], "\(piece) moves with a clip")
-        for name in [piece.picture, piece.icon] { check(FileManager.default.fileExists(atPath: "\(CommandLine.arguments[1])/buddy_\(name).png"), "\(name) for Settings") }
+        for name in [piece.picture, piece.icon, skin.model] { check(FileManager.default.fileExists(atPath: "\(CommandLine.arguments[1])/\(skin.prefix)\(name).png"), "\(name) for Settings") }
     }
+}
+
+@MainActor func outfits() {
+    let worn = BuddySkinStore.shared.worn
+    for skin in BuddySkin.allCases { outfit(of: skin) }
+    BuddySkinStore.shared.wear(worn)
+    UserDefaults.standard.removeObject(forKey: BuddySkinStore.wornKey)
+    let known = BuddyPlaces.of(.monster)
+    check(known.masks(.round, BuddyAct.lick.rawValue)?.contains { $0 != nil } == true, "its tongue passes in front of the glasses")
+    check(known.masks(.round, BuddyAct.pant.rawValue) == nil, "nothing does while it only pants")
+    let hers = BuddyPlaces.of(.gem)
+    check(hers.masks(.mirror, BuddyAct.peek.rawValue)?.contains { $0 != nil } == true, "she hides her sunglasses behind her hands, too")
+    check(hers.masks(.veil, BuddyReel.nodLeft.rawValue)?.contains { $0 != nil } == true, "her laptop stands before the veil")
 
     let name = "kxisland.buddy-outfit", defaults = UserDefaults(suiteName: name)!
     defaults.removePersistentDomain(forName: name)
     var store = BuddyOutfitStore(defaults: defaults)
     store.toggle(.cap)
-    expect(store.outfit, [:], "nothing to put on yet")
+    expect(store.outfits, [:], "nothing to put on yet")
     var gifts: [BuddyPiece] = []
     for day in 0..<14 { gifts += store.checkIn(now: at(2027, 1, 1, 12).addingTimeInterval(Double(day) * 86400)) }
-    expect(gifts, [.cap, .round, .straw, .heart], "what two weeks bring, each once")
-    check(store.hasUnseen, "new things to see")
-    store.markSeen()
-    check(!store.hasUnseen, "seen")
-    expect(store.outfit, [:], "nothing is put on by itself")
+    expect(gifts, [.cap, .mirror, .round, .thorns, .straw, .snake, .heart, .veil], "what two weeks bring, each once")
+    check(BuddySkin.allCases.allSatisfy(store.hasUnseen), "new things to see")
+    store.markSeen(.monster)
+    expect(BuddySkin.allCases.map(store.hasUnseen), [false, true], "seen, but not those of the little fish")
+    store.markSeen(.gem)
+    expect(BuddySkin.allCases.map(store.hasUnseen), [false, false], "all of it seen")
+    expect(store.outfits, [:], "nothing is put on by itself")
     store.toggle(.cap)
     store.toggle(.heart)
     store.toggle(.straw)
     store.toggle(.crown)
-    expect(store.outfit, [.head: .straw, .face: .heart], "one in each slot, and only what is owned")
+    store.toggle(.veil)
+    store.toggle(.quill)
+    expect(store.outfit(of: .monster), [.head: .straw, .face: .heart], "one in each slot, and only what is owned")
+    expect(store.outfit(of: .gem), [.head: .veil], "each skin has its own on")
     store = BuddyOutfitStore(defaults: defaults)
-    expect([store.days.count, store.outfit.count], [14, 2], "all of it is there after a restart")
-    check(!store.hasUnseen, "and still seen")
+    expect([store.days.count, store.outfit(of: .monster).count, store.outfit(of: .gem).count], [14, 2, 1], "all of it is there after a restart")
+    check(!BuddySkin.allCases.contains(where: store.hasUnseen), "and still seen")
     store.toggle(.straw)
-    expect(BuddyOutfitStore(defaults: defaults).outfit, [.face: .heart], "taken off")
+    expect(BuddyOutfitStore(defaults: defaults).outfit(of: .monster), [.face: .heart], "taken off")
+    expect(BuddyOutfitStore(defaults: defaults).outfit(of: .gem), [.head: .veil], "and nothing of the other's")
     defaults.removePersistentDomain(forName: name)
 }
-outfit()
+outfits()
 
 print(failed == 0 ? "\(passed) passed" : "\(passed) passed, \(failed) FAILED")
 exit(failed == 0 ? 0 : 1)

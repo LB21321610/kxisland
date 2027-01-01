@@ -34,7 +34,8 @@ final class BuddySkinStore: ObservableObject {
         refreshUnseen()
     }
 
-    var repertoire: BuddyRepertoire { repertoires[worn] ?? .monster }
+    var repertoire: BuddyRepertoire { repertoire(of: worn) }
+    func repertoire(of skin: BuddySkin) -> BuddyRepertoire { repertoires[skin] ?? .monster }
     func isReady(_ skin: BuddySkin) -> Bool { repertoires[skin] != nil }
     func canWear(_ skin: BuddySkin) -> Bool { wardrobe.has(skin) && isReady(skin) }
 

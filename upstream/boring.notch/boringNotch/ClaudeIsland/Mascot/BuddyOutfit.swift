@@ -2,7 +2,7 @@
 //  BuddyOutfit.swift
 //  boringNotch
 //
-//  kxisland: what the little monster can put on, and the days it is given for.
+//  kxisland: what the notch buddy can put on, each skin its own, and the days it is given for.
 //  A day counts when the buddy has been out while somebody was at the Mac; days
 //  add up, they need not follow each other. Plain values and pure functions
 //  (Foundation only), so they are tested outside the app:
@@ -15,33 +15,43 @@ import Foundation
 enum BuddySlot: String, CaseIterable {
     case head, face
 
-    var title: String {
+    /// The little fish has more than hats for it.
+    func title(of skin: BuddySkin) -> String {
         switch self {
-        case .head: "Hats"
+        case .head: skin == .gem ? "Headwear" : "Hats"
         case .face: "Glasses"
         }
     }
 }
 
-/// In the order they are given.
+/// Of every skin in the order they are given.
 enum BuddyPiece: String, CaseIterable {
     case cap, round, straw, heart, propeller, star, crown
+    // Of the little fish.
+    case mirror, thorns, snake, veil, quill
+
+    var skin: BuddySkin {
+        switch self {
+        case .cap, .round, .straw, .heart, .propeller, .star, .crown: .monster
+        case .mirror, .thorns, .snake, .veil, .quill: .gem
+        }
+    }
 
     var slot: BuddySlot {
         switch self {
-        case .cap, .straw, .propeller, .crown: .head
-        case .round, .heart, .star: .face
+        case .cap, .straw, .propeller, .crown, .thorns, .snake, .veil, .quill: .head
+        case .round, .heart, .star, .mirror: .face
         }
     }
 
     /// Given on this day together.
     var day: Int {
         switch self {
-        case .cap: 1
-        case .round: 3
-        case .straw: 7
-        case .heart: 14
-        case .propeller: 30
+        case .cap, .mirror: 1
+        case .round, .thorns: 3
+        case .straw, .snake: 7
+        case .heart, .veil: 14
+        case .propeller, .quill: 30
         case .star: 60
         case .crown: 100
         }
@@ -56,24 +66,26 @@ enum BuddyPiece: String, CaseIterable {
         case .propeller: "Propeller hat"
         case .star: "Star glasses"
         case .crown: "Crown"
+        case .mirror: "Mirrored sunglasses"
+        case .thorns: "Thorn crown"
+        case .snake: "Golden snake"
+        case .veil: "Ash veil"
+        case .quill: "Quill hat"
         }
     }
 
     /// In every way it can be turned (BuddyOutfitFigure.swift).
     var views: String { "wear_" + rawValue }
-    /// Large, for Settings: on the standing monster (`shop_monster`), and by itself.
+    /// Large, for Settings: on the skin as it stands (`BuddySkin.model`), and by itself.
     var picture: String { "shop_" + rawValue }
     var icon: String { "shop_" + rawValue + "_alone" }
 }
 
 extension BuddySkin {
-    /// What it can wear; empty: its own pieces are still being designed.
-    var pieces: [BuddyPiece] {
-        switch self {
-        case .monster: BuddyPiece.allCases
-        case .gem: []
-        }
-    }
+    /// What it can wear.
+    var pieces: [BuddyPiece] { BuddyPiece.allCases.filter { $0.skin == self } }
+    /// As it stands, large, for Settings.
+    var model: String { self == .monster ? "shop_monster" : "shop_singer" }
 }
 
 /// The days it has been kept company.
@@ -108,12 +120,12 @@ struct BuddyDays: Equatable {
     func has(_ piece: BuddyPiece) -> Bool { count >= piece.day }
     /// Days until it is given; 0: owned.
     func wait(for piece: BuddyPiece) -> Int { max(0, piece.day - count) }
-    var owned: [BuddyPiece] { BuddyPiece.allCases.filter(has) }
-    var next: BuddyPiece? { BuddyPiece.allCases.first { !has($0) } }
+    func owned(of skin: BuddySkin) -> [BuddyPiece] { skin.pieces.filter(has) }
+    func next(of skin: BuddySkin) -> BuddyPiece? { skin.pieces.first { !has($0) } }
     /// How far it is from the last piece to the next, 0 … 1.
-    var progress: Double {
-        guard let next else { return 1 }
-        let from = owned.last?.day ?? 0
+    func progress(of skin: BuddySkin) -> Double {
+        guard let next = next(of: skin) else { return 1 }
+        let from = owned(of: skin).last?.day ?? 0
         return Double(count - from) / Double(next.day - from)
     }
 }

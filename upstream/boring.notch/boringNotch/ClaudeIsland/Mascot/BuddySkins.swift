@@ -48,6 +48,17 @@ enum BuddySkin: String, CaseIterable {
     func url(_ name: String, _ type: String) -> URL? { Bundle.main.url(forResource: prefix + name, withExtension: type) }
 }
 
+/// One skin takes the place of another: the old one pulls the new one in from beyond the notch and is flung off to the right; the new one
+/// stumbles, and stands. Every skin has a clip for either side, so that any two fit: swap_way.py says who is where.
+/// Both begin at the same moment, and as standing.
+enum BuddySwap: String, CaseIterable {
+    case out = "swap_out", `in` = "swap_in"
+
+    var length: TimeInterval { self == .out ? 2.2 : 3.2 }
+    /// The new one comes out of nothing between these, in points of the canvas from its left.
+    static let mist = 92.0...110.0
+}
+
 /// The acts a skin has clips for, and how long they are.
 struct BuddyRepertoire: Equatable {
     private let lengths: [BuddyAct: TimeInterval]
